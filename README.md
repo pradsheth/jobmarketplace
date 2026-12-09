@@ -17,3 +17,7 @@ With Python 3 installed, run `npm start` and open <http://localhost:3000>. No pa
 This prototype does **not** discover live jobs, independently verify listings, submit applications on your behalf, contact employers, or send background/email/push notifications. A saved listing and date are user-reported, not a verification claim. Reminders appear only while using the app. A real application agent would require employer integrations, consent, and appropriate security controls.
 
 Listings, application drafts (including contact information), statuses, and ratings are stored in browser local storage on this device. They are not shared across devices and can be lost when browser data is cleared. Do not enter sensitive information or use a shared device for private drafts.
+
+## Nearby restaurants for Claude (MCP server)
+
+The [`mcp-server/`](mcp-server/README.md) folder has an optional MCP server that lets Claude list restaurants and franchise locations near a job seeker, using free OpenStreetMap data. See its README for setup.
