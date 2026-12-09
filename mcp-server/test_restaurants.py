@@ -3,7 +3,7 @@
 import unittest
 import urllib.parse
 
-import restaurants as r
+from nearby_restaurants_mcp import restaurants as r
 
 NOMINATIM = [{"lat": "30.2672", "lon": "-97.7431", "display_name": "Austin, Travis County, Texas, United States"}]
 OVERPASS = {

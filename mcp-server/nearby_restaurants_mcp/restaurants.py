@@ -21,7 +21,7 @@ import urllib.parse
 import urllib.request
 from typing import Any, Callable
 
-USER_AGENT = os.environ.get("NEARBY_RESTAURANTS_USER_AGENT", "nearby-restaurants-mcp/0.1")
+USER_AGENT = os.environ.get("NEARBY_RESTAURANTS_USER_AGENT", "nearby-restaurants-mcp/0.1 (+https://github.com/pradsheth/jobmarketplace)")
 NOMINATIM_URL = os.environ.get("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search")
 OVERPASS_URL = os.environ.get("OVERPASS_URL", "https://overpass-api.de/api/interpreter")
 ATTRIBUTION = "Data (c) OpenStreetMap contributors, ODbL. https://www.openstreetmap.org/copyright"

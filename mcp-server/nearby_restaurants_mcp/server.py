@@ -1,10 +1,6 @@
-# /// script
-# requires-python = ">=3.10"
-# dependencies = ["mcp>=2,<3"]
-# ///
 """MCP server: find restaurants (including franchise/chain locations) near a place.
 
-Run with:  uv run server.py   (or: pip install -r requirements.txt && python3 server.py)
+Run with:  uvx --from git+https://github.com/pradsheth/jobmarketplace#subdirectory=mcp-server nearby-restaurants-mcp
 """
 
 from __future__ import annotations
@@ -13,7 +9,7 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
-import restaurants as r
+from . import restaurants as r
 
 mcp = MCPServer(
     "nearby-restaurants",
@@ -90,5 +86,9 @@ def list_restaurant_brands_nearby(
     )
 
 
-if __name__ == "__main__":
+def main() -> None:
     mcp.run()
+
+
+if __name__ == "__main__":
+    main()
