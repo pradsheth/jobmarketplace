@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "python3 -m http.server 3000 --bind 127.0.0.1",
+    "start": "node server.js",
+    "start:static": "python3 -m http.server 3000 --bind 127.0.0.1",
     "test": "node --test"
   }
 }

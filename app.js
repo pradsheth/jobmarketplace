@@ -1,4 +1,5 @@
 import { filterJobs, leaderboard, safeUrl } from './core.js';
+import { fallbackResult } from './restaurants.js';
 
 const storageKey = 'shiftly-v1';
 const $ = selector => document.querySelector(selector);
@@ -53,6 +54,42 @@ function renderJobs() {
   }).join('') : `<div class="empty-state"><div class="empty-icon">⌕</div><h3>No opportunities here yet</h3><p>${state.jobs.some(job => !job.complete) ? 'Try another location or franchise, or add a listing you found.' : 'Your job board is ready. Add a listing from an employer’s site to get started.'}</p><button class="outline" data-action="add">＋ &nbsp; Add a listing</button></div>`;
 }
 
+let nearbySearch = 0;
+async function searchNearby() {
+  const location = $('#location').value.trim();
+  const panel = $('#nearby');
+  if (!location) { panel.hidden = true; return; }
+  const search = ++nearbySearch;
+  panel.hidden = false;
+  panel.innerHTML = `<div class="section-row"><strong>Restaurants and franchises near ${escape(location)}</strong><span>Searching…</span></div>`;
+  let result;
+  try {
+    const response = await fetch(`/api/restaurants?location=${encodeURIComponent(location)}`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    result = await response.json();
+    if (!Array.isArray(result.restaurants)) throw new Error('Unexpected response');
+  } catch {
+    // No server (for example a plain static file server) or a network error: still show results.
+    result = fallbackResult({ location }, 'server_unavailable');
+  }
+  if (search === nearbySearch) renderNearby(result);
+}
+
+function renderNearby(result) {
+  const panel = $('#nearby');
+  const heading = result.locationSpecific === false ? 'Popular restaurant franchises' : `Restaurants and franchises near ${escape(result.location)}`;
+  const banner = result.fallback ? `<div class="nearby-banner">◈ &nbsp; ${escape(result.note)}</div>` : '';
+  const cards = result.restaurants.slice(0, 12).map(place => {
+    const site = safeUrl(place.website);
+    const map = safeUrl(place.mapUrl);
+    const employer = place.brand || place.name;
+    const meta = [place.cuisine, place.address, place.distanceMiles != null ? `${place.distanceMiles} mi` : ''].filter(Boolean).map(escape).join(' • ');
+    return `<div class="nearby-card"><div class="company-logo">${escape(employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><h3>${escape(place.name)}</h3><span>${meta || escape(place.type || 'Restaurant')}</span></div><div class="nearby-actions">${site ? `<a class="text-link" href="${escape(site)}" target="_blank" rel="noopener noreferrer">Site ↗</a>` : ''}${map ? `<a class="text-link" href="${escape(map)}" target="_blank" rel="noopener noreferrer">Map ↗</a>` : ''}<button class="text-button" data-action="add-nearby" data-employer="${escape(employer)}" data-location="${escape(place.address || result.location)}">＋ Add listing</button></div></div>`;
+  }).join('');
+  const source = result.attribution ? `<p class="nearby-source">${escape(result.attribution)}</p>` : '';
+  panel.innerHTML = `<div class="section-row"><strong>${heading}</strong><span>${result.fallback ? 'Fallback list' : 'Live map results'}</span></div>${banner}<div class="nearby-list">${cards}</div>${source}`;
+}
+
 function renderActivity() {
   $('#nav-count').textContent = state.applications.length;
   const counts = [
@@ -94,8 +131,9 @@ function navigate() {
   $('#breadcrumb').textContent = { discover: 'Discover jobs', activity: 'My activity', leaderboard: 'Employer leaderboard' }[page];
 }
 
-function openJob() {
+function openJob(prefill = {}) {
   $('#job-form').reset();
+  for (const [key, value] of Object.entries(prefill)) $('#job-form').elements[key].value = value;
   $('#job-form').elements.checked.value = today();
   $('#job-form').elements.checked.max = today();
   $('#job-dialog').showModal();
@@ -107,6 +145,7 @@ document.addEventListener('click', async event => {
   if (event.target.closest('#add-job') || event.target.closest('[data-action="add"]')) { openJob(); return; }
   const button = event.target.closest('[data-action]');
   if (!button) return;
+  if (button.dataset.action === 'add-nearby') { openJob({ employer: button.dataset.employer.slice(0, 100), location: button.dataset.location.slice(0, 100) }); return; }
   if (button.dataset.action === 'apply') {
     const app = state.applications.find(item => item.jobId === button.dataset.id);
     if (app) { location.hash = 'activity'; return; }
@@ -173,7 +212,8 @@ $('#apply-form').addEventListener('submit', event => {
 
 $('#location').addEventListener('input', renderJobs);
 $('#franchise').addEventListener('change', renderJobs);
-$('#search-button').addEventListener('click', renderJobs);
+$('#search-button').addEventListener('click', () => { renderJobs(); searchNearby(); });
+$('#location').addEventListener('keydown', event => { if (event.key === 'Enter') { renderJobs(); searchNearby(); } });
 window.addEventListener('hashchange', navigate);
 render();
 navigate();
