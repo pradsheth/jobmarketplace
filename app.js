@@ -1,0 +1,179 @@
+import { filterJobs, leaderboard, safeUrl } from './core.js';
+
+const storageKey = 'shiftly-v1';
+const $ = selector => document.querySelector(selector);
+const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+const today = () => {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+let state = { jobs: [], applications: [], profile: {} };
+try {
+  const stored = JSON.parse(localStorage.getItem(storageKey));
+  if (stored && Array.isArray(stored.jobs) && Array.isArray(stored.applications)) state = { ...state, ...stored };
+} catch {
+  // Keep the board usable if saved data is unavailable.
+}
+
+function save() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(state));
+    return true;
+  } catch {
+    toast('Could not save on this device. Your changes may be lost.');
+    return false;
+  }
+}
+
+let toastTimer;
+function toast(message) {
+  $('#toast').textContent = message;
+  $('#toast').classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 4000);
+}
+
+function renderJobs() {
+  const select = $('#franchise');
+  const selected = select.value;
+  const employers = [...new Set(state.jobs.filter(job => !job.complete).map(job => job.employer))].sort((a, b) => a.localeCompare(b));
+  select.innerHTML = '<option value="">All franchises</option>' + employers.map(name => `<option value="${escape(name)}">${escape(name)}</option>`).join('');
+  select.value = employers.includes(selected) ? selected : '';
+  const jobs = filterJobs(state.jobs, $('#location').value, select.value);
+  $('#job-count').textContent = `${jobs.length} ${jobs.length === 1 ? 'job' : 'jobs'}`;
+  $('#jobs').innerHTML = jobs.length ? jobs.map(job => {
+    const url = safeUrl(job.url);
+    const app = state.applications.find(item => item.jobId === job.id);
+    return `<article class="job-card">
+      <div class="job-top"><div class="company-logo">${escape(job.employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><div class="company-name">${escape(job.employer)} <span>•</span> User-added listing</div><h3>${escape(job.title)}</h3></div><span class="source-tag">↗ &nbsp; Employer source</span></div>
+      <div class="job-meta"><span>⌖ &nbsp;${escape(job.location)}</span>${job.details ? `<span>◷ &nbsp;${escape(job.details)}</span>` : ''}</div>
+      <div class="verification"><strong>Source last checked by you: ${escape(job.checked)}</strong><span>Confirm directly: ${escape(job.contact)}</span></div>
+      <div class="job-bottom"><span>Not independently verified</span><div>${url ? `<a class="text-link" href="${escape(url)}" target="_blank" rel="noopener noreferrer">Employer site ↗</a>` : ''} <button class="small-primary" data-action="apply" data-id="${escape(job.id)}">${app ? 'View activity' : 'Prepare to apply'} →</button></div></div>
+    </article>`;
+  }).join('') : `<div class="empty-state"><div class="empty-icon">⌕</div><h3>No opportunities here yet</h3><p>${state.jobs.some(job => !job.complete) ? 'Try another location or franchise, or add a listing you found.' : 'Your job board is ready. Add a listing from an employer’s site to get started.'}</p><button class="outline" data-action="add">＋ &nbsp; Add a listing</button></div>`;
+}
+
+function renderActivity() {
+  $('#nav-count').textContent = state.applications.length;
+  const counts = [
+    ['Total applications', state.applications.length, '▤'],
+    ['In progress', state.applications.filter(app => ['Applied', 'Interview'].includes(app.status)).length, '↗'],
+    ['Interviews', state.applications.filter(app => app.status === 'Interview').length, '◷'],
+    ['Hired', state.applications.filter(app => app.status === 'Hired').length, '✳']
+  ];
+  $('#stats').innerHTML = counts.map(([label, count, icon]) => `<div class="stat"><span>${icon}</span><strong>${count}</strong><small>${label}</small></div>`).join('');
+  $('#applications').innerHTML = state.applications.length ? [...state.applications].reverse().map(app => {
+    const job = state.jobs.find(item => item.id === app.jobId);
+    if (!job) return '';
+    const url = safeUrl(job.url);
+    const reminder = app.followUp && !['Hired', 'Closed'].includes(app.status)
+      ? `<div class="reminder">◷ &nbsp; ${app.followUp < today() ? 'Follow-up overdue' : app.followUp === today() ? 'Follow-up today' : 'Follow-up scheduled'}: ${escape(app.followUp)}. Contact the employer to confirm details.</div>` : '';
+    return `<article class="activity-card"><div class="activity-header"><div class="company-logo">${escape(job.employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><div class="company-name">${escape(job.employer)} <span>•</span> ${escape(job.location)}</div><h3>${escape(job.title)}</h3></div><span class="status-tag">${escape(app.status)}</span></div>
+      ${reminder}<div class="activity-controls"><label>Status<select data-action="status" data-id="${escape(app.id)}">${['Draft', 'Applied', 'Interview', 'Hired', 'Closed'].map(status => `<option${status === app.status ? ' selected' : ''}>${status}</option>`).join('')}</select></label><label>Follow-up / interview date<input type="date" data-action="followup" data-id="${escape(app.id)}" value="${escape(app.followUp || '')}"></label>${app.status === 'Hired' ? `<label>Your experience<select data-action="rating" data-id="${escape(app.id)}"><option value="">Choose rating</option>${[1, 2, 3, 4, 5].map(n => `<option value="${n}"${n === app.rating ? ' selected' : ''}>${n} / 5</option>`).join('')}</select></label>` : ''}</div>
+      <div class="activity-bottom"><span>Confirm directly: ${escape(job.contact)}</span><div><button class="text-button" data-action="copy" data-id="${escape(app.id)}">Copy draft</button>${url ? `<a class="text-link" href="${escape(url)}" target="_blank" rel="noopener noreferrer">Employer site ↗</a>` : ''}</div></div>
+      ${app.status === 'Draft' ? '<p class="draft-note">Not submitted. Apply on the employer’s site, then update your status.</p>' : ''}
+    </article>`;
+  }).join('') : `<div class="empty-state"><div class="empty-icon">▤</div><h3>A fresh start looks good on you</h3><p>When you prepare an application, you can follow its progress here.</p><a class="outline button-link" href="#discover">Explore jobs →</a></div>`;
+}
+
+function renderLeaders() {
+  const leaders = leaderboard(state.applications, state.jobs);
+  $('#leaders').innerHTML = leaders.length ? `<div class="leader-list">${leaders.map((entry, index) => `<div class="leader-row"><span class="rank">${String(index + 1).padStart(2, '0')}</span><div class="company-logo">${escape(entry.employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><h3>${escape(entry.employer)}</h3><span>${entry.count} ${entry.count === 1 ? 'rating' : 'ratings'}</span></div><div class="score">★ &nbsp;${entry.average.toFixed(1)} <small>/ 5</small></div></div>`).join('')}</div>` : `<div class="empty-state"><div class="empty-icon">♧</div><h3>No ratings yet</h3><p>Once you’re hired, rate your experience in My activity to see employers here.</p><a class="outline button-link" href="#activity">View activity →</a></div>`;
+}
+
+function render() {
+  renderJobs();
+  renderActivity();
+  renderLeaders();
+}
+
+function navigate() {
+  const page = ['discover', 'activity', 'leaderboard'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'discover';
+  document.querySelectorAll('.page').forEach(element => { element.hidden = element.id !== page; });
+  document.querySelectorAll('.nav-link').forEach(element => element.classList.toggle('active', element.dataset.page === page));
+  $('#breadcrumb').textContent = { discover: 'Discover jobs', activity: 'My activity', leaderboard: 'Employer leaderboard' }[page];
+}
+
+function openJob() {
+  $('#job-form').reset();
+  $('#job-form').elements.checked.value = today();
+  $('#job-form').elements.checked.max = today();
+  $('#job-dialog').showModal();
+}
+
+document.addEventListener('click', async event => {
+  const close = event.target.closest('[data-close]');
+  if (close) { $(`#${close.dataset.close}`).close(); return; }
+  if (event.target.closest('#add-job') || event.target.closest('[data-action="add"]')) { openJob(); return; }
+  const button = event.target.closest('[data-action]');
+  if (!button) return;
+  if (button.dataset.action === 'apply') {
+    const app = state.applications.find(item => item.jobId === button.dataset.id);
+    if (app) { location.hash = 'activity'; return; }
+    const form = $('#apply-form');
+    form.reset();
+    for (const field of ['name', 'email', 'phone', 'availability', 'experience']) form.elements[field].value = state.profile?.[field] || '';
+    form.elements.jobId.value = button.dataset.id;
+    $('#apply-dialog').showModal();
+  }
+  if (button.dataset.action === 'copy') {
+    const app = state.applications.find(item => item.id === button.dataset.id);
+    if (!app) return;
+    const profile = app.profile;
+    const text = `Name: ${profile.name}\nEmail: ${profile.email}\nPhone: ${profile.phone}\nAvailability: ${profile.availability}\nExperience: ${profile.experience}`;
+    try { await navigator.clipboard.writeText(text); toast('Application draft copied.'); }
+    catch { toast('Could not copy. Check your browser clipboard permissions.'); }
+  }
+});
+
+document.addEventListener('change', event => {
+  const { action, id } = event.target.dataset;
+  const app = state.applications.find(item => item.id === id);
+  if (!app) return;
+  if (action === 'status') {
+    app.status = event.target.value;
+    const job = state.jobs.find(item => item.id === app.jobId);
+    if (job) job.complete = app.status === 'Hired';
+  } else if (action === 'followup') app.followUp = event.target.value;
+  else if (action === 'rating') app.rating = event.target.value ? Number(event.target.value) : null;
+  else return;
+  save();
+  render();
+});
+
+$('#job-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = Object.fromEntries(new FormData(form));
+  if (!safeUrl(data.url)) { toast('Use an http or https employer URL.'); return; }
+  if (data.checked > today()) { toast('The date checked cannot be in the future.'); return; }
+  if (['title', 'employer', 'location', 'contact'].some(key => !data[key].trim())) { toast('Please complete all required fields.'); return; }
+  for (const key of ['title', 'employer', 'location', 'details', 'contact']) data[key] = data[key].trim();
+  state.jobs.push({ ...data, id: crypto.randomUUID(), complete: false });
+  const saved = save();
+  form.closest('dialog').close();
+  render();
+  if (saved) toast('Listing saved to your job board.');
+});
+
+$('#apply-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(event.currentTarget));
+  if (!state.jobs.some(job => job.id === data.jobId && !job.complete) || state.applications.some(app => app.jobId === data.jobId)) return;
+  if (!data.name.trim() || !data.availability.trim()) { toast('Please complete all required fields.'); return; }
+  const { jobId, ...profile } = data;
+  state.profile = profile;
+  state.applications.push({ id: crypto.randomUUID(), jobId, profile, status: 'Draft', followUp: '', rating: null });
+  const saved = save();
+  event.currentTarget.closest('dialog').close();
+  render();
+  location.hash = 'activity';
+  if (saved) toast('Draft saved. Apply on the employer’s site.');
+});
+
+$('#location').addEventListener('input', renderJobs);
+$('#franchise').addEventListener('change', renderJobs);
+$('#search-button').addEventListener('click', renderJobs);
+window.addEventListener('hashchange', navigate);
+render();
+navigate();
