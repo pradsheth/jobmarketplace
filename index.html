@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8f6">
+  <title>Shiftly — Your next shift starts here</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#discover"><span class="brand-mark">✳</span> shiftly<span class="brand-dot">.</span></a>
+      <div class="workspace-label">YOUR WORKSPACE</div>
+      <nav aria-label="Main navigation">
+        <a class="nav-link active" href="#discover" data-page="discover"><span>⌕</span> Discover jobs</a>
+        <a class="nav-link" href="#activity" data-page="activity"><span>▤</span> My activity <b id="nav-count">0</b></a>
+        <a class="nav-link" href="#leaderboard" data-page="leaderboard"><span>♧</span> Employer leaderboard</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="side-icon">✦</div>
+        <strong>A better way to find your next shift.</strong>
+        <p>Keep your job search organized, all in one place.</p>
+        <a href="#activity">View your activity →</a>
+      </div>
+      <div class="sidebar-foot">Made for your next move <span>✳</span></div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <div class="breadcrumb">Workspace <span>/</span> <strong id="breadcrumb">Discover jobs</strong></div>
+        <div class="top-actions"><span class="local-badge"><span>●</span> Saved on this device</span><div class="avatar">Y</div></div>
+      </header>
+
+      <section id="discover" class="page">
+        <div class="intro">
+          <div><div class="eyebrow"><span>✳</span> YOUR NEXT OPPORTUNITY AWAITS</div><h1>Find work that <em>works for you.</em></h1><p>Discover hourly opportunities in your community, and keep your next move on track.</p></div>
+          <div class="intro-art" aria-hidden="true"><div class="art-star">✳</div><div class="art-card"><span>✦</span><div><b>Good things ahead</b><small>Your next chapter starts here</small></div></div></div>
+        </div>
+
+        <div class="search-panel">
+          <div class="search-field"><label for="location">⌖ &nbsp; Location</label><input id="location" type="search" placeholder="City, state, or ZIP code"></div>
+          <div class="search-field franchise-field"><label for="franchise">▦ &nbsp; Franchise</label><select id="franchise"><option value="">All franchises</option></select></div>
+          <button class="primary" id="search-button">Search jobs <span>→</span></button>
+        </div>
+
+        <div class="content-heading"><div><div class="eyebrow muted">EXPLORE OPPORTUNITIES</div><h2>Jobs near you <span class="count-pill" id="job-count">0 jobs</span></h2><p>Find a place where you can do your best work.</p></div><button class="outline" id="add-job">＋ &nbsp; Add a listing</button></div>
+        <div class="board-layout">
+          <div><div class="section-row"><strong>Available opportunities</strong><span>Most recently checked first</span></div><div id="jobs" class="jobs"></div></div>
+          <aside class="right-column">
+            <div class="info-card"><div class="info-icon">✧</div><h3>Your search, simplified.</h3><p>Found a role on an employer’s site? Save it here to keep your opportunities and next steps together.</p><div class="info-steps"><div><b>1</b><span>Find a role on the employer’s site</span></div><div><b>2</b><span>Save the original link and contact</span></div><div><b>3</b><span>Track your application and follow-up</span></div></div></div>
+            <div class="trust-card"><span>◈</span><div><strong>Check before you apply</strong><p>Listings are added by you, not independently verified. Confirm details directly with the employer.</p></div></div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="activity" class="page" hidden>
+        <div class="page-heading"><div class="eyebrow"><span>✳</span> YOUR JOB SEARCH, ORGANIZED</div><h1>My <em>activity.</em></h1><p>Keep track of applications, interviews, and what comes next.</p></div>
+        <div class="stats" id="stats"></div>
+        <div class="content-heading compact"><div><div class="eyebrow muted">YOUR JOURNEY</div><h2>Application activity</h2><p>Update your progress as you hear back from employers.</p></div></div>
+        <div id="applications" class="activity-list"></div>
+      </section>
+
+      <section id="leaderboard" class="page" hidden>
+        <div class="page-heading"><div class="eyebrow"><span>✳</span> THE COMMUNITY PERSPECTIVE</div><h1>Employer <em>leaderboard.</em></h1><p>A look at your rated experiences, all in one place.</p></div>
+        <div class="leader-note">✦ &nbsp; Rankings reflect ratings saved on this device only. They are not community-wide scores.</div>
+        <div class="content-heading compact"><div><div class="eyebrow muted">RATED BY YOU</div><h2>Employers, ranked</h2><p>Rate your experience after you mark an application as hired.</p></div></div>
+        <div id="leaders"></div>
+      </section>
+      <footer>© Shiftly <span>Make your next move a good one. ✳</span></footer>
+    </main>
+  </div>
+
+  <dialog id="job-dialog"><form id="job-form"><div class="dialog-heading"><div><div class="eyebrow muted">SAVE AN OPPORTUNITY</div><h2>Add a listing</h2></div><button type="button" class="close" data-close="job-dialog" aria-label="Close">×</button></div><p class="form-intro">Find the role on the employer’s original site first. You are responsible for confirming the listing.</p>
+    <div class="form-grid"><label>Job title<input name="title" required maxlength="100" placeholder="e.g. Team member"></label><label>Franchise / employer<input name="employer" required maxlength="100" placeholder="e.g. Local franchise name"></label><label>Location<input name="location" required maxlength="100" placeholder="City, state or ZIP"></label><label>Pay or schedule <span>(optional)</span><input name="details" maxlength="100" placeholder="e.g. Part-time"></label><label class="wide">Original employer job URL<input name="url" type="url" required placeholder="https://..."></label><label>Last checked<input name="checked" type="date" required></label><label>How to confirm<input name="contact" required maxlength="160" placeholder="e.g. Call the store at..."></label></div>
+    <div class="dialog-actions"><button type="button" class="outline" data-close="job-dialog">Cancel</button><button class="primary" type="submit">Save listing →</button></div>
+  </form></dialog>
+
+  <dialog id="apply-dialog"><form id="apply-form"><div class="dialog-heading"><div><div class="eyebrow muted">YOUR NEXT STEP</div><h2>Prepare your application</h2></div><button type="button" class="close" data-close="apply-dialog" aria-label="Close">×</button></div><p class="form-intro">Create a reusable application draft and track this role. This does not submit an application; apply on the employer’s site.</p>
+    <input name="jobId" type="hidden"><div class="form-grid"><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Email<input name="email" type="email" required maxlength="150" autocomplete="email"></label><label>Phone <span>(optional)</span><input name="phone" type="tel" maxlength="40" autocomplete="tel"></label><label>Availability<input name="availability" required maxlength="160" placeholder="e.g. Weekdays and weekends"></label><label class="wide">Experience <span>(optional)</span><textarea name="experience" rows="3" maxlength="1000" placeholder="A short summary of your experience"></textarea></label></div>
+    <p class="privacy-note">Your draft is stored in this browser on this device. Avoid adding sensitive information.</p><div class="dialog-actions"><button type="button" class="outline" data-close="apply-dialog">Cancel</button><button class="primary" type="submit">Save application draft →</button></div>
+  </form></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
