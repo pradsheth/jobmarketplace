@@ -16,6 +16,7 @@
         <a class="nav-link active" href="#discover" data-page="discover"><span>⌕</span> Discover jobs</a>
         <a class="nav-link" href="#activity" data-page="activity"><span>▤</span> My activity <b id="nav-count">0</b></a>
         <a class="nav-link" href="#leaderboard" data-page="leaderboard"><span>♧</span> Employer leaderboard</a>
+        <a class="nav-link" href="#account" data-page="account" id="account-link" hidden><span>◉</span> <span class="nav-label">My profile</span></a>
       </nav>
       <div class="sidebar-bottom">
         <div class="side-icon">✦</div>
@@ -29,7 +30,7 @@
     <main>
       <header class="topbar">
         <div class="breadcrumb">Workspace <span>/</span> <strong id="breadcrumb">Discover jobs</strong></div>
-        <div class="top-actions"><span class="local-badge"><span>●</span> Saved on this device</span><div class="avatar">Y</div></div>
+        <div class="top-actions"><span class="local-badge"><span>●</span> Saved on this device</span><button class="text-button" id="top-sign-out" hidden>Sign out</button><a class="avatar" id="avatar" href="#account" title="Your account">Y</a></div>
       </header>
 
       <section id="discover" class="page">
@@ -67,6 +68,7 @@
         <div class="content-heading compact"><div><div class="eyebrow muted">RATED BY YOU</div><h2>Employers, ranked</h2><p>Rate your experience after you mark an application as hired.</p></div></div>
         <div id="leaders"></div>
       </section>
+      <section id="account" class="page" hidden></section>
       <footer>© Shiftly <span>Make your next move a good one. ✳</span></footer>
     </main>
   </div>
