@@ -1,5 +1,5 @@
-// Shiftly dev server: serves the app and /api/restaurants, which calls the
-// nearby-restaurants MCP server and falls back to a built-in list if it fails.
+// Shiftly dev server: serves the app, /api/geocode for the distance search, and /api/restaurants,
+// which calls the nearby-restaurants MCP server and falls back to a built-in list if it fails.
 // No dependencies. Run with `npm start` (Node.js 18 or newer).
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -7,6 +7,7 @@ import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { McpStdioClient } from './server/mcp-client.js';
 import { searchRestaurants } from './restaurants.js';
+import { createGeocoder, NOMINATIM_URL } from './geocode.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const port = Number(process.env.PORT || 3000);
@@ -16,6 +17,8 @@ const defaultCommand = 'uvx --from git+https://github.com/pradsheth/mcp-servers#
 const command = (process.env.NEARBY_RESTAURANTS_MCP_COMMAND ?? defaultCommand).trim();
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
 const served = new Set(['index.html', 'app.js', 'core.js', 'restaurants.js', 'styles.css']);
+const geocoderUrl = (process.env.GEOCODER_URL ?? NOMINATIM_URL).trim();
+const geocode = geocoderUrl && geocoderUrl !== 'off' ? createGeocoder({ url: geocoderUrl, timeoutMs: Number(process.env.GEOCODER_TIMEOUT_MS || 8000) }) : null;
 
 // Keep the last good results for up to 200 searches in memory only (never Google Places results).
 class BoundedCache extends Map {
@@ -49,7 +52,21 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/restaurants' && req.method === 'GET') {
     const location = (url.searchParams.get('location') || '').slice(0, 200);
     const brand = (url.searchParams.get('brand') || '').slice(0, 100);
-    send(res, 200, await searchRestaurants({ location, brand }, { callTool, timeoutMs, cache, log }));
+    const radiusMiles = Number(url.searchParams.get('radius')) || undefined;
+    send(res, 200, await searchRestaurants({ location, brand, radiusMiles }, { callTool, timeoutMs, cache, log }));
+    return;
+  }
+  if (url.pathname === '/api/geocode' && req.method === 'GET') {
+    const location = (url.searchParams.get('location') || '').trim().slice(0, 200);
+    if (!location) { send(res, 400, { error: 'Enter a location.' }); return; }
+    if (!geocode) { send(res, 503, { error: 'Location lookup is turned off.' }); return; }
+    try {
+      const place = await geocode(location);
+      send(res, 200, place ? { location, found: true, ...place } : { location, found: false });
+    } catch (error) {
+      log(`geocode: ${error.message}`);
+      send(res, 503, { error: 'Location lookup is unavailable right now.' });
+    }
     return;
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') { send(res, 405, { error: 'Method not allowed' }); return; }

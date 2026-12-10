@@ -1,4 +1,4 @@
-import { filterJobs, leaderboard, safeUrl } from './core.js';
+import { filterJobs, jobCoords, leaderboard, safeUrl } from './core.js';
 import { fallbackResult } from './restaurants.js';
 
 const storageKey = 'shiftly-v1';
@@ -34,24 +34,88 @@ function toast(message) {
   toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 4000);
 }
 
+// The looked-up location of the last distance search: { query, lat, lon, displayName }.
+let searchOrigin = null;
+let searchStatus = '';
+const selectedRadius = () => Number($('#radius').value) || null;
+const formatMiles = miles => `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi`;
+
 function renderJobs() {
-  const select = $('#franchise');
-  const selected = select.value;
-  const employers = [...new Set(state.jobs.filter(job => !job.complete).map(job => job.employer))].sort((a, b) => a.localeCompare(b));
-  select.innerHTML = '<option value="">All franchises</option>' + employers.map(name => `<option value="${escape(name)}">${escape(name)}</option>`).join('');
-  select.value = employers.includes(selected) ? selected : '';
-  const jobs = filterJobs(state.jobs, $('#location').value, select.value);
+  const location = $('#location').value.trim();
+  // Typing a new location filters by its text until the next search looks it up.
+  const origin = searchOrigin?.query === location ? searchOrigin : null;
+  const jobs = filterJobs(state.jobs, { location, origin, radiusMiles: selectedRadius() });
   $('#job-count').textContent = `${jobs.length} ${jobs.length === 1 ? 'job' : 'jobs'}`;
+  $('#jobs-order').textContent = origin ? 'Nearest first' : 'Most recently checked first';
+  const status = location ? searchStatus : '';
+  $('#search-status').hidden = !status;
+  $('#search-status').textContent = status;
   $('#jobs').innerHTML = jobs.length ? jobs.map(job => {
     const url = safeUrl(job.url);
     const app = state.applications.find(item => item.jobId === job.id);
     return `<article class="job-card">
       <div class="job-top"><div class="company-logo">${escape(job.employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><div class="company-name">${escape(job.employer)} <span>•</span> User-added listing</div><h3>${escape(job.title)}</h3></div><span class="source-tag">↗ &nbsp; Employer source</span></div>
-      <div class="job-meta"><span>⌖ &nbsp;${escape(job.location)}</span>${job.details ? `<span>◷ &nbsp;${escape(job.details)}</span>` : ''}</div>
+      <div class="job-meta"><span>⌖ &nbsp;${escape(job.location)}</span>${job.distanceMiles != null ? `<span>◎ &nbsp;${escape(formatMiles(job.distanceMiles))} away</span>` : ''}${job.details ? `<span>◷ &nbsp;${escape(job.details)}</span>` : ''}</div>
       <div class="verification"><strong>Source last checked by you: ${escape(job.checked)}</strong><span>Confirm directly: ${escape(job.contact)}</span></div>
       <div class="job-bottom"><span>Not independently verified</span><div>${url ? `<a class="text-link" href="${escape(url)}" target="_blank" rel="noopener noreferrer">Employer site ↗</a>` : ''} <button class="small-primary" data-action="apply" data-id="${escape(job.id)}">${app ? 'View activity' : 'Prepare to apply'} →</button></div></div>
     </article>`;
-  }).join('') : `<div class="empty-state"><div class="empty-icon">⌕</div><h3>No opportunities here yet</h3><p>${state.jobs.some(job => !job.complete) ? 'Try another location or franchise, or add a listing you found.' : 'Your job board is ready. Add a listing from an employer’s site to get started.'}</p><button class="outline" data-action="add">＋ &nbsp; Add a listing</button></div>`;
+  }).join('') : `<div class="empty-state"><div class="empty-icon">⌕</div><h3>No opportunities here yet</h3><p>${state.jobs.some(job => !job.complete) ? 'Try another location or a larger distance, or add a listing you found.' : 'Your job board is ready. Add a listing from an employer’s site to get started.'}</p><button class="outline" data-action="add">＋ &nbsp; Add a listing</button></div>`;
+}
+
+// Resolves to { lat, lon, displayName }, or null if the place was not found. Rejects if lookup is unavailable.
+async function geocode(location) {
+  const response = await fetch(`/api/geocode?location=${encodeURIComponent(location)}`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const place = await response.json();
+  if (place.found === false) return null;
+  if (!Number.isFinite(place.lat) || !Number.isFinite(place.lon)) throw new Error('Unexpected response');
+  return place;
+}
+
+let jobSearch = 0;
+async function searchJobs() {
+  const location = $('#location').value.trim();
+  const search = ++jobSearch;
+  const current = () => search === jobSearch;
+  if (!location) { searchStatus = ''; renderJobs(); return; }
+  if (searchOrigin?.query !== location) searchOrigin = null;
+  searchStatus = 'Looking up distances…';
+  renderJobs();
+  try {
+    const place = await geocode(location);
+    if (!current()) return;
+    if (!place) {
+      searchOrigin = null;
+      searchStatus = `Couldn’t find “${location}” on the map, so these are listings whose location mentions it. Try a city and state or a ZIP code.`;
+      renderJobs();
+      return;
+    }
+    // Look up saved listings that have no coordinates for their current location yet.
+    // Lookups are cached on the listing, so this only takes time the first time.
+    let changed = false;
+    for (const job of state.jobs.filter(job => !job.complete && job.geo?.query !== job.location)) {
+      if (!current()) break;
+      let found;
+      try { found = await geocode(job.location); } catch { break; } // Try the rest on the next search.
+      job.geo = found ? { query: job.location, lat: found.lat, lon: found.lon } : { query: job.location, failed: true };
+      changed = true;
+    }
+    if (changed) save();
+    if (!current()) return;
+    searchOrigin = { query: location, lat: place.lat, lon: place.lon, displayName: place.displayName };
+    const unlocated = state.jobs.filter(job => !job.complete && !jobCoords(job)).length;
+    searchStatus = unlocated ? `${unlocated} saved ${unlocated === 1 ? 'listing has a location' : 'listings have locations'} we couldn’t find on the map. ${unlocated === 1 ? 'It is' : 'They are'} shown only if the location mentions “${location}”.` : '';
+  } catch {
+    if (!current()) return;
+    searchOrigin = null;
+    searchStatus = 'Distance search is unavailable right now (it needs the Shiftly server and a network connection), so these are listings whose location mentions what you typed.';
+  }
+  renderJobs();
+}
+
+function search() {
+  searchJobs();
+  searchNearby();
 }
 
 let nearbySearch = 0;
@@ -64,7 +128,8 @@ async function searchNearby() {
   panel.innerHTML = `<div class="section-row"><strong>Restaurants and franchises near ${escape(location)}</strong><span>Searching…</span></div>`;
   let result;
   try {
-    const response = await fetch(`/api/restaurants?location=${encodeURIComponent(location)}`);
+    const radius = selectedRadius();
+    const response = await fetch(`/api/restaurants?location=${encodeURIComponent(location)}${radius ? `&radius=${radius}` : ''}`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     result = await response.json();
     if (!Array.isArray(result.restaurants)) throw new Error('Unexpected response');
@@ -77,7 +142,7 @@ async function searchNearby() {
 
 function renderNearby(result) {
   const panel = $('#nearby');
-  const heading = result.locationSpecific === false ? 'Popular restaurant franchises' : `Restaurants and franchises near ${escape(result.location)}`;
+  const heading = result.locationSpecific === false ? 'Popular restaurant franchises' : `Restaurants and franchises ${result.radiusMiles ? `within ${escape(result.radiusMiles)} mi of` : 'near'} ${escape(result.location)}`;
   const banner = result.fallback ? `<div class="nearby-banner">◈ &nbsp; ${escape(result.note)}</div>` : '';
   const cards = result.restaurants.slice(0, 12).map(place => {
     const site = safeUrl(place.website);
@@ -211,9 +276,9 @@ $('#apply-form').addEventListener('submit', event => {
 });
 
 $('#location').addEventListener('input', renderJobs);
-$('#franchise').addEventListener('change', renderJobs);
-$('#search-button').addEventListener('click', () => { renderJobs(); searchNearby(); });
-$('#location').addEventListener('keydown', event => { if (event.key === 'Enter') { renderJobs(); searchNearby(); } });
+$('#radius').addEventListener('change', () => { if ($('#location').value.trim()) search(); else renderJobs(); });
+$('#search-button').addEventListener('click', search);
+$('#location').addEventListener('keydown', event => { if (event.key === 'Enter') search(); });
 window.addEventListener('hashchange', navigate);
 render();
 navigate();
