@@ -36,7 +36,7 @@ export class McpStdioClient {
     this.ready = this.#request('initialize', {
       protocolVersion: '2025-06-18',
       capabilities: {},
-      clientInfo: { name: 'shiftly-job-board', version: '1.0.0' }
+      clientInfo: { name: 'nexthour-job-board', version: '1.0.0' }
     }, this.startupTimeoutMs).then(result => {
       this.#send({ jsonrpc: '2.0', method: 'notifications/initialized' });
       return result;

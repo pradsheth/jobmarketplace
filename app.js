@@ -1,7 +1,8 @@
 import { filterJobs, leaderboard, safeUrl } from './core.js';
 import { fallbackResult } from './restaurants.js';
 
-const storageKey = 'shiftly-v1';
+const storageKey = 'nexthour-v1';
+const legacyStorageKey = 'shiftly-v1'; // Pre-rebrand key; migrated once on load.
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const today = () => {
@@ -10,7 +11,15 @@ const today = () => {
 };
 let state = { jobs: [], applications: [], profile: {} };
 try {
-  const stored = JSON.parse(localStorage.getItem(storageKey));
+  if (localStorage.getItem(storageKey) === null && localStorage.getItem(legacyStorageKey) !== null) {
+    localStorage.setItem(storageKey, localStorage.getItem(legacyStorageKey));
+    localStorage.removeItem(legacyStorageKey);
+  }
+} catch {
+  // If migration fails, the old data stays under the legacy key.
+}
+try {
+  const stored = JSON.parse(localStorage.getItem(storageKey) ?? localStorage.getItem(legacyStorageKey));
   if (stored && Array.isArray(stored.jobs) && Array.isArray(stored.applications)) state = { ...state, ...stored };
 } catch {
   // Keep the board usable if saved data is unavailable.
@@ -96,7 +105,7 @@ function renderActivity() {
     ['Total applications', state.applications.length, '▤'],
     ['In progress', state.applications.filter(app => ['Applied', 'Interview'].includes(app.status)).length, '↗'],
     ['Interviews', state.applications.filter(app => app.status === 'Interview').length, '◷'],
-    ['Hired', state.applications.filter(app => app.status === 'Hired').length, '✳']
+    ['Hired', state.applications.filter(app => app.status === 'Hired').length, '☀']
   ];
   $('#stats').innerHTML = counts.map(([label, count, icon]) => `<div class="stat"><span>${icon}</span><strong>${count}</strong><small>${label}</small></div>`).join('');
   $('#applications').innerHTML = state.applications.length ? [...state.applications].reverse().map(app => {

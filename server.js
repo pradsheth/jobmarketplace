@@ -1,4 +1,4 @@
-// Shiftly dev server: serves the app and /api/restaurants, which calls the
+// NextHour dev server: serves the app and /api/restaurants, which calls the
 // nearby-restaurants MCP server and falls back to a built-in list if it fails.
 // No dependencies. Run with `npm start` (Node.js 18 or newer).
 import http from 'node:http';
@@ -59,7 +59,7 @@ const server = http.createServer(async (req, res) => {
   catch { send(res, 404, 'Not found', 'text/plain'); }
 });
 
-server.listen(port, host, () => log(`Shiftly running at http://${host === '127.0.0.1' ? 'localhost' : host}:${port}`));
+server.listen(port, host, () => log(`NextHour running at http://${host === '127.0.0.1' ? 'localhost' : host}:${port}`));
 const stop = () => { client?.close(); server.close(); process.exit(0); };
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
