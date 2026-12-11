@@ -230,9 +230,9 @@ export function createAuth({ dataDir, env = process.env, fetchImpl = fetch, log 
     return true;
   }
 
-  return { handle, currentUser, google: Boolean(google), store };
+  return { handle, currentUser, readJson, json, google: Boolean(google), store };
 }
 
-class HttpError extends Error {
+export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }

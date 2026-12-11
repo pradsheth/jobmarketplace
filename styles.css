@@ -7,3 +7,4 @@
 .field-name{font-weight:700}
 .search-status{margin:0 0 12px;padding:10px 13px;border-radius:7px;background:#eef5f6;color:#3d5a5e;font-size:11px;line-height:1.5}
 .stale-note{margin:0 0 12px;font-size:11px;color:#7d8f91}.source-tag.live{color:var(--nh-coral-text);background:var(--nh-coral-soft)}.source-tag.web{color:#6b5a1e;background:#fbf4e0}.source-tag.saved{color:#3d5a5e;background:#eaf1f2}.job-card.live{border-color:#f6cdbf}.live-summary{font-size:12px;color:#5e7375;line-height:1.6;margin:-6px 0 4px}
+.source-tag.posted{color:#fff;background:var(--nh-teal)}.job-card.posted{border-color:#b9d3d6}.my-listings{margin-top:36px}.my-listing.inactive{opacity:.75}.text-button.danger{color:var(--nh-coral-text)}.my-listing .job-bottom>div{gap:14px}
