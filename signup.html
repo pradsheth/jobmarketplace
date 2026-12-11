@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8f6">
+  <title>Create an account — Shiftly</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="auth.css">
+</head>
+<body class="auth-body">
+  <main class="auth-card wide-card" data-page="signup">
+    <a class="brand" href="/login"><span class="brand-mark">✳</span> shiftly<span class="brand-dot">.</span></a>
+    <div class="eyebrow"><span>✳</span> CREATE YOUR ACCOUNT</div>
+    <h1>Let’s get you <em>started.</em></h1>
+    <p class="auth-lead" id="signup-lead">First, tell us how you’ll use Shiftly.</p>
+    <div id="auth-error" class="auth-error" role="alert" hidden></div>
+    <fieldset class="role-picker">
+      <legend>I am…</legend>
+      <label class="role-option"><input type="radio" name="role" value="employer"><span><b>Hiring</b><small>A business or employer looking for hourly staff</small></span></label>
+      <label class="role-option"><input type="radio" name="role" value="worker"><span><b>Looking for work</b><small>Someone looking for hourly jobs and shifts</small></span></label>
+    </fieldset>
+    <div id="signup-rest" hidden>
+      <a class="google-button" id="google-button" href="/auth/google/start" hidden><span class="g-mark" aria-hidden="true">G</span> Sign up with Google</a>
+      <div class="divider" id="google-divider" hidden><span>or create a username and password</span></div>
+      <form id="signup-form" class="auth-form" novalidate>
+        <div class="form-grid" id="credential-fields">
+          <label>Username<input name="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_.\-]+" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+          <label>Email<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+          <label class="wide"><b class="field-name">Password <span>(at least 10 characters)</span></b><input name="password" type="password" required minlength="10" maxlength="200" autocomplete="new-password"></label>
+        </div>
+        <h2 class="profile-heading" id="profile-heading"></h2>
+        <div class="form-grid" id="profile-fields"></div>
+        <button class="primary" type="submit">Create account <span>→</span></button>
+      </form>
+    </div>
+    <p class="auth-switch">Already have an account? <a href="/login">Sign in</a></p>
+  </main>
+  <script type="module" src="auth-page.js"></script>
+</body>
+</html>
