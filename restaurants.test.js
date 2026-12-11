@@ -23,6 +23,18 @@ test('returns live MCP results and passes the search to the tool', async () => {
   assert.deepEqual(calls[0][1], { location: '78701', brand: 'Torchy', radius_miles: 3, limit: 25, include_cafes: true });
 });
 
+test('passes the chosen radius to the MCP server, capped at its 10 km limit, and caches per radius', async () => {
+  const calls = [];
+  const cache = new Map();
+  const callTool = async (name, args) => { calls.push(args); return osm; };
+  await searchRestaurants({ location: 'Austin, TX', radiusMiles: 1 }, { callTool, cache });
+  await searchRestaurants({ location: 'Austin, TX', radiusMiles: 25 }, { callTool, cache });
+  assert.deepEqual(calls.map(args => args.radius_miles), [1, 6]);
+  assert.ok(cache.has(cacheKey({ location: 'Austin, TX', brand: '', radiusMiles: 1 })));
+  assert.ok(cache.has(cacheKey({ location: 'Austin, TX', brand: '', radiusMiles: 6 })));
+  assert.ok(!cache.has(cacheKey({ location: 'Austin, TX', brand: '' })));
+});
+
 for (const [label, callTool, reason] of [
   ['the MCP call throws', async () => { throw new Error('MCP server exited (code 1)'); }, /^error: MCP server exited/],
   ['the tool reports an error', async () => ({ error: 'overpass-api.de: no answer within 15 seconds' }), /^error: overpass/],
