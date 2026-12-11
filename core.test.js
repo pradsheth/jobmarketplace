@@ -79,6 +79,16 @@ test('mergeJobs prefers live postings, drops saved duplicates, and keeps live jo
   assert.equal(mergeJobs(saved, live, { origin: austin, radiusMiles: null }).filter(job => job.url === 'https://far.example/1').length, 1);
 });
 
+test('mergeJobs keeps the live posting when an employer also posted it here', () => {
+  const live = [
+    { source: 'employer_site', employer: "Joe's Tacos", title: 'Line cook', location: '100 Congress Ave, Austin, TX, 78701', lat: 30.27, lon: -97.74, datePosted: '2026-12-09', url: 'https://joes.example/1' },
+    { source: 'employer_posted', id: 'p1', employer: "Joe's Tacos", title: 'Line Cook', location: 'Austin, TX', lat: 30.2672, lon: -97.7431, datePosted: '2026-12-10' },
+    { source: 'employer_posted', id: 'p2', employer: "Joe's Tacos", title: 'Cashier', location: 'Austin, TX', lat: 30.2672, lon: -97.7431, datePosted: '2026-12-10' }
+  ];
+  const saved = [{ id: 'posted:p2', employer: "Joe's Tacos", title: 'Cashier', location: 'Austin, TX', checked: '2026-12-10' }];
+  assert.deepEqual(mergeJobs(saved, live, { origin: austin, radiusMiles: 5 }).map(job => job.id || job.url), ['p2', 'https://joes.example/1']);
+});
+
 test('leaderboard uses hired ratings only and aggregates employers case-insensitively', () => {
   const listings = [...jobs, { id: '4', employer: 'CAFE' }];
   const applications = [

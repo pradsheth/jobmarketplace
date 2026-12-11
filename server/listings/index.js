@@ -1,0 +1,144 @@
+// Employer-posted job listings, stored on the server so every signed-in worker sees them.
+//
+//   GET    /api/listings          Open listings updated in the last 30 days (any signed-in user).
+//   GET    /api/listings/mine     The signed-in employer's own listings, including closed and older ones.
+//   POST   /api/listings          Post a listing (employers only).
+//   PUT    /api/listings/:id      Edit, confirm still open (refreshes its date), close or reopen (owner only).
+//   DELETE /api/listings/:id      Delete (owner only).
+//
+// A listing's age is its last update: employers confirm a listing is still open to keep it
+// visible, and listings not updated for 30 days are no longer shown to workers.
+import { HttpError } from '../auth/index.js';
+import { ListingStore } from './store.js';
+
+export const MAX_AGE_DAYS = 30;
+const FIELDS = [['title', 100, true], ['location', 160, true], ['details', 100, false], ['url', 300, false], ['contact', 160, true]];
+
+const safeUrl = value => {
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+};
+
+export function validateListing(input = {}, { partial = false } = {}) {
+  const fields = {};
+  for (const [key, max, required] of FIELDS) {
+    if (partial && !(key in input)) continue;
+    const value = typeof input[key] === 'string' ? input[key].trim() : '';
+    if (required && !value) return { error: `Add the ${key === 'contact' ? 'way to contact you' : key}.` };
+    if (value.length > max) return { error: `The ${key} is too long (${max} characters at most).` };
+    fields[key] = value;
+  }
+  if (fields.url) {
+    const url = safeUrl(fields.url);
+    if (!url) return { error: 'Use an http or https link for the job.' };
+    fields.url = url;
+  }
+  return { fields };
+}
+
+const publicListing = listing => ({
+  id: listing.id,
+  title: listing.title,
+  employer: listing.employer,
+  location: listing.location,
+  details: listing.details,
+  url: listing.url,
+  contact: listing.contact,
+  lat: listing.geo?.lat ?? null,
+  lon: listing.geo?.lon ?? null,
+  postedAt: listing.postedAt,
+  updatedAt: listing.updatedAt,
+  closed: listing.closed
+});
+
+export function createListings({ dataDir, auth, geocode = null, log = () => {}, now = () => new Date() }) {
+  const store = new ListingStore(dataDir, { now });
+
+  async function locate(location) {
+    if (!geocode) return null;
+    try {
+      const place = await geocode(location);
+      return place ? { lat: place.lat, lon: place.lon } : null;
+    } catch (error) {
+      log(`listings: could not look up "${location}": ${error.message}`);
+      return null;
+    }
+  }
+
+  async function signedIn(req) {
+    const user = await auth.currentUser(req);
+    if (!user) throw new HttpError(401, 'Sign in to see job listings.');
+    return user;
+  }
+
+  async function employer(req) {
+    const user = await signedIn(req);
+    if (user.role !== 'employer') throw new HttpError(403, 'Only hiring accounts can post listings.');
+    return user;
+  }
+
+  const routes = {
+    'GET /api/listings': async (req, res) => {
+      await signedIn(req);
+      const oldest = new Date(now().getTime() - MAX_AGE_DAYS * 24 * 60 * 60 * 1000).toISOString();
+      const listings = await store.list(item => !item.closed && item.updatedAt >= oldest);
+      listings.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      auth.json(res, 200, { listings: listings.slice(0, 500).map(publicListing), maxAgeDays: MAX_AGE_DAYS });
+    },
+
+    'GET /api/listings/mine': async (req, res) => {
+      const user = await employer(req);
+      const listings = await store.list(item => item.employerId === user.id);
+      listings.sort((a, b) => b.postedAt.localeCompare(a.postedAt));
+      auth.json(res, 200, { listings: listings.map(publicListing), maxAgeDays: MAX_AGE_DAYS });
+    },
+
+    'POST /api/listings': async (req, res) => {
+      const user = await employer(req);
+      const { fields, error } = validateListing(await auth.readJson(req));
+      if (error) throw new HttpError(400, error);
+      const geo = await locate(fields.location);
+      const listing = await store.create(user.id, { ...fields, employer: user.profile.businessName, geo });
+      auth.json(res, 201, { listing: publicListing(listing) });
+    }
+  };
+
+  async function changeOne(req, res, id) {
+    const user = await employer(req);
+    if (req.method === 'DELETE') {
+      await auth.readJson(req);
+      if (!(await store.remove(id, user.id))) throw new HttpError(404, 'Listing not found.');
+      auth.json(res, 200, { ok: true });
+      return;
+    }
+    const body = await auth.readJson(req);
+    const { fields, error } = validateListing(body, { partial: true });
+    if (error) throw new HttpError(400, error);
+    const change = { ...fields, employer: user.profile.businessName };
+    if (typeof body.closed === 'boolean') change.closed = body.closed;
+    if ('location' in fields) change.geo = await locate(fields.location);
+    const listing = await store.update(id, user.id, change);
+    if (!listing) throw new HttpError(404, 'Listing not found.');
+    auth.json(res, 200, { listing: publicListing(listing) });
+  }
+
+  async function handle(req, res, url) {
+    const one = url.pathname.match(/^\/api\/listings\/([0-9a-f-]{36})$/);
+    const route = routes[`${req.method} ${url.pathname}`];
+    if (!route && !(one && ['PUT', 'DELETE'].includes(req.method))) return false;
+    try {
+      if (route) await route(req, res, url);
+      else await changeOne(req, res, one[1]);
+    } catch (error) {
+      if (error instanceof HttpError) auth.json(res, error.status, { error: error.message });
+      else { log(`Listings error: ${error.stack || error.message}`); auth.json(res, 500, { error: 'Something went wrong. Try again.' }); }
+    }
+    return true;
+  }
+
+  return { handle, store };
+}

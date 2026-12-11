@@ -11,6 +11,7 @@ import { searchRestaurants } from './restaurants.js';
 import { createAuth, landingFor } from './server/auth/index.js';
 import { createGeocoder, NOMINATIM_URL } from './geocode.js';
 import { searchLiveJobs, TtlCache } from './server/live-jobs.js';
+import { createListings } from './server/listings/index.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 // Read settings from .env when present (Node 20.12+); real environment variables win.
@@ -49,6 +50,7 @@ if (command && command !== 'off') {
   client.start().then(() => log('nearby-restaurants MCP server ready'), error => log(`nearby-restaurants MCP server not available yet: ${error.message}`));
 }
 const auth = createAuth({ dataDir: process.env.DATA_DIR || join(root, 'data'), log });
+const listings = createListings({ dataDir: process.env.DATA_DIR || join(root, 'data'), auth, geocode, log });
 if (!auth.google) log('Google sign-in is off: set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to turn it on (see README).');
 const callTool = client ? (name, args) => client.callTool(name, args, timeoutMs) : undefined;
 
@@ -99,6 +101,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (await auth.handle(req, res, url)) return;
+  if (await listings.handle(req, res, url)) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') { send(res, 405, { error: 'Method not allowed' }); return; }
   const page = { '/': 'index.html', '/index.html': 'index.html', '/login': 'login.html', '/signup': 'signup.html' }[url.pathname];
   if (page) {

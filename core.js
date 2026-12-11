@@ -36,10 +36,11 @@ const samePlace = (a, b) => {
 };
 
 /**
- * Live postings (within the radius when their coordinates are known) plus saved jobs, without
+ * Live and employer-posted listings (within the radius when their coordinates are known) plus saved jobs, without
  * duplicates. A saved job with the same employer and title as a live posting, in the same place
  * or where either doesn't say, is dropped in favor of the live posting. Nearest first when distances
- * are known, then newest.
+ * are known, then newest. An employer-posted listing that matches a live posting from the employer's
+ * website is dropped in favor of the live one.
  */
 export function mergeJobs(saved, live, { origin = null, radiusMiles = null } = {}) {
   const liveJobs = live.map(job => ({ ...job, distanceMiles: origin && Number.isFinite(job.lat) && Number.isFinite(job.lon) ? distanceMiles(origin, job) : null }))
@@ -51,9 +52,13 @@ export function mergeJobs(saved, live, { origin = null, radiusMiles = null } = {
     seenLive.add(key);
     return true;
   });
-  const duplicate = savedJob => uniqueLive.some(job => sameJobKey(job) === sameJobKey(savedJob) && samePlace(job.location, savedJob.location));
+  // A listing an employer posted here and the same opening read live from their website: keep the live one.
+  const fromSites = uniqueLive.filter(job => job.source === 'employer_site');
+  const deduped = uniqueLive.filter(job => job.source !== 'employer_posted' ||
+    !fromSites.some(live => sameJobKey(live) === sameJobKey(job) && samePlace(live.location, job.location)));
+  const duplicate = savedJob => deduped.some(job => sameJobKey(job) === sameJobKey(savedJob) && samePlace(job.location, savedJob.location));
   const date = job => job.datePosted || job.checked || '';
-  return [...uniqueLive, ...saved.filter(job => !duplicate(job))]
+  return [...deduped, ...saved.filter(job => !duplicate(job))]
     .sort((a, b) => (a.distanceMiles ?? Infinity) - (b.distanceMiles ?? Infinity) || date(b).localeCompare(date(a)));
 }
 
