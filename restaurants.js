@@ -35,7 +35,10 @@ export const FALLBACK_NOTE = 'Live map search is unavailable right now, so these
 export const CACHE_NOTE = 'Live map search is unavailable right now, so these are saved results from an earlier search for this location and may be out of date.';
 
 const normalize = value => String(value ?? '').trim().toLocaleLowerCase();
-export const cacheKey = ({ location, brand }) => `${normalize(location)}|${normalize(brand)}`;
+export const MAX_RADIUS_MILES = 6; // the MCP server searches at most 10 km
+export const DEFAULT_RADIUS_MILES = 3;
+const clampRadius = miles => Number.isFinite(miles) && miles > 0 ? Math.min(miles, MAX_RADIUS_MILES) : DEFAULT_RADIUS_MILES;
+export const cacheKey = ({ location, brand, radiusMiles }) => `${normalize(location)}|${normalize(brand)}|${clampRadius(radiusMiles)}`;
 
 function withTimeout(promise, ms) {
   let timer;
@@ -75,16 +78,18 @@ export function fallbackResult({ location = '', brand = '' } = {}, reason = 'una
 /**
  * Search nearby restaurants. Never throws; always returns at least one restaurant.
  * @param {{location: string, brand?: string, radiusMiles?: number, limit?: number}} query
+ *   radiusMiles defaults to 3 and is capped at 6 (the MCP server's 10 km limit).
  * @param {{callTool?: Function, timeoutMs?: number, cache?: Map, log?: Function}} options
  *   callTool(name, args) calls the MCP server; leave it out to use the fallback only.
  */
 export async function searchRestaurants(query, { callTool, timeoutMs = 8000, cache, log = () => {} } = {}) {
   const location = String(query?.location ?? '').trim();
   const brand = String(query?.brand ?? '').trim();
+  const radiusMiles = clampRadius(Number(query?.radiusMiles));
   if (!location) return fallbackResult({ location, brand }, 'no_location');
   const fail = reason => {
     log(`nearby restaurants: using fallback (${reason})`);
-    const cached = cache?.get(cacheKey({ location, brand }));
+    const cached = cache?.get(cacheKey({ location, brand, radiusMiles }));
     if (cached) return { ...cached, source: 'cache', fallback: true, reason, note: CACHE_NOTE };
     return fallbackResult({ location, brand }, reason);
   };
@@ -94,7 +99,7 @@ export async function searchRestaurants(query, { callTool, timeoutMs = 8000, cac
     data = await withTimeout(Promise.resolve().then(() => callTool('search_nearby_restaurants', {
       location,
       ...(brand ? { brand } : {}),
-      radius_miles: query.radiusMiles ?? 3,
+      radius_miles: radiusMiles,
       limit: query.limit ?? 25,
       include_cafes: true
     })), timeoutMs);
@@ -111,13 +116,15 @@ export async function searchRestaurants(query, { callTool, timeoutMs = 8000, cac
     fallback: false,
     locationSpecific: true,
     location,
+    radiusMiles,
     origin: data.origin?.display_name ?? null,
+    originPoint: Number.isFinite(data.origin?.latitude) && Number.isFinite(data.origin?.longitude) ? { lat: data.origin.latitude, lon: data.origin.longitude } : null,
     attribution: data.attribution ?? null,
     restaurants
   };
   // Google Places terms do not allow storing results, so only OpenStreetMap results are cached.
   if (cache && result.source === 'openstreetmap') {
-    cache.set(cacheKey({ location, brand }), { ...result, cachedAt: new Date().toISOString() });
+    cache.set(cacheKey({ location, brand, radiusMiles }), { ...result, cachedAt: new Date().toISOString() });
   }
   return result;
 }
