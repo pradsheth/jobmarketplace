@@ -1,8 +1,27 @@
 import { filterJobs, leaderboard, safeUrl } from './core.js';
 import { fallbackResult } from './restaurants.js';
+import { displayName, loadAccount, renderAccountPage, saveProfile, signOut } from './account.js';
 
-const storageKey = 'nexthour-v1';
-const legacyStorageKey = 'shiftly-v1'; // Pre-rebrand key; migrated once on load.
+let account = await loadAccount();
+// Keep each account's saved board separate on a shared browser. The first account to
+// sign in on this browser takes over data saved before sign-in existed.
+// Data saved before the NextHour rebrand used the shiftly-v1 keys; move it once.
+const baseKey = 'nexthour-v1';
+const preRebrandKey = 'shiftly-v1';
+const storageKey = account ? `${baseKey}:${account.id}` : baseKey;
+function moveSaved(from, to) {
+  if (localStorage.getItem(to) === null && localStorage.getItem(from) !== null) {
+    localStorage.setItem(to, localStorage.getItem(from));
+    localStorage.removeItem(from);
+  }
+}
+try {
+  moveSaved(preRebrandKey, baseKey);
+  if (account) {
+    moveSaved(`${preRebrandKey}:${account.id}`, storageKey);
+    moveSaved(baseKey, storageKey);
+  }
+} catch { /* storage unavailable */ }
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const today = () => {
@@ -11,15 +30,7 @@ const today = () => {
 };
 let state = { jobs: [], applications: [], profile: {} };
 try {
-  if (localStorage.getItem(storageKey) === null && localStorage.getItem(legacyStorageKey) !== null) {
-    localStorage.setItem(storageKey, localStorage.getItem(legacyStorageKey));
-    localStorage.removeItem(legacyStorageKey);
-  }
-} catch {
-  // If migration fails, the old data stays under the legacy key.
-}
-try {
-  const stored = JSON.parse(localStorage.getItem(storageKey) ?? localStorage.getItem(legacyStorageKey));
+  const stored = JSON.parse(localStorage.getItem(storageKey));
   if (stored && Array.isArray(stored.jobs) && Array.isArray(stored.applications)) state = { ...state, ...stored };
 } catch {
   // Keep the board usable if saved data is unavailable.
@@ -127,17 +138,30 @@ function renderLeaders() {
   $('#leaders').innerHTML = leaders.length ? `<div class="leader-list">${leaders.map((entry, index) => `<div class="leader-row"><span class="rank">${String(index + 1).padStart(2, '0')}</span><div class="company-logo">${escape(entry.employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><h3>${escape(entry.employer)}</h3><span>${entry.count} ${entry.count === 1 ? 'rating' : 'ratings'}</span></div><div class="score">★ &nbsp;${entry.average.toFixed(1)} <small>/ 5</small></div></div>`).join('')}</div>` : `<div class="empty-state"><div class="empty-icon">♧</div><h3>No ratings yet</h3><p>Once you’re hired, rate your experience in My activity to see employers here.</p><a class="outline button-link" href="#activity">View activity →</a></div>`;
 }
 
+function renderAccount() {
+  if (!account) return;
+  const name = displayName(account) || account.username || account.email;
+  $('#avatar').textContent = name.slice(0, 1).toUpperCase();
+  $('#avatar').title = `${name} (${account.role === 'employer' ? 'employer' : 'worker'})`;
+  $('#top-sign-out').hidden = false;
+  $('#account-link').hidden = false;
+  $('#account-link .nav-label').textContent = account.role === 'employer' ? 'Business dashboard' : 'My profile';
+  $('#account').innerHTML = renderAccountPage(account);
+}
+
 function render() {
+  renderAccount();
   renderJobs();
   renderActivity();
   renderLeaders();
 }
 
 function navigate() {
-  const page = ['discover', 'activity', 'leaderboard'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'discover';
+  const pages = account ? ['discover', 'activity', 'leaderboard', 'account'] : ['discover', 'activity', 'leaderboard'];
+  const page = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'discover';
   document.querySelectorAll('.page').forEach(element => { element.hidden = element.id !== page; });
   document.querySelectorAll('.nav-link').forEach(element => element.classList.toggle('active', element.dataset.page === page));
-  $('#breadcrumb').textContent = { discover: 'Discover jobs', activity: 'My activity', leaderboard: 'Employer leaderboard' }[page];
+  $('#breadcrumb').textContent = { discover: 'Discover jobs', activity: 'My activity', leaderboard: 'Employer leaderboard', account: account?.role === 'employer' ? 'Business dashboard' : 'My profile' }[page];
 }
 
 function openJob(prefill = {}) {
@@ -160,7 +184,8 @@ document.addEventListener('click', async event => {
     if (app) { location.hash = 'activity'; return; }
     const form = $('#apply-form');
     form.reset();
-    for (const field of ['name', 'email', 'phone', 'availability', 'experience']) form.elements[field].value = state.profile?.[field] || '';
+    const fromAccount = account?.role === 'worker' ? { name: account.profile.fullName, email: account.email, phone: account.profile.phone, availability: account.profile.availability, experience: account.profile.experience } : {};
+    for (const field of ['name', 'email', 'phone', 'availability', 'experience']) form.elements[field].value = state.profile?.[field] || fromAccount[field] || '';
     form.elements.jobId.value = button.dataset.id;
     $('#apply-dialog').showModal();
   }
@@ -217,6 +242,21 @@ $('#apply-form').addEventListener('submit', event => {
   render();
   location.hash = 'activity';
   if (saved) toast('Draft saved. Apply on the employer’s site.');
+});
+
+document.addEventListener('click', event => {
+  if (event.target.closest('#sign-out, #top-sign-out')) signOut();
+});
+document.addEventListener('submit', async event => {
+  if (event.target.id !== 'profile-form') return;
+  event.preventDefault();
+  const form = event.target;
+  if (!form.reportValidity()) return;
+  try {
+    account = { ...account, ...(await saveProfile(form)) };
+    renderAccount();
+    toast('Profile saved.');
+  } catch (error) { toast(error.message); }
 });
 
 $('#location').addEventListener('input', renderJobs);

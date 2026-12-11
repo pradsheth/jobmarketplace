@@ -5,17 +5,21 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
 import { McpStdioClient } from './server/mcp-client.js';
 import { searchRestaurants } from './restaurants.js';
+import { createAuth, landingFor } from './server/auth/index.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
+// Read settings from .env when present (Node 20.12+); real environment variables win.
+if (existsSync(join(root, '.env')) && typeof process.loadEnvFile === 'function') process.loadEnvFile(join(root, '.env'));
 const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || '127.0.0.1';
 const timeoutMs = Number(process.env.NEARBY_RESTAURANTS_TIMEOUT_MS || 8000);
 const defaultCommand = 'uvx --from git+https://github.com/pradsheth/mcp-servers#subdirectory=nearby-restaurants nearby-restaurants-mcp';
 const command = (process.env.NEARBY_RESTAURANTS_MCP_COMMAND ?? defaultCommand).trim();
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
-const served = new Set(['index.html', 'app.js', 'core.js', 'restaurants.js', 'styles.css']);
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml' };
+const served = new Set(['index.html', 'login.html', 'signup.html', 'app.js', 'core.js', 'restaurants.js', 'account.js', 'auth-page.js', 'styles.css', 'auth.css', 'logo.svg']);
 
 // Keep the last good results for up to 200 searches in memory only (never Google Places results).
 class BoundedCache extends Map {
@@ -37,10 +41,12 @@ if (command && command !== 'off') {
   // Start early so the first search does not wait for uvx to download the server.
   client.start().then(() => log('nearby-restaurants MCP server ready'), error => log(`nearby-restaurants MCP server not available yet: ${error.message}`));
 }
+const auth = createAuth({ dataDir: process.env.DATA_DIR || join(root, 'data'), log });
+if (!auth.google) log('Google sign-in is off: set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to turn it on (see README).');
 const callTool = client ? (name, args) => client.callTool(name, args, timeoutMs) : undefined;
 
 function send(res, status, body, type = 'application/json') {
-  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
   res.end(type === 'application/json' ? JSON.stringify(body) : body);
 }
 
@@ -52,8 +58,16 @@ const server = http.createServer(async (req, res) => {
     send(res, 200, await searchRestaurants({ location, brand }, { callTool, timeoutMs, cache, log }));
     return;
   }
+  if (await auth.handle(req, res, url)) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') { send(res, 405, { error: 'Method not allowed' }); return; }
-  const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+  const page = { '/': 'index.html', '/index.html': 'index.html', '/login': 'login.html', '/signup': 'signup.html' }[url.pathname];
+  if (page) {
+    // The app needs an account; the sign-in pages send signed-in people to their landing page.
+    const user = await auth.currentUser(req);
+    if (page === 'index.html' && !user) { res.writeHead(302, { Location: '/login', 'Cache-Control': 'no-store' }); res.end(); return; }
+    if (page !== 'index.html' && user) { res.writeHead(302, { Location: landingFor(user), 'Cache-Control': 'no-store' }); res.end(); return; }
+  }
+  const name = page || url.pathname.slice(1);
   if (!served.has(name)) { send(res, 404, 'Not found', 'text/plain'); return; }
   try { send(res, 200, await readFile(join(root, name)), types[extname(name)] || 'application/octet-stream'); }
   catch { send(res, 404, 'Not found', 'text/plain'); }
