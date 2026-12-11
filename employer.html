@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e3b43">
+  <title>NextHour for employers — Hire for your next shift</title>
+  <meta name="description" content="NextHour for employers: post hourly openings and keep them current for nearby workers.">
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#dashboard" aria-label="NextHour home"><img class="brand-logo" src="/logo.svg" alt=""><span>Next<span class="brand-hour">Hour</span></span></a>
+      <div class="workspace-label">EMPLOYER WORKSPACE</div>
+      <nav aria-label="Main navigation">
+        <a class="nav-link active" href="#dashboard" data-page="dashboard"><span>⌂</span> <span class="nav-label">Dashboard</span></a>
+        <a class="nav-link" href="#listings" data-page="listings"><span>▤</span> <span class="nav-label">Job listings</span> <b id="nav-count">0</b></a>
+        <a class="nav-link" href="#profile" data-page="profile"><span>◉</span> <span class="nav-label">Business profile</span></a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="side-icon">✦</div>
+        <strong>Fill your next shift.</strong>
+        <p>Nearby workers see your open roles. Confirm them every 30 days to keep them showing.</p>
+        <a href="#listings">Manage listings →</a>
+      </div>
+      <div class="sidebar-foot">Your next shift starts here</div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <div class="breadcrumb">Employer <span>/</span> <strong id="breadcrumb">Dashboard</strong></div>
+        <div class="top-actions"><button class="outline" data-action="add">＋ &nbsp; Post a listing</button><button class="text-button" id="top-sign-out">Sign out</button><a class="avatar" id="avatar" href="#profile" title="Your business">B</a></div>
+      </header>
+
+      <section id="dashboard" class="page">
+        <div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>YOUR HIRING DASHBOARD</div><h1 id="dash-greeting">Your <em>dashboard.</em></h1><p>Your open roles, and what needs your attention to keep them in front of workers.</p></div>
+        <div class="stats" id="dash-stats"></div>
+        <div class="dash-grid">
+          <div class="dash-main">
+            <div class="content-heading compact"><div><div class="eyebrow muted">NEEDS YOUR ATTENTION</div><h2>Confirm your open roles</h2><p>Listings not updated for 30 days stop showing to workers.</p></div></div>
+            <div id="dash-attention"></div>
+            <div class="content-heading compact dash-section"><div><div class="eyebrow muted">RECENT</div><h2>Latest listings</h2></div><a class="outline button-link" href="#listings">All listings →</a></div>
+            <div id="dash-recent"></div>
+          </div>
+          <aside class="right-column">
+            <div class="info-card"><div class="info-icon">＋</div><h3>Hiring for a shift?</h3><p>Post an open role with pay, schedule and how to apply. Workers searching near your location see it right away.</p><button class="small-primary" data-action="add">Post a listing →</button></div>
+            <div id="dash-business"></div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="listings" class="page" hidden></section>
+      <section id="profile" class="page" hidden></section>
+      <footer>© NextHour <span>Your next shift starts here.</span></footer>
+    </main>
+  </div>
+
+  <dialog id="post-dialog"><form id="post-form"><div class="dialog-heading"><div><div class="eyebrow muted">HIRING</div><h2 id="post-heading">Post a listing</h2></div><button type="button" class="close" data-close="post-dialog" aria-label="Close">×</button></div><p class="form-intro">Workers who search near this location see your listing for 30 days. Confirm it is still open from your dashboard to keep it showing.</p>
+    <input type="hidden" name="id">
+    <div class="form-grid"><label>Job title<input name="title" required maxlength="100" placeholder="e.g. Line cook"></label><label>Location<input name="location" required maxlength="160" placeholder="Street, city, state or ZIP"></label><label>Pay or schedule <span>(optional)</span><input name="details" maxlength="100" placeholder="e.g. Part-time, $16/hour"></label><label>How to apply or contact you<input name="contact" required maxlength="160" placeholder="e.g. Ask for Pat, or call..."></label><label class="wide">Job link <span>(optional)</span><input name="url" type="url" maxlength="300" placeholder="https://..."></label></div>
+    <div class="dialog-actions"><button type="button" class="outline" data-close="post-dialog">Cancel</button><button class="primary" type="submit">Post listing →</button></div>
+  </form></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/employer.js"></script>
+</body>
+</html>

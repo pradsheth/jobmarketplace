@@ -12,7 +12,8 @@ const OAUTH_COOKIE = 'shiftly_oauth';
 const PENDING_COOKIE = 'shiftly_pending';
 const TEN_MINUTES = 10 * 60 * 1000;
 
-export const landingFor = user => user.role === 'employer' ? '/#account' : '/#discover';
+// Each role has its own app page; sign-in sends people to their own dashboard.
+export const landingFor = user => user.role === 'employer' ? '/employer#dashboard' : '/worker#dashboard';
 
 export function publicUser(user) {
   return { id: user.id, username: user.username, email: user.email, role: user.role, profile: user.profile, google: Boolean(user.googleSub), password: Boolean(user.passwordHash) };

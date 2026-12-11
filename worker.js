@@ -1,8 +1,11 @@
 import { ageText, daysAgo, filterJobs, jobCoords, leaderboard, mergeJobs, MAX_SAVED_AGE_DAYS, safeUrl } from './core.js';
 import { fallbackResult } from './restaurants.js';
 import { displayName, loadAccount, renderAccountPage, saveProfile, signOut } from './account.js';
+import { $, escape, initial, showPage, toast, today } from './ui.js';
 
-let account = await loadAccount();
+// The worker app: dashboard, job search, applications, employer ratings and profile.
+// Employers have their own app (employer.js); the server never serves this page to them.
+let account = await loadAccount('worker');
 // Keep each account's saved board separate on a shared browser. The first account to
 // sign in on this browser takes over data saved before sign-in existed.
 // Data saved before the NextHour rebrand used the shiftly-v1 keys; move it once.
@@ -22,12 +25,6 @@ try {
     moveSaved(baseKey, storageKey);
   }
 } catch { /* storage unavailable */ }
-const $ = selector => document.querySelector(selector);
-const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-const today = () => {
-  const date = new Date();
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-};
 let state = { jobs: [], applications: [], profile: {} };
 try {
   const stored = JSON.parse(localStorage.getItem(storageKey));
@@ -44,14 +41,6 @@ function save() {
     toast('Could not save on this device. Your changes may be lost.');
     return false;
   }
-}
-
-let toastTimer;
-function toast(message) {
-  $('#toast').textContent = message;
-  $('#toast').classList.add('visible');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 4000);
 }
 
 // The looked-up location of the last distance search: { query, lat, lon, displayName }.
@@ -88,9 +77,8 @@ function liveCard(job, index) {
     </article>`;
 }
 
-// Listings employers posted on NextHour (from the server), and the signed-in employer's own.
+// Listings employers posted on NextHour (from the server).
 let posted = [];
-let myListings = [];
 async function loadPosted() {
   try {
     const response = await fetch('/api/listings');
@@ -103,49 +91,6 @@ async function loadPosted() {
   } catch { /* No server (static mode): only saved and live results. */ }
 }
 
-async function loadMyListings() {
-  if (account?.role !== 'employer') return;
-  try {
-    const response = await fetch('/api/listings/mine');
-    if (response.ok) myListings = (await response.json()).listings;
-  } catch { /* Shown as empty. */ }
-  renderMyListings();
-}
-
-function renderMyListings() {
-  const box = $('#my-listings');
-  if (!box) return;
-  box.innerHTML = `<div class="content-heading compact"><div><div class="eyebrow muted">YOUR LISTINGS</div><h2>Open roles <span class="count-pill">${myListings.filter(item => !item.closed).length} open</span></h2><p>Workers see open listings updated in the last ${MAX_SAVED_AGE_DAYS} days. Confirm a listing is still open to keep it showing.</p></div><button class="outline" data-action="add">＋ &nbsp; Post a listing</button></div>` +
-    (myListings.length ? `<div class="jobs">${myListings.map(item => {
-      const age = daysAgo(item.updatedAt.slice(0, 10), today());
-      const hidden = !item.closed && age > MAX_SAVED_AGE_DAYS;
-      const status = item.closed ? 'Closed' : hidden ? 'Hidden from workers' : 'Open';
-      return `<article class="job-card my-listing${item.closed || hidden ? ' inactive' : ''}"><div class="job-top"><div class="job-title"><div class="company-name">${escape(item.location)}</div><h3>${escape(item.title)}</h3></div><span class="source-tag ${item.closed ? 'saved' : hidden ? 'web' : 'live'}">${status}</span></div>
-        <div class="job-meta">${item.details ? `<span>◷ &nbsp;${escape(item.details)}</span>` : ''}<span>Updated ${escape(ageText(age))}</span>${item.lat == null ? '<span>Location not found on the map, so it only matches searches that mention it</span>' : ''}</div>
-        ${hidden ? `<p class="reminder">Not updated for over ${MAX_SAVED_AGE_DAYS} days, so workers no longer see it. Confirm it is still open to show it again.</p>` : ''}
-        <div class="job-bottom"><span>Posted ${escape(ageText(daysAgo(item.postedAt.slice(0, 10), today())))}</span><div>
-          ${item.closed ? `<button class="text-button" data-action="post-reopen" data-id="${escape(item.id)}">Reopen</button>` : `<button class="text-button" data-action="post-confirm" data-id="${escape(item.id)}">Still open</button><button class="text-button" data-action="post-close" data-id="${escape(item.id)}">Close</button>`}
-          <button class="text-button" data-action="post-edit" data-id="${escape(item.id)}">Edit</button><button class="text-button danger" data-action="post-delete" data-id="${escape(item.id)}">Delete</button></div></div></article>`;
-    }).join('')}</div>` : '<div class="empty-state"><div class="empty-icon">＋</div><h3>No listings yet</h3><p>Post an open role so nearby workers can find it.</p></div>');
-}
-
-async function changeListing(method, id, body = {}) {
-  const response = await fetch(id ? `/api/listings/${id}` : '/api/listings', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || 'Could not save the listing.');
-  await Promise.all([loadMyListings(), loadPosted()]);
-  return data;
-}
-
-function openPost(listing = null) {
-  const form = $('#post-form');
-  form.reset();
-  $('#post-heading').textContent = listing ? 'Edit listing' : 'Post a listing';
-  form.elements.id.value = listing?.id || '';
-  for (const key of ['title', 'location', 'details', 'url', 'contact']) form.elements[key].value = listing?.[key] || (key === 'location' ? account.profile.location || '' : '');
-  $('#post-dialog').showModal();
-}
-
 function postedCard(job, index) {
   const url = safeUrl(job.url);
   const saved = state.jobs.find(item => item.id === `posted:${job.id}`);
@@ -154,7 +99,7 @@ function postedCard(job, index) {
       <div class="job-top"><div class="company-logo">${escape(job.employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><div class="company-name">${escape(job.employer)} <span>•</span> Posted on NextHour</div><h3>${escape(job.title)}</h3></div><span class="source-tag posted">✳ &nbsp; Posted by employer, updated ${escape(ageText(daysAgo(job.datePosted, today())))}</span></div>
       <div class="job-meta"><span>⌖ &nbsp;${escape(job.location)}</span>${job.distanceMiles != null ? `<span>◎ &nbsp;${escape(formatMiles(job.distanceMiles))} away</span>` : ''}${job.details ? `<span>◷ &nbsp;${escape(job.details)}</span>` : ''}</div>
       <div class="verification"><strong>How to apply</strong><span>${escape(job.contact)}</span></div>
-      <div class="job-bottom"><span>Posted by a hiring account on NextHour</span><div>${url ? `<a class="text-link" href="${escape(url)}" target="_blank" rel="noopener noreferrer">Job link ↗</a>` : ''} ${account?.role === 'employer' ? '' : `<button class="small-primary" data-action="apply-posted" data-index="${index}">${app ? 'View activity' : 'Prepare to apply'} →</button>`}</div></div>
+      <div class="job-bottom"><span>Posted by a hiring account on NextHour</span><div>${url ? `<a class="text-link" href="${escape(url)}" target="_blank" rel="noopener noreferrer">Job link ↗</a>` : ''} <button class="small-primary" data-action="apply-posted" data-index="${index}">${app ? 'View activity' : 'Prepare to apply'} →</button></div></div>
     </article>`;
 }
 
@@ -340,31 +285,60 @@ function renderLeaders() {
   $('#leaders').innerHTML = leaders.length ? `<div class="leader-list">${leaders.map((entry, index) => `<div class="leader-row"><span class="rank">${String(index + 1).padStart(2, '0')}</span><div class="company-logo">${escape(entry.employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><h3>${escape(entry.employer)}</h3><span>${entry.count} ${entry.count === 1 ? 'rating' : 'ratings'}</span></div><div class="score">★ &nbsp;${entry.average.toFixed(1)} <small>/ 5</small></div></div>`).join('')}</div>` : `<div class="empty-state"><div class="empty-icon">♧</div><h3>No ratings yet</h3><p>Once you’re hired, rate your experience in My activity to see employers here.</p><a class="outline button-link" href="#activity">View activity →</a></div>`;
 }
 
+const PAGES = { dashboard: 'Dashboard', discover: 'Find jobs', activity: 'My applications', leaderboard: 'Employer ratings', profile: 'My profile' };
+
+function renderDashboard() {
+  const name = account ? displayName(account) : '';
+  $('#dash-greeting').innerHTML = name ? `Hi, <em>${escape(name.split(' ')[0])}.</em>` : 'Welcome <em>back.</em>';
+  const apps = state.applications;
+  const due = apps.filter(app => app.followUp && !['Hired', 'Closed'].includes(app.status));
+  const counts = [
+    ['Saved jobs', state.jobs.filter(job => !job.complete).length, '◇', '#discover'],
+    ['Applications in progress', apps.filter(app => ['Draft', 'Applied', 'Interview'].includes(app.status)).length, '↗', '#activity'],
+    ['Interviews', apps.filter(app => app.status === 'Interview').length, '◷', '#activity'],
+    ['Follow-ups due', due.filter(app => app.followUp <= today()).length, '!', '#activity']
+  ];
+  $('#dash-stats').innerHTML = counts.map(([label, count, icon, href]) => `<a class="stat" href="${href}"><span>${icon}</span><strong>${count}</strong><small>${label}</small></a>`).join('');
+  const jobFor = app => state.jobs.find(job => job.id === app.jobId);
+  const row = (app, note) => {
+    const job = jobFor(app);
+    return job ? `<a class="dash-row" href="#activity"><div class="company-logo">${initial(job.employer)}</div><div class="job-title"><div class="company-name">${escape(job.employer)}</div><h3>${escape(job.title)}</h3></div><span class="status-tag">${escape(note || app.status)}</span></a>` : '';
+  };
+  const upcoming = [...due].sort((a, b) => a.followUp.localeCompare(b.followUp)).slice(0, 5);
+  $('#dash-upcoming').innerHTML = upcoming.length
+    ? `<div class="dash-list">${upcoming.map(app => row(app, app.followUp < today() ? `Overdue: ${app.followUp}` : app.followUp === today() ? 'Today' : app.followUp)).join('')}</div>`
+    : '<div class="empty-state compact-empty"><h3>Nothing scheduled</h3><p>Add a follow-up or interview date to an application and it shows up here.</p></div>';
+  const recent = [...apps].reverse().slice(0, 4);
+  $('#dash-recent').innerHTML = recent.length
+    ? `<div class="dash-list">${recent.map(app => row(app)).join('')}</div>`
+    : '<div class="empty-state compact-empty"><h3>No applications yet</h3><p>Find a job near you and prepare your first application.</p><a class="outline button-link" href="#discover">Find jobs →</a></div>';
+  const home = account?.profile?.location;
+  $('#dash-search-text').textContent = home ? `Search restaurants and cafes near ${home} for openings posted in the last few days.` : 'Search restaurants and cafes near you for openings posted in the last few days.';
+  const missing = account ? ['availability', 'experience'].filter(key => !account.profile[key]) : [];
+  $('#dash-profile').innerHTML = missing.length
+    ? `<div class="trust-card"><span>◉</span><div><strong>Finish your profile</strong><p>Add your ${missing.join(' and ')} so they fill in your application drafts.</p><a class="text-link" href="#profile">Update profile →</a></div></div>`
+    : '';
+}
+
 function renderAccount() {
   if (!account) return;
   const name = displayName(account) || account.username || account.email;
   $('#avatar').textContent = name.slice(0, 1).toUpperCase();
-  $('#avatar').title = `${name} (${account.role === 'employer' ? 'employer' : 'worker'})`;
+  $('#avatar').title = `${name} (worker)`;
   $('#top-sign-out').hidden = false;
-  $('#account-link').hidden = false;
-  $('#account-link .nav-label').textContent = account.role === 'employer' ? 'Business dashboard' : 'My profile';
-  $('#account').innerHTML = renderAccountPage(account) + (account.role === 'employer' ? '<section id="my-listings" class="my-listings"></section>' : '');
-  renderMyListings();
+  $('#profile').innerHTML = renderAccountPage(account);
 }
 
 function render() {
   renderAccount();
+  renderDashboard();
   renderJobs();
   renderActivity();
   renderLeaders();
 }
 
 function navigate() {
-  const pages = account ? ['discover', 'activity', 'leaderboard', 'account'] : ['discover', 'activity', 'leaderboard'];
-  const page = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'discover';
-  document.querySelectorAll('.page').forEach(element => { element.hidden = element.id !== page; });
-  document.querySelectorAll('.nav-link').forEach(element => element.classList.toggle('active', element.dataset.page === page));
-  $('#breadcrumb').textContent = { discover: 'Discover jobs', activity: 'My activity', leaderboard: 'Employer leaderboard', account: account?.role === 'employer' ? 'Business dashboard' : 'My profile' }[page];
+  showPage(account ? PAGES : { dashboard: PAGES.dashboard, discover: PAGES.discover, activity: PAGES.activity, leaderboard: PAGES.leaderboard });
 }
 
 function openJob(prefill = {}) {
@@ -380,7 +354,7 @@ function openApply(jobId) {
   if (app) { location.hash = 'activity'; return; }
   const form = $('#apply-form');
   form.reset();
-  const fromAccount = account?.role === 'worker' ? { name: account.profile.fullName, email: account.email, phone: account.profile.phone, availability: account.profile.availability, experience: account.profile.experience } : {};
+  const fromAccount = account ? { name: account.profile.fullName, email: account.email, phone: account.profile.phone, availability: account.profile.availability, experience: account.profile.experience } : {};
   for (const field of ['name', 'email', 'phone', 'availability', 'experience']) form.elements[field].value = state.profile?.[field] || fromAccount[field] || '';
   form.elements.jobId.value = jobId;
   $('#apply-dialog').showModal();
@@ -389,9 +363,15 @@ function openApply(jobId) {
 document.addEventListener('click', async event => {
   const close = event.target.closest('[data-close]');
   if (close) { $(`#${close.dataset.close}`).close(); return; }
-  if (event.target.closest('#add-job') || event.target.closest('[data-action="add"]')) { if (account?.role === 'employer') { event.preventDefault(); openPost(); } else openJob(); return; }
+  if (event.target.closest('#add-job') || event.target.closest('[data-action="add"]')) { openJob(); return; }
   const button = event.target.closest('[data-action]');
   if (!button) return;
+  if (button.dataset.action === 'search-home') {
+    if (account?.profile?.location && !$('#location').value.trim()) $('#location').value = account.profile.location;
+    location.hash = 'discover';
+    if ($('#location').value.trim()) search(); else $('#location').focus();
+    return;
+  }
   if (button.dataset.action === 'save-live') {
     const job = shownJobs[Number(button.dataset.index)];
     if (!job) return;
@@ -410,17 +390,6 @@ document.addEventListener('click', async event => {
       save();
     }
     openApply(id);
-    return;
-  }
-  if (['post-confirm', 'post-close', 'post-reopen', 'post-delete', 'post-edit'].includes(button.dataset.action)) {
-    const id = button.dataset.id;
-    if (button.dataset.action === 'post-edit') { openPost(myListings.find(item => item.id === id)); return; }
-    if (button.dataset.action === 'post-delete' && !confirm('Delete this listing? Workers will no longer see it.')) return;
-    try {
-      if (button.dataset.action === 'post-delete') await changeListing('DELETE', id);
-      else await changeListing('PUT', id, button.dataset.action === 'post-confirm' ? {} : { closed: button.dataset.action === 'post-close' });
-      toast({ 'post-confirm': 'Thanks. The listing shows for another 30 days.', 'post-close': 'Listing closed.', 'post-reopen': 'Listing reopened.', 'post-delete': 'Listing deleted.' }[button.dataset.action]);
-    } catch (error) { toast(error.message); }
     return;
   }
   if (button.dataset.action === 'apply') { openApply(button.dataset.id); return; }
@@ -464,19 +433,6 @@ $('#job-form').addEventListener('submit', event => {
   if (saved) toast('Listing saved to your job board.');
 });
 
-$('#post-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const { id, ...fields } = Object.fromEntries(new FormData(form));
-  if (['title', 'location', 'contact'].some(key => !fields[key].trim())) { toast('Please complete all required fields.'); return; }
-  if (fields.url.trim() && !safeUrl(fields.url.trim())) { toast('Use an http or https job link.'); return; }
-  try {
-    await changeListing(id ? 'PUT' : 'POST', id || null, fields);
-    form.closest('dialog').close();
-    toast(id ? 'Listing updated.' : 'Listing posted. Nearby workers can see it now.');
-  } catch (error) { toast(error.message); }
-});
-
 $('#apply-form').addEventListener('submit', event => {
   event.preventDefault();
   const data = Object.fromEntries(new FormData(event.currentTarget));
@@ -503,6 +459,7 @@ document.addEventListener('submit', async event => {
   try {
     account = { ...account, ...(await saveProfile(form)) };
     renderAccount();
+    renderDashboard();
     toast('Profile saved.');
   } catch (error) { toast(error.message); }
 });
@@ -515,4 +472,3 @@ window.addEventListener('hashchange', navigate);
 render();
 navigate();
 loadPosted();
-loadMyListings();

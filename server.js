@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { McpStdioClient } from './server/mcp-client.js';
 import { searchRestaurants } from './restaurants.js';
-import { createAuth, landingFor } from './server/auth/index.js';
+import { createAuth } from './server/auth/index.js';
+import { API_ROLES, apiAccess, routePage } from './server/pages.js';
 import { createGeocoder, NOMINATIM_URL } from './geocode.js';
 import { searchLiveJobs, TtlCache } from './server/live-jobs.js';
 import { createListings } from './server/listings/index.js';
@@ -22,7 +23,8 @@ const timeoutMs = Number(process.env.NEARBY_RESTAURANTS_TIMEOUT_MS || 8000);
 const defaultCommand = 'uvx --from git+https://github.com/pradsheth/mcp-servers#subdirectory=nearby-restaurants nearby-restaurants-mcp';
 const command = (process.env.NEARBY_RESTAURANTS_MCP_COMMAND ?? defaultCommand).trim();
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml' };
-const served = new Set(['index.html', 'login.html', 'signup.html', 'app.js', 'core.js', 'restaurants.js', 'account.js', 'auth-page.js', 'styles.css', 'auth.css', 'logo.svg']);
+// Static files anyone may fetch. The HTML pages are only served through routePage(), which checks the role.
+const served = new Set(['worker.js', 'employer.js', 'ui.js', 'core.js', 'restaurants.js', 'account.js', 'auth-page.js', 'styles.css', 'auth.css', 'logo.svg']);
 const geocoderUrl = (process.env.GEOCODER_URL ?? NOMINATIM_URL).trim();
 const geocode = geocoderUrl && geocoderUrl !== 'off' ? createGeocoder({ url: geocoderUrl, timeoutMs: Number(process.env.GEOCODER_TIMEOUT_MS || 8000) }) : null;
 
@@ -61,6 +63,9 @@ function send(res, status, body, type = 'application/json') {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  // Job-search endpoints answer workers only.
+  const denied = url.pathname in API_ROLES && apiAccess(url.pathname, await auth.currentUser(req));
+  if (denied) { send(res, denied.status, { error: denied.error }); return; }
   if (url.pathname === '/api/restaurants' && req.method === 'GET') {
     const location = (url.searchParams.get('location') || '').slice(0, 200);
     const brand = (url.searchParams.get('brand') || '').slice(0, 100);
@@ -103,15 +108,10 @@ const server = http.createServer(async (req, res) => {
   if (await auth.handle(req, res, url)) return;
   if (await listings.handle(req, res, url)) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') { send(res, 405, { error: 'Method not allowed' }); return; }
-  const page = { '/': 'index.html', '/index.html': 'index.html', '/login': 'login.html', '/signup': 'signup.html' }[url.pathname];
-  if (page) {
-    // The app needs an account; the sign-in pages send signed-in people to their landing page.
-    const user = await auth.currentUser(req);
-    if (page === 'index.html' && !user) { res.writeHead(302, { Location: '/login', 'Cache-Control': 'no-store' }); res.end(); return; }
-    if (page !== 'index.html' && user) { res.writeHead(302, { Location: landingFor(user), 'Cache-Control': 'no-store' }); res.end(); return; }
-  }
-  const name = page || url.pathname.slice(1);
-  if (!served.has(name)) { send(res, 404, 'Not found', 'text/plain'); return; }
+  const page = routePage(url.pathname, await auth.currentUser(req));
+  if (page?.redirect) { res.writeHead(302, { Location: page.redirect, 'Cache-Control': 'no-store' }); res.end(); return; }
+  const name = page?.file || url.pathname.slice(1);
+  if (!page && !served.has(name)) { send(res, 404, 'Not found', 'text/plain'); return; }
   try { send(res, 200, await readFile(join(root, name)), types[extname(name)] || 'application/octet-stream'); }
   catch { send(res, 404, 'Not found', 'text/plain'); }
 });

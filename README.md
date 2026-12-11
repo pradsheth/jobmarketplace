@@ -58,16 +58,25 @@ Listings that employers post are stored on the server (see below). Listings work
 | `GEOCODER_TIMEOUT_MS` | `8000` | How long a location lookup waits before giving up. |
 | `PORT` / `HOST` | `3000` / `127.0.0.1` | Where the app is served. |
 
+## Two apps: workers and employers
+
+Each account has one role, and each role gets its own app with its own side navigation. Signing in sends you to your own dashboard.
+
+- **Workers** (`/worker`): **Dashboard** (applications in progress, interviews, upcoming follow-ups, latest applications), **Find jobs**, **My applications**, **Employer ratings**, and **My profile**.
+- **Employers** (`/employer`): **Dashboard** (open listings, listings to confirm before they stop showing, hidden and closed listings), **Job listings** (post, edit, confirm, close, reopen, delete), and **Business profile**.
+
+The server enforces the split: it serves each app page only to its own role and redirects anyone else to their own dashboard (or to sign-in). The job board (`GET /api/listings`) and the job search endpoints (`/api/jobs/live`, `/api/restaurants`, `/api/geocode`) answer workers only; managing listings (`/api/listings/mine`, `POST`/`PUT`/`DELETE /api/listings`) is for employers only. The rules live in `server/pages.js`.
+
 ## How it works
 
 - **Search by location and distance.** Enter a city, address, or ZIP code and pick a distance (1 to 50 miles, or any distance). Results appear in one list, nearest first, each labeled with where it came from and how old it is:
   - **Live from employer site**: openings that nearby restaurants and cafes posted on their own websites in the last 3 days. The server finds up to 15 nearby businesses with the nearby-restaurants MCP server, then reads each website's job postings with its `find_job_postings` tool, 4 at a time. It stops starting new lookups after 20 seconds, and reuses a business's results for an hour. Results appear as they arrive. Businesses are searched within 6 miles at most, the MCP server's limit.
   - **Web search result**: if the MCP server isn't working, can't read any business's website, or finds no recent postings, the server searches the web with the Brave Search API for pages from the last 3 days. This needs `BRAVE_SEARCH_API_KEY`. These are web pages, not confirmed openings.
-  - **Posted by employer**: listings that hiring accounts post on NextHour from their **Business dashboard**. They are stored on the server in `data/listings.json` (next to `auth.json`), so every signed-in worker sees them. A listing shows for 30 days after it was posted or last confirmed; employers press **Still open** to keep it showing, and can edit, close, reopen, or delete it. Its location is looked up when it is saved, so it can be matched by distance. Workers use **Prepare to apply** on it like any other listing. If the employer's website also shows the same opening, only the live posting is shown.
+  - **Posted by employer**: listings that hiring accounts post on NextHour from the **Job listings** page of the employer app. They are stored on the server in `data/listings.json` (next to `auth.json`), so every signed-in worker sees them. A listing shows for 30 days after it was posted or last confirmed; employers press **Still open** to keep it showing, and can edit, close, reopen, or delete it. Its location is looked up when it is saved, so it can be matched by distance. Workers use **Prepare to apply** on it like any other listing. If the employer's website also shows the same opening, only the live posting is shown.
   - **Saved by you**: listings you added from an employer's site. They show right away and are matched by distance once their locations are looked up (with OpenStreetMap Nominatim, through the server). Listings last checked more than 30 days ago are hidden. A listing whose location can't be found is still shown if its location text mentions what you searched. A saved listing that matches a live posting (same employer, title, and place) is shown once, as the live posting.
 
   Use **Save to my board** on a live result to save it as a listing and prepare an application. A date posted or checked is not proof that a job is still open; check the employer's site again before applying.
-- Prepare an application draft, copy it for use on the employer's site, and manually update its status after applying. Set a follow-up or interview date to see an in-app reminder when you return to My activity.
+- Prepare an application draft, copy it for use on the employer's site, and manually update its status after applying. Set a follow-up or interview date to see an in-app reminder on your dashboard and in My applications.
 - The search also lists the restaurants and cafes it found, within the chosen distance (capped at 6 miles, the MCP server's limit), from the nearby-restaurants MCP server (OpenStreetMap data). Use **Add listing** on one to start a listing with its name and address filled in. If the MCP server fails, times out, or finds nothing, the search still returns results: the last good results for the same search from this server session (marked as saved and possibly out of date), or a built-in list of well-known franchises that is clearly marked as not specific to the location.
 - Mark an application hired to remove the listing from the job board, and rate your experience. Changing the status back reopens the listing. The leaderboard aggregates only your locally saved ratings.
 

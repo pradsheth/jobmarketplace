@@ -1,0 +1,39 @@
+// Which page each path serves, and which role may open it. Workers and employers each get
+// their own app page; neither can open the other's, and the API endpoints behind the
+// worker's job search answer workers only.
+import { landingFor } from './auth/index.js';
+
+export const PAGES = {
+  '/worker': { file: 'worker.html', role: 'worker' },
+  '/employer': { file: 'employer.html', role: 'employer' },
+  '/login': { file: 'login.html' },
+  '/signup': { file: 'signup.html' }
+};
+
+// Returns { redirect } or { file } for a page path, or null when the path is not a page.
+export function routePage(pathname, user) {
+  if (pathname === '/' || pathname === '/index.html') return { redirect: user ? landingFor(user) : '/login' };
+  const page = PAGES[pathname.replace(/\/$/, '')] || PAGES[pathname];
+  if (!page) return null;
+  // The sign-in pages send signed-in people to their own dashboard.
+  if (!page.role) return user ? { redirect: landingFor(user) } : { file: page.file };
+  if (!user) return { redirect: '/login' };
+  if (user.role !== page.role) return { redirect: landingFor(user) };
+  return { file: page.file };
+}
+
+// API paths only one role may call. Listings and auth check roles themselves.
+export const API_ROLES = {
+  '/api/jobs/live': 'worker',
+  '/api/restaurants': 'worker',
+  '/api/geocode': 'worker'
+};
+
+// Returns null when the request may go ahead, else { status, error }.
+export function apiAccess(pathname, user) {
+  const role = API_ROLES[pathname];
+  if (!role) return null;
+  if (!user) return { status: 401, error: 'Sign in first.' };
+  if (user.role !== role) return { status: 403, error: role === 'worker' ? 'Job search is for worker accounts.' : 'This is for hiring accounts.' };
+  return null;
+}
