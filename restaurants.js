@@ -118,6 +118,7 @@ export async function searchRestaurants(query, { callTool, timeoutMs = 8000, cac
     location,
     radiusMiles,
     origin: data.origin?.display_name ?? null,
+    originPoint: Number.isFinite(data.origin?.latitude) && Number.isFinite(data.origin?.longitude) ? { lat: data.origin.latitude, lon: data.origin.longitude } : null,
     attribution: data.attribution ?? null,
     restaurants
   };

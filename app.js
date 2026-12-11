@@ -1,4 +1,4 @@
-import { filterJobs, jobCoords, leaderboard, safeUrl } from './core.js';
+import { ageText, daysAgo, filterJobs, jobCoords, leaderboard, mergeJobs, MAX_SAVED_AGE_DAYS, safeUrl } from './core.js';
 import { fallbackResult } from './restaurants.js';
 
 const storageKey = 'shiftly-v1';
@@ -40,26 +40,53 @@ let searchStatus = '';
 const selectedRadius = () => Number($('#radius').value) || null;
 const formatMiles = miles => `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi`;
 
-function renderJobs() {
-  const location = $('#location').value.trim();
-  // Typing a new location filters by its text until the next search looks it up.
-  const origin = searchOrigin?.query === location ? searchOrigin : null;
-  const jobs = filterJobs(state.jobs, { location, origin, radiusMiles: selectedRadius() });
-  $('#job-count').textContent = `${jobs.length} ${jobs.length === 1 ? 'job' : 'jobs'}`;
-  $('#jobs-order').textContent = origin ? 'Nearest first' : 'Most recently checked first';
-  const status = location ? searchStatus : '';
-  $('#search-status').hidden = !status;
-  $('#search-status').textContent = status;
-  $('#jobs').innerHTML = jobs.length ? jobs.map(job => {
-    const url = safeUrl(job.url);
-    const app = state.applications.find(item => item.jobId === job.id);
-    return `<article class="job-card">
-      <div class="job-top"><div class="company-logo">${escape(job.employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><div class="company-name">${escape(job.employer)} <span>•</span> User-added listing</div><h3>${escape(job.title)}</h3></div><span class="source-tag">↗ &nbsp; Employer source</span></div>
+function savedCard(job) {
+  const url = safeUrl(job.url);
+  const app = state.applications.find(item => item.jobId === job.id);
+  return `<article class="job-card">
+      <div class="job-top"><div class="company-logo">${escape(job.employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><div class="company-name">${escape(job.employer)} <span>•</span> Saved by you</div><h3>${escape(job.title)}</h3></div><span class="source-tag saved">▤ &nbsp; Saved by you, checked ${escape(ageText(daysAgo(job.checked, today())))}</span></div>
       <div class="job-meta"><span>⌖ &nbsp;${escape(job.location)}</span>${job.distanceMiles != null ? `<span>◎ &nbsp;${escape(formatMiles(job.distanceMiles))} away</span>` : ''}${job.details ? `<span>◷ &nbsp;${escape(job.details)}</span>` : ''}</div>
       <div class="verification"><strong>Source last checked by you: ${escape(job.checked)}</strong><span>Confirm directly: ${escape(job.contact)}</span></div>
       <div class="job-bottom"><span>Not independently verified</span><div>${url ? `<a class="text-link" href="${escape(url)}" target="_blank" rel="noopener noreferrer">Employer site ↗</a>` : ''} <button class="small-primary" data-action="apply" data-id="${escape(job.id)}">${app ? 'View activity' : 'Prepare to apply'} →</button></div></div>
     </article>`;
-  }).join('') : `<div class="empty-state"><div class="empty-icon">⌕</div><h3>No opportunities here yet</h3><p>${state.jobs.some(job => !job.complete) ? 'Try another location or a larger distance, or add a listing you found.' : 'Your job board is ready. Add a listing from an employer’s site to get started.'}</p><button class="outline" data-action="add">＋ &nbsp; Add a listing</button></div>`;
+}
+
+const EMPLOYMENT_TYPES = { FULL_TIME: 'Full-time', PART_TIME: 'Part-time', TEMPORARY: 'Temporary', CONTRACTOR: 'Contract', INTERN: 'Internship', PER_DIEM: 'Per diem', SEASONAL: 'Seasonal' };
+const employmentText = value => String(value || '').split(/,\s*/).map(type => EMPLOYMENT_TYPES[type] || type.replace(/_/g, ' ').toLocaleLowerCase()).filter(Boolean).join(', ');
+
+function liveCard(job, index) {
+  const url = safeUrl(job.url);
+  const web = job.source === 'web_search';
+  const age = ageText(daysAgo(job.datePosted, today()));
+  const label = web ? `⌕ &nbsp; Web search result, ${escape(job.datePosted ? `from ${age}` : 'recent')}` : `↗ &nbsp; Live from employer site, posted ${escape(age)}`;
+  const details = [employmentText(job.employmentType), job.pay].filter(Boolean).join(' • ');
+  return `<article class="job-card live">
+      <div class="job-top"><div class="company-logo">${escape((job.employer || '?').slice(0, 1).toUpperCase())}</div><div class="job-title"><div class="company-name">${escape(job.employer || 'Unknown employer')} <span>•</span> ${web ? 'Found by web search' : 'Employer’s website'}</div><h3>${escape(job.title)}</h3></div><span class="source-tag ${web ? 'web' : 'live'}">${label}</span></div>
+      <div class="job-meta">${job.location ? `<span>⌖ &nbsp;${escape(job.location)}</span>` : ''}${job.distanceMiles != null ? `<span>◎ &nbsp;${escape(formatMiles(job.distanceMiles))} away</span>` : ''}${details ? `<span>◷ &nbsp;${escape(details)}</span>` : ''}</div>
+      ${job.summary ? `<p class="live-summary">${escape(job.summary)}</p>` : ''}
+      <div class="job-bottom"><span>${web ? 'A web page, not a confirmed opening. Check it for details.' : 'Read from the employer’s posting. Confirm on their site before applying.'}</span><div>${url ? `<a class="text-link" href="${escape(url)}" target="_blank" rel="noopener noreferrer">${web ? 'Open page' : 'View posting'} ↗</a>` : ''} <button class="small-primary" data-action="save-live" data-index="${index}">Save to my board →</button></div></div>
+    </article>`;
+}
+
+let shownJobs = [];
+function renderJobs() {
+  const location = $('#location').value.trim();
+  // Typing a new location filters by its text until the next search looks it up.
+  const origin = searchOrigin?.query === location ? searchOrigin : null;
+  const radiusMiles = selectedRadius();
+  const saved = filterJobs(state.jobs, { location, origin, radiusMiles, today: today() });
+  const live = liveResults.query === location && liveResults.radius === radiusMiles ? liveResults.jobs : [];
+  shownJobs = mergeJobs(saved, live, { origin, radiusMiles });
+  $('#job-count').textContent = `${shownJobs.length} ${shownJobs.length === 1 ? 'job' : 'jobs'}`;
+  $('#jobs-order').textContent = origin ? 'Nearest first' : 'Most recent first';
+  const status = location ? [searchStatus, liveResults.query === location ? liveResults.status : ''].filter(Boolean).join(' ') : '';
+  $('#search-status').hidden = !status;
+  $('#search-status').textContent = status;
+  const hidden = state.jobs.filter(job => !job.complete && daysAgo(job.checked, today()) > MAX_SAVED_AGE_DAYS).length;
+  $('#stale-note').hidden = !hidden;
+  $('#stale-note').textContent = hidden ? `${hidden} saved ${hidden === 1 ? 'listing is' : 'listings are'} hidden because ${hidden === 1 ? 'it was' : 'they were'} last checked more than ${MAX_SAVED_AGE_DAYS} days ago.` : '';
+  $('#jobs').innerHTML = shownJobs.length ? shownJobs.map((job, index) => job.source ? liveCard(job, index) : savedCard(job)).join('')
+    : `<div class="empty-state"><div class="empty-icon">⌕</div><h3>No opportunities here yet</h3><p>${location ? 'Try another location or a larger distance, or add a listing you found.' : 'Search a location to see openings that nearby restaurants and cafes posted in the last 3 days, or add a listing you found.'}</p><button class="outline" data-action="add">＋ &nbsp; Add a listing</button></div>`;
 }
 
 // Resolves to { lat, lon, displayName }, or null if the place was not found. Rejects if lookup is unavailable.
@@ -115,34 +142,70 @@ async function searchJobs() {
 
 function search() {
   searchJobs();
-  searchNearby();
+  searchLive();
 }
 
-let nearbySearch = 0;
-async function searchNearby() {
+// Live postings for the last search: { query, radius, jobs, status }.
+let liveResults = { query: null, radius: null, jobs: [], status: '' };
+let liveSearch = 0;
+async function searchLive() {
   const location = $('#location').value.trim();
+  const radius = selectedRadius();
   const panel = $('#nearby');
-  if (!location) { panel.hidden = true; return; }
-  const search = ++nearbySearch;
+  const search = ++liveSearch;
+  if (!location) { panel.hidden = true; liveResults = { query: null, radius: null, jobs: [], status: '' }; renderJobs(); return; }
+  liveResults = { query: location, radius, jobs: [], status: 'Finding restaurants and cafes nearby…' };
   panel.hidden = false;
-  panel.innerHTML = `<div class="section-row"><strong>Restaurants and franchises near ${escape(location)}</strong><span>Searching…</span></div>`;
-  let result;
+  panel.innerHTML = `<div class="section-row"><strong>Restaurants and cafes near ${escape(location)}</strong><span>Searching…</span></div>`;
+  renderJobs();
+  const update = () => { if (search === liveSearch) renderJobs(); };
+  let gotBusinesses = false;
   try {
-    const radius = selectedRadius();
-    const response = await fetch(`/api/restaurants?location=${encodeURIComponent(location)}${radius ? `&radius=${radius}` : ''}`);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    result = await response.json();
-    if (!Array.isArray(result.restaurants)) throw new Error('Unexpected response');
+    const response = await fetch(`/api/jobs/live?location=${encodeURIComponent(location)}${radius ? `&radius=${radius}` : ''}`);
+    if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = '';
+    let total = 0;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (search !== liveSearch) { reader.cancel(); return; }
+      if (done) break;
+      buffer += value;
+      let newline;
+      while ((newline = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, newline).trim();
+        buffer = buffer.slice(newline + 1);
+        if (!line) continue;
+        const event = JSON.parse(line);
+        if (event.type === 'businesses') {
+          gotBusinesses = true;
+          renderNearby(event.restaurants);
+          total = event.businesses.length;
+          liveResults.status = total ? `Checking ${total} nearby ${total === 1 ? 'business' : 'businesses'} for openings posted in the last 3 days…` : 'Looking for openings posted in the last 3 days…';
+        } else if (event.type === 'jobs') {
+          liveResults.jobs.push(...event.jobs);
+          liveResults.status = total ? `Checking ${total} nearby businesses for openings posted in the last 3 days… (${liveResults.jobs.length} found so far)` : liveResults.status;
+        } else if (event.type === 'done') {
+          const found = liveResults.jobs.length;
+          const summary = event.source === 'employer_site' || event.checked
+            ? `Checked ${event.checked} of ${event.total} nearby ${event.total === 1 ? 'business' : 'businesses'}: ${found ? `${found} ${found === 1 ? 'opening' : 'openings'} posted in the last 3 days.` : 'no openings posted in the last 3 days.'}${event.timedOut ? ' Stopped early to keep the search fast.' : ''}`
+            : '';
+          liveResults.status = [summary, event.note].filter(Boolean).join(' ');
+        }
+        update();
+      }
+    }
   } catch {
-    // No server (for example a plain static file server) or a network error: still show results.
-    result = fallbackResult({ location }, 'server_unavailable');
+    if (search !== liveSearch) return;
+    liveResults.status = 'Live search needs the Shiftly server (npm start) and a network connection.';
+    if (!gotBusinesses) renderNearby(fallbackResult({ location }, 'server_unavailable'));
   }
-  if (search === nearbySearch) renderNearby(result);
+  update();
 }
 
 function renderNearby(result) {
   const panel = $('#nearby');
-  const heading = result.locationSpecific === false ? 'Popular restaurant franchises' : `Restaurants and franchises ${result.radiusMiles ? `within ${escape(result.radiusMiles)} mi of` : 'near'} ${escape(result.location)}`;
+  const heading = result.locationSpecific === false ? 'Popular restaurant franchises' : `Restaurants and cafes ${result.radiusMiles ? `within ${escape(result.radiusMiles)} mi of` : 'near'} ${escape(result.location)}`;
   const banner = result.fallback ? `<div class="nearby-banner">◈ &nbsp; ${escape(result.note)}</div>` : '';
   const cards = result.restaurants.slice(0, 12).map(place => {
     const site = safeUrl(place.website);
@@ -210,6 +273,13 @@ document.addEventListener('click', async event => {
   if (event.target.closest('#add-job') || event.target.closest('[data-action="add"]')) { openJob(); return; }
   const button = event.target.closest('[data-action]');
   if (!button) return;
+  if (button.dataset.action === 'save-live') {
+    const job = shownJobs[Number(button.dataset.index)];
+    if (!job) return;
+    const details = [employmentText(job.employmentType), job.pay].filter(Boolean).join(', ');
+    openJob({ title: job.title.slice(0, 100), employer: (job.employer || '').slice(0, 100), location: (job.location || $('#location').value.trim()).slice(0, 100), details: details.slice(0, 100), url: safeUrl(job.url) || '' });
+    return;
+  }
   if (button.dataset.action === 'add-nearby') { openJob({ employer: button.dataset.employer.slice(0, 100), location: button.dataset.location.slice(0, 100) }); return; }
   if (button.dataset.action === 'apply') {
     const app = state.applications.find(item => item.jobId === button.dataset.id);

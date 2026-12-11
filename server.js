@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { McpStdioClient } from './server/mcp-client.js';
 import { searchRestaurants } from './restaurants.js';
 import { createGeocoder, NOMINATIM_URL } from './geocode.js';
+import { searchLiveJobs, TtlCache } from './server/live-jobs.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const port = Number(process.env.PORT || 3000);
@@ -31,6 +32,9 @@ class BoundedCache extends Map {
   }
 }
 const cache = new BoundedCache(200);
+// Each business's live postings are reused for an hour.
+const liveJobsCache = new TtlCache({ max: 1000 });
+const braveApiKey = (process.env.BRAVE_SEARCH_API_KEY || '').trim();
 
 const log = message => console.log(message);
 let client = null;
@@ -54,6 +58,25 @@ const server = http.createServer(async (req, res) => {
     const brand = (url.searchParams.get('brand') || '').slice(0, 100);
     const radiusMiles = Number(url.searchParams.get('radius')) || undefined;
     send(res, 200, await searchRestaurants({ location, brand, radiusMiles }, { callTool, timeoutMs, cache, log }));
+    return;
+  }
+  if (url.pathname === '/api/jobs/live' && req.method === 'GET') {
+    // Streams newline-delimited JSON events so the page can show results as they arrive.
+    const location = (url.searchParams.get('location') || '').trim().slice(0, 200);
+    const radiusMiles = Number(url.searchParams.get('radius')) || null;
+    res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    let closed = false;
+    res.on('close', () => { closed = true; });
+    try {
+      for await (const event of searchLiveJobs({ location, radiusMiles }, { callTool, braveApiKey, cache: liveJobsCache, restaurantCache: cache, restaurantTimeoutMs: timeoutMs, log })) {
+        if (closed) break;
+        res.write(JSON.stringify(event) + '\n');
+      }
+    } catch (error) {
+      log(`live jobs: ${error.message}`);
+      if (!closed) res.write(JSON.stringify({ type: 'done', source: 'none', checked: 0, total: 0, jobs: 0, timedOut: false, note: 'Live search failed.' }) + '\n');
+    }
+    res.end();
     return;
   }
   if (url.pathname === '/api/geocode' && req.method === 'GET') {
