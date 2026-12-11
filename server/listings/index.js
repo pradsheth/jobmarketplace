@@ -1,6 +1,6 @@
 // Employer-posted job listings, stored on the server so every signed-in worker sees them.
 //
-//   GET    /api/listings          Open listings updated in the last 30 days (any signed-in user).
+//   GET    /api/listings          Open listings updated in the last 30 days (workers only).
 //   GET    /api/listings/mine     The signed-in employer's own listings, including closed and older ones.
 //   POST   /api/listings          Post a listing (employers only).
 //   PUT    /api/listings/:id      Edit, confirm still open (refreshes its date), close or reopen (owner only).
@@ -75,6 +75,12 @@ export function createListings({ dataDir, auth, geocode = null, log = () => {}, 
     return user;
   }
 
+  async function worker(req) {
+    const user = await signedIn(req);
+    if (user.role !== 'worker') throw new HttpError(403, 'The job board is for worker accounts. Manage your own listings from your dashboard.');
+    return user;
+  }
+
   async function employer(req) {
     const user = await signedIn(req);
     if (user.role !== 'employer') throw new HttpError(403, 'Only hiring accounts can post listings.');
@@ -83,7 +89,7 @@ export function createListings({ dataDir, auth, geocode = null, log = () => {}, 
 
   const routes = {
     'GET /api/listings': async (req, res) => {
-      await signedIn(req);
+      await worker(req);
       const oldest = new Date(now().getTime() - MAX_AGE_DAYS * 24 * 60 * 60 * 1000).toISOString();
       const listings = await store.list(item => !item.closed && item.updatedAt >= oldest);
       listings.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

@@ -63,7 +63,7 @@ test('worker signs up, lands on the job board, signs out and back in by username
   const { call, jar, dataDir } = await startServer(t);
   const signup = await call('POST', '/api/auth/signup', worker);
   assert.equal(signup.status, 201);
-  assert.equal(signup.data.landing, '/#discover');
+  assert.equal(signup.data.landing, '/worker#dashboard');
   assert.equal(signup.data.user.username, 'sam_shifts');
   assert.equal(signup.data.user.email, 'sam@example.com');
   assert.equal(signup.data.user.passwordHash, undefined);
@@ -77,14 +77,14 @@ test('worker signs up, lands on the job board, signs out and back in by username
   assert.equal((await call('POST', '/api/auth/logout', {})).status, 200);
   assert.equal((await call('GET', '/api/auth/me')).status, 401);
   assert.equal((await call('POST', '/api/auth/login', { login: 'SAM_SHIFTS', password: worker.password })).status, 200);
-  assert.equal((await call('POST', '/api/auth/login', { login: 'sam@example.com', password: worker.password })).data.landing, '/#discover');
+  assert.equal((await call('POST', '/api/auth/login', { login: 'sam@example.com', password: worker.password })).data.landing, '/worker#dashboard');
 });
 
 test('employer signs up with business fields and lands on the business dashboard', async t => {
   const { call } = await startServer(t);
   const signup = await call('POST', '/api/auth/signup', employer);
   assert.equal(signup.status, 201);
-  assert.equal(signup.data.landing, '/#account');
+  assert.equal(signup.data.landing, '/employer#dashboard');
   assert.equal(signup.data.user.profile.businessName, 'Corner Cafe');
   const update = await call('PUT', '/api/auth/profile', { profile: { ...employer.profile, businessName: 'Corner Cafe & Bakery', role: 'worker' } });
   assert.equal(update.status, 200);
@@ -148,7 +148,7 @@ test('new Google user picks a role and profile, then signs straight in next time
 
   delete jar.shiftly_session;
   const again = await googleRound(call, setNonce);
-  assert.equal(again.location, '/#discover');
+  assert.equal(again.location, '/worker#dashboard');
   assert.ok(jar.shiftly_session);
   assert.match((await call('POST', '/api/auth/login', { login: 'pat@gmail.com', password: 'whatever123' }, { cookies: {} })).data.error, /uses Google sign-in/);
 });

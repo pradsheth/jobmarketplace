@@ -6,19 +6,20 @@
   <meta name="theme-color" content="#0e3b43">
   <title>NextHour — Your next shift starts here</title>
   <meta name="description" content="NextHour: find hourly work near you and keep every application and follow-up in one place.">
-  <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="#discover" aria-label="NextHour home"><img class="brand-logo" src="logo.svg" alt=""><span>Next<span class="brand-hour">Hour</span></span></a>
-      <div class="workspace-label">YOUR WORKSPACE</div>
+      <a class="brand" href="#dashboard" aria-label="NextHour home"><img class="brand-logo" src="/logo.svg" alt=""><span>Next<span class="brand-hour">Hour</span></span></a>
+      <div class="workspace-label">WORKER WORKSPACE</div>
       <nav aria-label="Main navigation">
-        <a class="nav-link active" href="#discover" data-page="discover"><span>⌕</span> Discover jobs</a>
-        <a class="nav-link" href="#activity" data-page="activity"><span>▤</span> My activity <b id="nav-count">0</b></a>
-        <a class="nav-link" href="#leaderboard" data-page="leaderboard"><span>♧</span> Employer leaderboard</a>
-        <a class="nav-link" href="#account" data-page="account" id="account-link" hidden><span>◉</span> <span class="nav-label">My profile</span></a>
+        <a class="nav-link active" href="#dashboard" data-page="dashboard"><span>⌂</span> <span class="nav-label">Dashboard</span></a>
+        <a class="nav-link" href="#discover" data-page="discover"><span>⌕</span> <span class="nav-label">Find jobs</span></a>
+        <a class="nav-link" href="#activity" data-page="activity"><span>▤</span> <span class="nav-label">My applications</span> <b id="nav-count">0</b></a>
+        <a class="nav-link" href="#leaderboard" data-page="leaderboard"><span>♧</span> <span class="nav-label">Employer ratings</span></a>
+        <a class="nav-link" href="#profile" data-page="profile"><span>◉</span> <span class="nav-label">My profile</span></a>
       </nav>
       <div class="sidebar-bottom">
         <div class="side-icon">✦</div>
@@ -31,14 +32,31 @@
 
     <main>
       <header class="topbar">
-        <div class="breadcrumb">Workspace <span>/</span> <strong id="breadcrumb">Discover jobs</strong></div>
-        <div class="top-actions"><span class="local-badge"><span>●</span> Saved on this device</span><button class="text-button" id="top-sign-out" hidden>Sign out</button><a class="avatar" id="avatar" href="#account" title="Your account">Y</a></div>
+        <div class="breadcrumb">Worker <span>/</span> <strong id="breadcrumb">Dashboard</strong></div>
+        <div class="top-actions"><span class="local-badge"><span>●</span> Saved on this device</span><button class="text-button" id="top-sign-out" hidden>Sign out</button><a class="avatar" id="avatar" href="#profile" title="Your profile">Y</a></div>
       </header>
 
-      <section id="discover" class="page">
+      <section id="dashboard" class="page">
+        <div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>YOUR WORKER DASHBOARD</div><h1 id="dash-greeting">Welcome <em>back.</em></h1><p>Your applications, follow-ups and next shifts at a glance.</p></div>
+        <div class="stats" id="dash-stats"></div>
+        <div class="dash-grid">
+          <div class="dash-main">
+            <div class="content-heading compact"><div><div class="eyebrow muted">COMING UP</div><h2>Follow-ups and interviews</h2><p>Dates you set on your applications.</p></div><a class="outline button-link" href="#activity">All applications →</a></div>
+            <div id="dash-upcoming"></div>
+            <div class="content-heading compact dash-section"><div><div class="eyebrow muted">RECENT</div><h2>Latest applications</h2></div></div>
+            <div id="dash-recent"></div>
+          </div>
+          <aside class="right-column">
+            <div class="info-card"><div class="info-icon">⌕</div><h3>Find your next shift</h3><p id="dash-search-text">Search restaurants and cafes near you for openings posted in the last few days.</p><button class="small-primary" data-action="search-home">Find jobs near me →</button></div>
+            <div id="dash-profile"></div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="discover" class="page" hidden>
         <div class="intro">
           <div><div class="eyebrow"><span class="sun" aria-hidden="true"></span>HOURLY WORK, CLOSE TO HOME</div><h1>Find work that <em>works this week.</em></h1><p>Discover hourly roles near you, and keep every application and follow-up in one place.</p></div>
-          <div class="intro-art" aria-hidden="true"><img class="art-sun" src="logo.svg" alt=""><div class="art-card"><span>✦</span><div><b>A new day, a new shift</b><small>Your next shift starts here</small></div></div></div>
+          <div class="intro-art" aria-hidden="true"><img class="art-sun" src="/logo.svg" alt=""><div class="art-card"><span>✦</span><div><b>A new day, a new shift</b><small>Your next shift starts here</small></div></div></div>
         </div>
 
         <div class="search-panel">
@@ -70,7 +88,7 @@
         <div class="content-heading compact"><div><div class="eyebrow muted">RATED BY YOU</div><h2>Employers, ranked</h2><p>Rate your experience after you mark an application as hired.</p></div></div>
         <div id="leaders"></div>
       </section>
-      <section id="account" class="page" hidden></section>
+      <section id="profile" class="page" hidden></section>
       <footer>© NextHour <span>Your next shift starts here.</span></footer>
     </main>
   </div>
@@ -80,17 +98,11 @@
     <div class="dialog-actions"><button type="button" class="outline" data-close="job-dialog">Cancel</button><button class="primary" type="submit">Save listing →</button></div>
   </form></dialog>
 
-  <dialog id="post-dialog"><form id="post-form"><div class="dialog-heading"><div><div class="eyebrow muted">HIRING</div><h2 id="post-heading">Post a listing</h2></div><button type="button" class="close" data-close="post-dialog" aria-label="Close">×</button></div><p class="form-intro">Workers who search near this location see your listing for 30 days. Confirm it is still open from your dashboard to keep it showing.</p>
-    <input type="hidden" name="id">
-    <div class="form-grid"><label>Job title<input name="title" required maxlength="100" placeholder="e.g. Line cook"></label><label>Location<input name="location" required maxlength="160" placeholder="Street, city, state or ZIP"></label><label>Pay or schedule <span>(optional)</span><input name="details" maxlength="100" placeholder="e.g. Part-time, $16/hour"></label><label>How to apply or contact you<input name="contact" required maxlength="160" placeholder="e.g. Ask for Pat, or call..."></label><label class="wide">Job link <span>(optional)</span><input name="url" type="url" maxlength="300" placeholder="https://..."></label></div>
-    <div class="dialog-actions"><button type="button" class="outline" data-close="post-dialog">Cancel</button><button class="primary" type="submit">Post listing →</button></div>
-  </form></dialog>
-
   <dialog id="apply-dialog"><form id="apply-form"><div class="dialog-heading"><div><div class="eyebrow muted">YOUR NEXT STEP</div><h2>Prepare your application</h2></div><button type="button" class="close" data-close="apply-dialog" aria-label="Close">×</button></div><p class="form-intro">Create a reusable application draft and track this role. This does not submit an application; apply on the employer’s site.</p>
     <input name="jobId" type="hidden"><div class="form-grid"><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Email<input name="email" type="email" required maxlength="150" autocomplete="email"></label><label>Phone <span>(optional)</span><input name="phone" type="tel" maxlength="40" autocomplete="tel"></label><label>Availability<input name="availability" required maxlength="160" placeholder="e.g. Weekdays and weekends"></label><label class="wide">Experience <span>(optional)</span><textarea name="experience" rows="3" maxlength="1000" placeholder="A short summary of your experience"></textarea></label></div>
     <p class="privacy-note">Your draft is stored in this browser on this device. Avoid adding sensitive information.</p><div class="dialog-actions"><button type="button" class="outline" data-close="apply-dialog">Cancel</button><button class="primary" type="submit">Save application draft →</button></div>
   </form></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="/worker.js"></script>
 </body>
 </html>

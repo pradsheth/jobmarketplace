@@ -66,10 +66,13 @@ test('employers post listings that every signed-in worker sees, with coordinates
   assert.equal(stored.listings.length, 1);
 });
 
-test('only signed-in users can read, and only employers can post', async t => {
+test('only workers can read the job board, and only employers can post', async t => {
   const app = await startServer(t);
   const worker = await app.signUp('worker', 'Sam Worker');
+  const joes = await app.signUp('employer', "Joe's Tacos");
   assert.equal((await app.anonymous('GET', '/api/listings')).status, 401);
+  assert.equal((await joes('GET', '/api/listings')).status, 403);
+  assert.equal((await joes('GET', '/api/listings/mine')).status, 200);
   assert.equal((await worker('POST', '/api/listings', listing)).status, 403);
   assert.equal((await worker('GET', '/api/listings/mine')).status, 403);
 });
