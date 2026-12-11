@@ -1,4 +1,4 @@
-// NextHour dev server: serves the app and /api/restaurants, which calls the
+// Shiftly dev server: serves the app and /api/restaurants, which calls the
 // nearby-restaurants MCP server and falls back to a built-in list if it fails.
 // No dependencies. Run with `npm start` (Node.js 18 or newer).
 import http from 'node:http';
