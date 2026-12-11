@@ -1,6 +1,8 @@
 # Job marketplace
 
-Shiftly is a local-first starting point for organizing an hourly job search.
+NextHour is a local-first starting point for organizing an hourly job search.
+
+**NextHour — your next shift starts here.** Most job boards hand hourly workers an endless list and leave them to work out what is close, what is still open, and who will reply. NextHour starts with where you are: see nearby roles first, and keep every application and follow-up in one place.
 
 ## Run
 

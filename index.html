@@ -3,14 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f8f6">
-  <title>Shiftly — Your next shift starts here</title>
+  <meta name="theme-color" content="#0e3b43">
+  <title>NextHour — Your next shift starts here</title>
+  <meta name="description" content="NextHour: find hourly work near you and keep every application and follow-up in one place.">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="#discover"><span class="brand-mark">✳</span> shiftly<span class="brand-dot">.</span></a>
+      <a class="brand" href="#discover" aria-label="NextHour home"><img class="brand-logo" src="logo.svg" alt=""><span>Next<span class="brand-hour">Hour</span></span></a>
       <div class="workspace-label">YOUR WORKSPACE</div>
       <nav aria-label="Main navigation">
         <a class="nav-link active" href="#discover" data-page="discover"><span>⌕</span> Discover jobs</a>
@@ -20,11 +22,11 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="side-icon">✦</div>
-        <strong>A better way to find your next shift.</strong>
-        <p>Keep your job search organized, all in one place.</p>
+        <strong>Less scrolling. More shifts.</strong>
+        <p>Nearby roles first, with every application and follow-up in one place.</p>
         <a href="#activity">View your activity →</a>
       </div>
-      <div class="sidebar-foot">Made for your next move <span>✳</span></div>
+      <div class="sidebar-foot">Your next shift starts here</div>
     </aside>
 
     <main>
@@ -35,8 +37,8 @@
 
       <section id="discover" class="page">
         <div class="intro">
-          <div><div class="eyebrow"><span>✳</span> YOUR NEXT OPPORTUNITY AWAITS</div><h1>Find work that <em>works for you.</em></h1><p>Discover hourly opportunities in your community, and keep your next move on track.</p></div>
-          <div class="intro-art" aria-hidden="true"><div class="art-star">✳</div><div class="art-card"><span>✦</span><div><b>Good things ahead</b><small>Your next chapter starts here</small></div></div></div>
+          <div><div class="eyebrow"><span class="sun" aria-hidden="true"></span>HOURLY WORK, CLOSE TO HOME</div><h1>Find work that <em>works this week.</em></h1><p>Discover hourly roles near you, and keep every application and follow-up in one place.</p></div>
+          <div class="intro-art" aria-hidden="true"><img class="art-sun" src="logo.svg" alt=""><div class="art-card"><span>✦</span><div><b>A new day, a new shift</b><small>Your next shift starts here</small></div></div></div>
         </div>
 
         <div class="search-panel">
@@ -56,20 +58,20 @@
       </section>
 
       <section id="activity" class="page" hidden>
-        <div class="page-heading"><div class="eyebrow"><span>✳</span> YOUR JOB SEARCH, ORGANIZED</div><h1>My <em>activity.</em></h1><p>Keep track of applications, interviews, and what comes next.</p></div>
+        <div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>YOUR JOB SEARCH, ORGANIZED</div><h1>My <em>activity.</em></h1><p>Keep track of applications, interviews, and what comes next.</p></div>
         <div class="stats" id="stats"></div>
         <div class="content-heading compact"><div><div class="eyebrow muted">YOUR JOURNEY</div><h2>Application activity</h2><p>Update your progress as you hear back from employers.</p></div></div>
         <div id="applications" class="activity-list"></div>
       </section>
 
       <section id="leaderboard" class="page" hidden>
-        <div class="page-heading"><div class="eyebrow"><span>✳</span> THE COMMUNITY PERSPECTIVE</div><h1>Employer <em>leaderboard.</em></h1><p>A look at your rated experiences, all in one place.</p></div>
+        <div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>THE COMMUNITY PERSPECTIVE</div><h1>Employer <em>leaderboard.</em></h1><p>A look at your rated experiences, all in one place.</p></div>
         <div class="leader-note">✦ &nbsp; Rankings reflect ratings saved on this device only. They are not community-wide scores.</div>
         <div class="content-heading compact"><div><div class="eyebrow muted">RATED BY YOU</div><h2>Employers, ranked</h2><p>Rate your experience after you mark an application as hired.</p></div></div>
         <div id="leaders"></div>
       </section>
       <section id="account" class="page" hidden></section>
-      <footer>© Shiftly <span>Make your next move a good one. ✳</span></footer>
+      <footer>© NextHour <span>Your next shift starts here.</span></footer>
     </main>
   </div>
 

@@ -5,12 +5,21 @@ import { displayName, loadAccount, renderAccountPage, saveProfile, signOut } fro
 let account = await loadAccount();
 // Keep each account's saved board separate on a shared browser. The first account to
 // sign in on this browser takes over data saved before sign-in existed.
-const legacyKey = 'shiftly-v1';
-const storageKey = account ? `${legacyKey}:${account.id}` : legacyKey;
+// Data saved before the NextHour rebrand used the shiftly-v1 keys; move it once.
+const baseKey = 'nexthour-v1';
+const preRebrandKey = 'shiftly-v1';
+const storageKey = account ? `${baseKey}:${account.id}` : baseKey;
+function moveSaved(from, to) {
+  if (localStorage.getItem(to) === null && localStorage.getItem(from) !== null) {
+    localStorage.setItem(to, localStorage.getItem(from));
+    localStorage.removeItem(from);
+  }
+}
 try {
-  if (account && !localStorage.getItem(storageKey) && localStorage.getItem(legacyKey)) {
-    localStorage.setItem(storageKey, localStorage.getItem(legacyKey));
-    localStorage.removeItem(legacyKey);
+  moveSaved(preRebrandKey, baseKey);
+  if (account) {
+    moveSaved(`${preRebrandKey}:${account.id}`, storageKey);
+    moveSaved(baseKey, storageKey);
   }
 } catch { /* storage unavailable */ }
 const $ = selector => document.querySelector(selector);
@@ -107,7 +116,7 @@ function renderActivity() {
     ['Total applications', state.applications.length, '▤'],
     ['In progress', state.applications.filter(app => ['Applied', 'Interview'].includes(app.status)).length, '↗'],
     ['Interviews', state.applications.filter(app => app.status === 'Interview').length, '◷'],
-    ['Hired', state.applications.filter(app => app.status === 'Hired').length, '✳']
+    ['Hired', state.applications.filter(app => app.status === 'Hired').length, '☀']
   ];
   $('#stats').innerHTML = counts.map(([label, count, icon]) => `<div class="stat"><span>${icon}</span><strong>${count}</strong><small>${label}</small></div>`).join('');
   $('#applications').innerHTML = state.applications.length ? [...state.applications].reverse().map(app => {

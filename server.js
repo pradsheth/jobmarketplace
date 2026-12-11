@@ -18,8 +18,8 @@ const host = process.env.HOST || '127.0.0.1';
 const timeoutMs = Number(process.env.NEARBY_RESTAURANTS_TIMEOUT_MS || 8000);
 const defaultCommand = 'uvx --from git+https://github.com/pradsheth/mcp-servers#subdirectory=nearby-restaurants nearby-restaurants-mcp';
 const command = (process.env.NEARBY_RESTAURANTS_MCP_COMMAND ?? defaultCommand).trim();
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
-const served = new Set(['index.html', 'login.html', 'signup.html', 'app.js', 'core.js', 'restaurants.js', 'account.js', 'auth-page.js', 'styles.css', 'auth.css']);
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml' };
+const served = new Set(['index.html', 'login.html', 'signup.html', 'app.js', 'core.js', 'restaurants.js', 'account.js', 'auth-page.js', 'styles.css', 'auth.css', 'logo.svg']);
 
 // Keep the last good results for up to 200 searches in memory only (never Google Places results).
 class BoundedCache extends Map {
@@ -73,7 +73,7 @@ const server = http.createServer(async (req, res) => {
   catch { send(res, 404, 'Not found', 'text/plain'); }
 });
 
-server.listen(port, host, () => log(`Shiftly running at http://${host === '127.0.0.1' ? 'localhost' : host}:${port}`));
+server.listen(port, host, () => log(`NextHour running at http://${host === '127.0.0.1' ? 'localhost' : host}:${port}`));
 const stop = () => { client?.close(); server.close(); process.exit(0); };
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);

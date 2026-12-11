@@ -50,7 +50,7 @@ if (page === 'signup') {
   const pending = params.get('google') ? await fetch('/api/auth/pending').then(r => r.ok ? r.json() : null).catch(() => null) : null;
   if (params.get('google') && !pending) showError('Your Google sign-in expired. Choose Sign up with Google again.');
   if (pending) {
-    $('#signup-lead').textContent = `Signed in with Google as ${pending.email}. Tell us how you’ll use Shiftly to finish.`;
+    $('#signup-lead').textContent = `Signed in with Google as ${pending.email}. Tell us how you’ll use NextHour to finish.`;
     $('#credential-fields').remove();
   }
   let role = null;

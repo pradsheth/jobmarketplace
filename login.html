@@ -3,16 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f8f6">
-  <title>Sign in — Shiftly</title>
+  <meta name="theme-color" content="#0e3b43">
+  <title>Sign in — NextHour</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="auth.css">
 </head>
 <body class="auth-body">
   <main class="auth-card" data-page="login">
-    <a class="brand" href="/login"><span class="brand-mark">✳</span> shiftly<span class="brand-dot">.</span></a>
-    <div class="eyebrow"><span>✳</span> WELCOME BACK</div>
-    <h1>Sign in to <em>Shiftly.</em></h1>
+    <a class="brand" href="/login" aria-label="NextHour"><img class="brand-logo" src="logo.svg" alt=""><span>Next<span class="brand-hour">Hour</span></span></a>
+    <div class="eyebrow"><span class="sun" aria-hidden="true"></span>WELCOME BACK</div>
+    <h1>Sign in to <em>NextHour.</em></h1>
     <p class="auth-lead">For businesses hiring hourly staff and for people looking for their next shift.</p>
     <div id="auth-error" class="auth-error" role="alert" hidden></div>
     <a class="google-button" id="google-button" href="/auth/google/start" hidden><span class="g-mark" aria-hidden="true">G</span> Continue with Google</a>
@@ -22,7 +23,7 @@
       <label>Password<input name="password" type="password" required maxlength="200" autocomplete="current-password"></label>
       <button class="primary" type="submit">Sign in <span>→</span></button>
     </form>
-    <p class="auth-switch">New to Shiftly? <a href="/signup">Create an account</a></p>
+    <p class="auth-switch">New to NextHour? <a href="/signup">Create an account</a></p>
   </main>
   <script type="module" src="auth-page.js"></script>
 </body>
