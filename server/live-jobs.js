@@ -3,7 +3,8 @@
 //
 // 1. Find nearby restaurants and cafes with the nearby-restaurants MCP server (search_nearby_restaurants).
 // 2. Ask the same MCP server for each business's recent postings (find_job_postings), a few at a
-//    time, nearest first, at most MAX_BUSINESSES businesses, within the time limit.
+//    time, nearest first, at most MAX_BUSINESSES businesses, within the time limit. The limit starts
+//    once the businesses are known, so a slow map lookup still leaves time to read their sites.
 // 3. If the MCP server doesn't work (not configured, fails, or can't read any business), search the
 //    web instead with the Brave Search API, limited to pages from the last few days.
 //
@@ -139,15 +140,19 @@ export async function* searchLiveJobs(query, options = {}) {
   const location = String(query?.location ?? '').trim();
   const radiusMiles = Number(query?.radiusMiles) > 0 ? Number(query.radiusMiles) : 50;
   const timeLimit = options.timeoutMs ?? TIME_LIMIT_MS;
-  const started = now();
+  let started = now();
   const remaining = () => timeLimit - (now() - started);
   if (!location) { yield { type: 'done', source: 'none', checked: 0, total: 0, jobs: 0, timedOut: false, note: 'Enter a location.' }; return; }
 
   const restaurants = await searchRestaurants({ location, radiusMiles }, {
-    callTool, cache: restaurantCache, log, timeoutMs: Math.min(options.restaurantTimeoutMs ?? 8000, Math.max(1000, remaining() - 2000))
+    callTool, cache: restaurantCache, log, timeoutMs: options.restaurantTimeoutMs ?? 8000
   });
-  const businesses = restaurants.fallback ? [] : pickBusinesses(restaurants.restaurants);
-  yield { type: 'businesses', source: restaurants.fallback ? 'fallback' : 'mcp', businesses, restaurants };
+  // The last good map results for this search (source 'cache') are real nearby businesses, so
+  // their sites are still read when the map service is slow. Only the franchise list is skipped.
+  const mapWorked = !restaurants.fallback || restaurants.source === 'cache';
+  const businesses = mapWorked ? pickBusinesses(restaurants.restaurants) : [];
+  yield { type: 'businesses', source: mapWorked ? 'mcp' : 'fallback', businesses, restaurants };
+  started = now();
 
   let checked = 0;
   let worked = 0;
@@ -190,11 +195,11 @@ export async function* searchLiveJobs(query, options = {}) {
 
   const mcpWorked = worked > 0;
   if (!mcpWorked || found === 0) {
-    const reason = !callTool ? 'the map service is not set up' : restaurants.fallback ? 'the map service is unavailable'
+    const reason = !callTool ? 'the map service is not set up' : !mapWorked ? 'the map service is unavailable'
       : !businesses.length ? 'no nearby businesses list a website' : !mcpWorked ? 'employer websites could not be read' : 'no recent postings were found on employer websites';
     if (!braveApiKey) {
       yield { type: 'done', source: mcpWorked ? 'employer_site' : 'none', checked, total: businesses.length, jobs: found, timedOut,
-        note: mcpWorked ? null : `Live search is unavailable because ${reason}, and web search is not set up.` };
+        note: mcpWorked ? 'Web search, which looks further when employer websites list nothing, is not set up.' : `Live search is unavailable because ${reason}, and web search is not set up.` };
       return;
     }
     try {

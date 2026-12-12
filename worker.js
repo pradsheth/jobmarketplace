@@ -103,6 +103,11 @@ function postedCard(job, index) {
     </article>`;
 }
 
+// Shimmering placeholder cards shown while a search is still looking for openings.
+const skeletonJob = `<article class="job-card skeleton-card" aria-hidden="true"><div class="job-top"><span class="skel logo"></span><div class="job-title"><span class="skel line short"></span><span class="skel line title"></span></div><span class="skel pill"></span></div><div class="job-meta"><span class="skel line"></span><span class="skel line"></span><span class="skel line"></span></div><span class="skel block"></span></article>`;
+const skeletonNearby = `<div class="nearby-card skeleton-card" aria-hidden="true"><span class="skel logo"></span><div class="job-title"><span class="skel line title"></span><span class="skel line mid"></span></div></div>`;
+const skeletons = (html, count) => html.repeat(count);
+
 let shownJobs = [];
 function renderJobs() {
   const location = $('#location').value.trim();
@@ -123,7 +128,11 @@ function renderJobs() {
   const hidden = state.jobs.filter(job => !job.complete && daysAgo(job.checked, today()) > MAX_SAVED_AGE_DAYS).length;
   $('#stale-note').hidden = !hidden;
   $('#stale-note').textContent = hidden ? `${hidden} saved ${hidden === 1 ? 'listing is' : 'listings are'} hidden because ${hidden === 1 ? 'it was' : 'they were'} last checked more than ${MAX_SAVED_AGE_DAYS} days ago.` : '';
-  $('#jobs').innerHTML = shownJobs.length ? shownJobs.map((job, index) => job.source === 'employer_posted' ? postedCard(job, index) : job.source ? liveCard(job, index) : savedCard(job)).join('')
+  // While the live search runs, shimmering cards below the results show more may be coming.
+  const searching = liveResults.searching && liveResults.query === location;
+  $('#jobs').setAttribute('aria-busy', String(searching));
+  const loading = searching ? skeletons(skeletonJob, shownJobs.length ? 1 : 3) : '';
+  $('#jobs').innerHTML = shownJobs.length || searching ? shownJobs.map((job, index) => job.source === 'employer_posted' ? postedCard(job, index) : job.source ? liveCard(job, index) : savedCard(job)).join('') + loading
     : `<div class="empty-state"><div class="empty-icon">⌕</div><h3>No opportunities here yet</h3><p>${location ? 'Try another location or a larger distance, or add a listing you found.' : 'Search a location to see openings that nearby restaurants and cafes posted in the last 3 days, or add a listing you found.'}</p><button class="outline" data-action="add">＋ &nbsp; Add a listing</button></div>`;
 }
 
@@ -193,9 +202,9 @@ async function searchLive() {
   const panel = $('#nearby');
   const search = ++liveSearch;
   if (!location) { panel.hidden = true; liveResults = { query: null, radius: null, jobs: [], status: '' }; renderJobs(); return; }
-  liveResults = { query: location, radius, jobs: [], status: 'Finding restaurants and cafes nearby…' };
+  liveResults = { query: location, radius, jobs: [], status: 'Finding restaurants and cafes nearby…', searching: true };
   panel.hidden = false;
-  panel.innerHTML = `<div class="section-row"><strong>Restaurants and cafes near ${escape(location)}</strong><span>Searching…</span></div>`;
+  panel.innerHTML = `<div class="section-row"><strong>Finding restaurants and cafes near ${escape(location)} to check for openings…</strong><span>Searching…</span></div><div class="nearby-list" aria-busy="true">${skeletons(skeletonNearby, 2)}</div>`;
   renderJobs();
   const update = () => { if (search === liveSearch) renderJobs(); };
   let gotBusinesses = false;
@@ -239,12 +248,18 @@ async function searchLive() {
     liveResults.status = 'Live search needs the NextHour server (npm start) and a network connection.';
     if (!gotBusinesses) renderNearby(fallbackResult({ location }, 'server_unavailable'));
   }
+  if (search === liveSearch) liveResults.searching = false;
   update();
 }
 
+// The places a search checks are not job listings: they are listed collapsed, apart from the
+// openings, so a restaurant name is never mistaken for a job. Openings appear under the results.
 function renderNearby(result) {
   const panel = $('#nearby');
-  const heading = result.locationSpecific === false ? 'Popular restaurant franchises' : `Restaurants and cafes ${result.radiusMiles ? `within ${escape(result.radiusMiles)} mi of` : 'near'} ${escape(result.location)}`;
+  const count = result.restaurants.slice(0, 12).length;
+  const heading = result.locationSpecific === false
+    ? 'Popular restaurant franchises (not job listings)'
+    : `${count} ${count === 1 ? 'place' : 'places'} checked for openings ${result.radiusMiles ? `within ${escape(result.radiusMiles)} mi of` : 'near'} ${escape(result.location)}`;
   const banner = result.fallback ? `<div class="nearby-banner">◈ &nbsp; ${escape(result.note)}</div>` : '';
   const cards = result.restaurants.slice(0, 12).map(place => {
     const site = safeUrl(place.website);
@@ -254,7 +269,7 @@ function renderNearby(result) {
     return `<div class="nearby-card"><div class="company-logo">${escape(employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><h3>${escape(place.name)}</h3><span>${meta || escape(place.type || 'Restaurant')}</span></div><div class="nearby-actions">${site ? `<a class="text-link" href="${escape(site)}" target="_blank" rel="noopener noreferrer">Site ↗</a>` : ''}${map ? `<a class="text-link" href="${escape(map)}" target="_blank" rel="noopener noreferrer">Map ↗</a>` : ''}<button class="text-button" data-action="add-nearby" data-employer="${escape(employer)}" data-location="${escape(place.address || result.location)}">＋ Add listing</button></div></div>`;
   }).join('');
   const source = result.attribution ? `<p class="nearby-source">${escape(result.attribution)}</p>` : '';
-  panel.innerHTML = `<div class="section-row"><strong>${heading}</strong><span>${result.fallback ? 'Fallback list' : 'Live map results'}</span></div>${banner}<div class="nearby-list">${cards}</div>${source}`;
+  panel.innerHTML = `<details class="nearby-details"><summary class="section-row"><strong>${heading}</strong><span>${result.fallback ? 'Fallback list' : 'Show places'}</span></summary><p class="nearby-explain">These are restaurants and cafes near you, not job listings. NextHour reads each one’s website for openings posted in the last 3 days, and any it finds appear under Available opportunities.</p>${banner}<div class="nearby-list">${cards}</div>${source}</details>`;
 }
 
 function renderActivity() {
