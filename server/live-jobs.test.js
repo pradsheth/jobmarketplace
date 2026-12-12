@@ -147,3 +147,34 @@ test('stops starting new lookups when the time limit is reached', async () => {
 test('braveJobSearch reports HTTP errors', async () => {
   await assert.rejects(braveJobSearch({ location: 'x' }, { apiKey: 'k', fetch: async () => ({ ok: false, status: 401 }) }), /HTTP 401/);
 });
+
+test('a slow map lookup still leaves the full time limit for reading employer sites', async () => {
+  let now = NOW;
+  const places = Array.from({ length: 4 }, (_, i) => place(`B${i}`, `https://b${i}.example`, i));
+  const callTool = async (name, args) => {
+    if (name === 'search_nearby_restaurants') { now += 18000; return nearby(places); } // the map takes 18 of the 20 seconds
+    now += 1000;
+    return { postings: [posting(`Job at ${args.business_name}`)] };
+  };
+  const events = await collect(searchLiveJobs({ location: 'Austin' }, { callTool, now: () => now, timeoutMs: 20000, restaurantTimeoutMs: 20000 }));
+  assert.deepEqual(events.at(-1), { type: 'done', source: 'employer_site', checked: 4, total: 4, jobs: 4, timedOut: false, note: null });
+});
+
+test('reads employer sites from the last good map results when the map service fails', async () => {
+  const restaurantCache = new Map();
+  const postings = { 'https://joes.example': [posting('Cook')] };
+  const first = fakeMcp({ places: [place('Joe', 'https://joes.example', 0.2)], postings });
+  await collect(searchLiveJobs({ location: 'Austin', radiusMiles: 5 }, { callTool: first.callTool, restaurantCache }));
+  const second = fakeMcp({ places: new Error('Overpass timed out'), postings });
+  const events = await collect(searchLiveJobs({ location: 'Austin', radiusMiles: 5 }, { callTool: second.callTool, restaurantCache }));
+  assert.equal(events[0].source, 'mcp');
+  assert.deepEqual(events[0].businesses.map(b => b.name), ['Joe']);
+  assert.equal(events.find(e => e.type === 'jobs').jobs[0].title, 'Cook');
+});
+
+test('says web search is not set up when employer sites list no recent openings', async () => {
+  const mcp = fakeMcp({ places: [place('Joe', 'https://joes.example', 0.2)] });
+  const done = (await collect(searchLiveJobs({ location: 'Austin' }, { callTool: mcp.callTool }))).at(-1);
+  assert.equal(done.jobs, 0);
+  assert.match(done.note, /Web search.*not set up/);
+});
