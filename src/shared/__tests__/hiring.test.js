@@ -1,0 +1,118 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MINOR_HOURS_NOTE, QUESTION_BANK, SHIFT_PRESETS, TEMPLATES, WEIGHTS, defaultHiring, firstNameAndInitial, funnel, hiringFromTemplate, questionFor, rank, readyNow, shiftSummary, validateHiring } from '../hiring.js';
+import { emptyJobProfile } from '../job-profile.js';
+
+const today = '2026-12-14';
+const worker = (change = {}) => ({
+  ...emptyJobProfile(), availability: SHIFT_PRESETS['weekday-evenings'], near: 10, level: '1-3', education: 'other', certs: ['food-handler'], startDate: '2026-12-15', ...change
+});
+const hiring = (change = {}) => ({ ...defaultHiring(), ...change });
+
+test('weights add up to 100 and every template is valid hiring settings', () => {
+  assert.equal(Object.values(WEIGHTS).reduce((a, b) => a + b, 0), 100);
+  for (const template of TEMPLATES) assert.ok(validateHiring(hiringFromTemplate(template)).hiring, template.id);
+  assert.match(MINOR_HOURS_NOTE, /vary by state/);
+});
+
+test('validateHiring keeps known fields only and rejects bad input', () => {
+  const ok = validateHiring({ ...defaultHiring(), extra: 1, questions: [{ key: 'lift', text: 'ignored', must: true }, { key: 'cleanup', text: ' Can you close at 11 pm? ', must: false }] });
+  assert.equal(ok.hiring.extra, undefined);
+  assert.deepEqual(ok.hiring.questions, [{ key: 'lift', text: QUESTION_BANK.lift.text, kind: 'custom', must: true }, { key: 'cleanup', text: 'Can you close at 11 pm?', kind: 'custom', must: false }]);
+  assert.ok(validateHiring({ ...defaultHiring(), shifts: ['Mon.noon'] }).error);
+  assert.ok(validateHiring({ ...defaultHiring(), radius: 7 }).error);
+  assert.ok(validateHiring({ ...defaultHiring(), experience: 'expert' }).error);
+  assert.ok(validateHiring({ ...defaultHiring(), questions: [{ key: 'a', text: 'x' }, { key: 'a', text: 'y' }] }).error);
+  assert.ok(validateHiring({ ...defaultHiring(), questions: [{ key: 'Bad Key', text: 'x' }] }).error);
+  assert.ok(validateHiring(null).error);
+});
+
+test('a worker who fits ranks high, and answers to profile questions come from the profile', () => {
+  const result = rank({ jobProfile: worker(), hiring: hiring(), miles: 2, answers: { lift: true, rush: true }, readiness: 90, today });
+  assert.equal(result.fit, true);
+  assert.ok(result.score >= 90, String(result.score));
+  assert.equal(result.ready, true);
+  assert.ok(result.reasons.some(item => item.question === 'food-card' && item.ok === true));
+});
+
+test('must-haves knock a worker out of the ranked list, nice-to-haves only lower the score', () => {
+  const no = rank({ jobProfile: worker(), hiring: hiring(), miles: 2, answers: { lift: false, rush: true }, today });
+  assert.equal(no.fit, false);
+  assert.deepEqual(no.failed, ['Can you lift 25 lb']);
+  const soft = rank({ jobProfile: worker(), hiring: hiring(), miles: 2, answers: { lift: true, rush: false }, today });
+  assert.equal(soft.fit, true);
+  assert.ok(soft.score < rank({ jobProfile: worker(), hiring: hiring(), miles: 2, answers: { lift: true, rush: true }, today }).score);
+});
+
+test('experience and education preferences', () => {
+  const fresher = worker({ level: 'first-job' });
+  assert.equal(rank({ jobProfile: fresher, hiring: hiring({ experience: 'experienced' }), miles: 1, answers: { lift: true }, today }).fit, false);
+  assert.equal(rank({ jobProfile: fresher, hiring: hiring({ experience: 'fresh' }), miles: 1, answers: { lift: true }, today }).fit, true);
+  const student = worker({ education: 'high-school', age: '16-17' });
+  assert.deepEqual(rank({ jobProfile: student, hiring: hiring({ highSchool: false }), miles: 1, answers: { lift: true }, today }).failed, ['High school students not accepted']);
+  assert.equal(rank({ jobProfile: student, hiring: hiring({ highSchool: true }), miles: 1, answers: { lift: true }, today }).fit, true);
+  assert.deepEqual(rank({ jobProfile: worker({ education: 'college' }), hiring: hiring({ college: false }), miles: 1, answers: { lift: true }, today }).failed, ['College students not accepted']);
+});
+
+test('distance: everyday radius, travelers who say yes, and too far', () => {
+  const far = worker({ near: 10, farOn: true, maxMiles: 45 });
+  assert.equal(rank({ jobProfile: far, hiring: hiring({ travelers: true }), miles: 30, answers: { lift: true }, today }).travels, true);
+  assert.equal(rank({ jobProfile: far, hiring: hiring({ travelers: false }), miles: 30, answers: { lift: true }, today }).fit, false);
+  assert.equal(rank({ jobProfile: worker(), hiring: hiring({ travelers: true }), miles: 30, answers: { lift: true }, today }).fit, false);
+  const unknown = rank({ jobProfile: worker(), hiring: hiring(), miles: null, answers: { lift: true }, today });
+  assert.equal(unknown.fit, true);
+  assert.ok(unknown.reasons.some(item => item.text === 'Distance unknown'));
+});
+
+test('ready now means an earliest start date within three days', () => {
+  assert.equal(readyNow({ startDate: '2026-12-17' }, today), true);
+  assert.equal(readyNow({ startDate: '2026-12-18' }, today), false);
+  assert.equal(readyNow({ startDate: '' }, today), false);
+});
+
+test('funnel counts only fitting workers in the pipeline and reports the rest apart', () => {
+  const entries = [
+    { stage: 'interested', fit: true, ready: true }, { stage: 'invited', fit: true, ready: false }, { stage: 'applied', fit: true, ready: true },
+    { stage: 'interview', fit: true, ready: true }, { stage: 'hired', fit: true, ready: true }, { stage: 'declined', fit: true, ready: true },
+    { stage: 'applied', fit: false, ready: true }
+  ];
+  assert.deepEqual(funnel(entries), { interested: 2, applied: 2, ready: 3, interviews: 1, hired: 1, waiting: 1, doesNotFit: 1 });
+});
+
+test('small helpers', () => {
+  assert.equal(shiftSummary(SHIFT_PRESETS['weekday-evenings'].concat(SHIFT_PRESETS.weekends)), 'Weekdays and weekends · mornings, afternoons, evenings');
+  assert.equal(firstNameAndInitial('Maya Tran'), 'Maya T.');
+  assert.equal(firstNameAndInitial('Cher'), 'Cher');
+  assert.equal(questionFor('rush', true).must, true);
+});
+
+import { guessTemplate, parseDescription } from '../hiring.js';
+
+test('a pasted job description becomes a starting point the employer reviews', () => {
+  const result = parseDescription(`# Evening Line Cook
+Pay: $17 - $19 per hour
+Weekday evenings and weekends.
+- Must be able to lift 40 lbs
+- Food handler card preferred
+- No experience necessary, we will train
+Must be 18 or older.`);
+  assert.equal(result.title, 'Evening Line Cook');
+  assert.equal(result.pay, '$17 - $19 per hour');
+  assert.equal(result.hiring.experience, 'fresh');
+  assert.equal(result.hiring.highSchool, false);
+  assert.deepEqual(result.hiring.questions.map(item => [item.key, item.must]), [['lift', true], ['food-card', false]]);
+  assert.ok(result.hiring.shifts.includes('Mon.evening') && result.hiring.shifts.includes('Sat.morning'));
+  assert.deepEqual(result.found, ['title', 'pay', 'shifts', '2 requirements']);
+  assert.ok(validateHiring(result.hiring).hiring);
+  const bare = parseDescription('Barista\nHigh school students welcome.');
+  assert.equal(bare.hiring.highSchool, true);
+  assert.equal(bare.hiring.experience, 'either');
+  assert.ok(validateHiring(parseDescription('').hiring).hiring);
+});
+
+test('imported position titles pick the closest template', () => {
+  assert.equal(guessTemplate('Front counter cashier').id, 'cashier');
+  assert.equal(guessTemplate('Delivery driver (evenings)').id, 'driver');
+  assert.equal(guessTemplate('Line cook').id, 'crew');
+  assert.equal(guessTemplate('Astronaut').id, 'crew');
+});
