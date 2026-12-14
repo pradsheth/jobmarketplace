@@ -9,7 +9,7 @@ npm start           # then open http://localhost:3000/login
 
 Running the seed again resets only the test accounts (any email ending `@example.test`) and leaves other accounts alone. Set `DATA_DIR` to seed somewhere else. The data is set in the San Jose, CA area, centered on ZIP **95125** (Willow Glen). Search for jobs from `95125` or San Jose, CA. Interview times are set a few days ahead of the day you run the seed.
 
-**Password for every account: `NextHour-Test-2026`.** Sign in with the username or the email.
+**Password for every account: `password123`.** Sign in with the username or the email.
 
 ## Employers (open `/employer` after sign-in)
 

@@ -3,7 +3,7 @@
 // reserved .test domain, so nothing can reach a real person.
 import { SHIFT_PRESETS, questionFor } from '../../src/shared/hiring.js';
 
-export const TEST_PASSWORD = 'NextHour-Test-2026';
+export const TEST_PASSWORD = 'password123';
 export const TEST_DOMAIN = '@example.test';
 
 const DAY = 86400000;
