@@ -10,3 +10,26 @@
 /* Worker and employer dashboards */
 .dash-grid{display:grid;grid-template-columns:minmax(0,1fr) 265px;gap:24px}.dash-section{margin-top:38px}.dash-list{border:1px solid #e4ebed;border-radius:10px;background:#fff;padding:0 18px}.dash-row{display:flex;align-items:center;gap:14px;padding:15px 0;border-top:1px solid #eef2f3}.dash-row:first-child{border-top:0}.dash-row .job-title{flex:1;min-width:0}.dash-row h3{margin:3px 0 0;font-size:14px}a.dash-row:hover h3{color:var(--nh-coral-text)}.compact-empty{padding:26px 20px}a.stat:hover{border-color:#c9dfe2;background:#fbfdfd}.top-actions .outline{padding:9px 13px}@media(max-width:900px){.dash-grid{grid-template-columns:1fr}}
 /* Shimmering placeholders while a job search is running */
+.next-up{margin-bottom:18px;border-color:#f6cdbf;background:#fff8f4}.next-up .status-tag{background:var(--nh-coral);color:#1d2f32;font-weight:700}
+#profile-strip{margin-bottom:22px}
+/* Phones: the side navigation becomes a bottom tab bar, easy to reach with a thumb. */
+@media(max-width:700px){
+.app-shell{display:block;padding-bottom:78px}
+.sidebar{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;height:auto;z-index:20;flex-direction:row;padding:6px 8px calc(6px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid #e7eded;box-shadow:0 -6px 20px rgba(14,59,67,.08)}
+.sidebar .brand,.sidebar .workspace-label,.sidebar .sidebar-foot,.sidebar .sidebar-bottom{display:none}
+.sidebar nav{margin:0;flex:1;display:flex;gap:2px;justify-content:space-around}
+.nav-link{flex:1;flex-direction:column;gap:2px;justify-content:center;min-height:52px;padding:6px 4px;font-size:11px;text-align:center;position:relative}
+.nav-link>span{font-size:19px;width:auto}
+.nav-link>.nav-label{font-size:11px;width:auto}
+.nav-link b{display:inline-flex;position:absolute;top:2px;left:calc(50% + 8px);min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--nh-coral);color:#1d2f32;font-size:11px;align-items:center;justify-content:center}
+.nav-link b[hidden]{display:none}
+.topbar{position:sticky;top:0;z-index:10}
+#discover .page-heading>p{display:none}
+#discover .search-panel{grid-template-columns:1fr 1fr;gap:8px;margin-bottom:22px}
+#discover .search-panel .primary{grid-column:1/-1}
+#discover .search-field+.search-field{border:0;padding-top:4px}
+#discover .content-heading .eyebrow,#discover .content-heading p{display:none}
+#profile-strip{margin-bottom:14px}
+.job-top .job-title{flex:1 1 140px;min-width:0}
+.job-top .source-tag{margin-left:0;flex-basis:100%;order:3;width:fit-content}
+}
