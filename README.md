@@ -12,7 +12,7 @@ The layout follows the conventions of Meta's open-source web projects (Docusauru
 src/
   client/            Browser code, served to the browser as /client/...
     worker/          Worker app: page, scripts, profile builder, applications inbox
-    employer/        Employer app: dashboard, create listing, candidate pipeline
+    employer/        Employer app: dashboard, create listing, candidate pipeline, matching candidates
     auth/            Sign-in and sign-up pages
     shared/          Used by more than one app: ui, account, styles, hiring.css, dark.css, logo
   shared/            Logic used by both browser and server (core, job-profile, hiring), served as /shared/...
@@ -21,6 +21,7 @@ src/
     pages.js         Role routing for the app pages
     geocode.js, careers-import.js
     auth/ listings/ applications/   One folder per API feature, each with store.js and index.js
+    matching/        Finds job seekers who fit a listing (used by applications/)
 scripts/             Developer tooling outside src/
   seed/              Demo data for local testing (npm run seed)
 docs/                Product requirements and other docs
@@ -108,6 +109,7 @@ Employers get one place to post and manage openings, and workers apply on the si
 - **Who you want.** Experienced only, fresher welcome or either; whether high school and college students are welcome; how far, and whether to include workers who said they will travel farther. Listings that welcome under-18s show a reminder about state hour limits (the app does not enforce hours).
 - **Questions.** Yes/no only. Questions marked *From profile* are answered from the worker's saved profile at no cost to them; the rest are asked with one tap when they apply. Each is **Must have** (a no moves the worker out of the ranked list) or **Nice to have** (a no only lowers the rank).
 - **Pipeline.** Each listing shows how many workers are interested, applied and ready to start now (earliest start within 3 days), plus interviews and hires, with a ranked list. Workers only say they are interested or apply; employers can invite interested workers. Employers see first name and last initial and the profile answers that matter for hiring, never email, phone or address.
+- **Matching candidates.** Each live listing has a **Matches** page (`#matches/<listing id>`, or the banner on its pipeline) listing job seekers whose profiles fit it, ranked by match %, with the reasons, whether or not they have applied. Only workers with a finished profile who meet every must-have (experience, high school or college, shifts, questions they have already answered, distance including people open to travel) and score at least 50 are shown. **Invite to apply** sends your invite message through the app's messaging and the worker can apply in one tap. The dashboard shows the best matches and a count per listing. Employers see first name, last initial and distance in miles, never an address (`GET /api/listings/:id/matches`, `POST /api/listings/:id/invite`).
 - **Ranking** (`src/shared/hiring.js`, `WEIGHTS`): shifts 35, distance 20, your questions 25, experience 10, profile readiness 10. A worker who misses a must-have is shown apart from the ranked list. Change the numbers, `READY_WITHIN_DAYS` or `SHIFTS_FOR_FULL_FIT` at the top of that file.
 - **Messages and interviews.** Messages stay in the app (no SMS yet). Employers add interview times; a worker picks one, or the employer schedules it. Hiring or declining sends a message the employer can edit first.
 - **Closing.** Hiring the last opening closes the listing automatically. Employers can also pause (hidden from workers, pipeline kept) or close (with an optional thank-you to everyone still waiting) and reopen later. Only **live** listings show on the worker job board; paused, closed and draft listings stay on the employer dashboard.

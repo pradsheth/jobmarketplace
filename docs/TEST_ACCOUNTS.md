@@ -30,4 +30,6 @@ Each has 10 listings: live, paused and closed (one closed by hiring the last ope
 | `test-fresher` | fresher@example.test | Priya, first job, profile about half done, lives in East San Jose | Low readiness score and the prompts to finish the profile; interested in roles that want experience, so "does not fit" shows on the employer side. |
 | `test-traveler` | traveler@example.test | Luis, Gilroy, "open to going farther" up to 60 miles | Stretch-job tags on South Bay and Peninsula jobs (Santa Clara, Sunnyvale, Palo Alto, San Jose) that are past his 10 mile everyday distance, an invitation (unread), applications. |
 
+**Matching candidates:** sign in as `test-diner` and open the live **Crew member** listing, then **Matches**. Maya, Sam and Luis fit it and have not applied, so each shows an Invite to apply button. **Delivery driver** shows Luis as a will-travel match about 28 miles away. The dashboard lists the best matches too.
+
 Both dashboards show the same applications from each side: sign in as `test-grad`, then as `test-diner`, to follow one application through the pipeline.

@@ -234,3 +234,60 @@ test('a worker can unmark a saved job, which also removes it from the employer p
   assert.equal((await app.anonymous('DELETE', path)).status, 401);
   assert.equal((await joes('DELETE', path)).status, 403);
 });
+
+test('matching candidates include workers who never applied, respect must-haves and distance, and show no contact details', async t => {
+  const app = await startServer(t);
+  const joes = await app.employer('Joes');
+  const sam = await app.worker('Sam');
+  const raw = await app.worker('Raw', { ready: false });
+  const far = await app.worker('Faraway', { location: 'Far Town, TX' });
+  const fresher = await app.worker('Fresh', { profile: { level: 'first-job' } });
+  const { body: { listing } } = await post(joes);
+
+  const found = (await joes('GET', `/api/listings/${listing.id}/matches`)).body;
+  assert.deepEqual(found.matches.map(item => item.name).sort(), ['Fresh T.', 'Sam T.']);
+  assert.ok(found.matches.every(item => item.stage === null && item.applicationId === null && item.score >= 50 && item.reasons.length));
+  assert.deepEqual(found.counts, { total: 2, new: 2, reached: 0 });
+  const text = JSON.stringify(found);
+  for (const secret of ['555-0100', 'Sam@example.com', 'Congress', 'Austin']) assert.ok(!text.includes(secret), `leaked ${secret}`);
+
+  // The employer only wants experienced workers: the first-job worker drops out.
+  await joes('PUT', `/api/listings/${listing.id}`, { hiring: { ...listing.hiring, experience: 'experienced' } });
+  assert.deepEqual((await joes('GET', `/api/listings/${listing.id}/matches`)).body.matches.map(item => item.name), ['Sam T.']);
+
+  // A far worker who is open to travel shows up as a will-travel match.
+  await far('PUT', '/api/auth/job-profile', { jobProfile: { availability: SHIFT_PRESETS['weekday-evenings'], hoursPerWeek: '15-29', near: 10, farOn: true, maxMiles: 100, age: '18-plus', education: 'other', workAuth: 'yes', roles: ['food'], level: '1-3', startDate: '2026-12-15', certs: ['food-handler'] } });
+  const withTravel = (await joes('GET', `/api/listings/${listing.id}/matches`)).body.matches;
+  assert.ok(withTravel.find(item => item.name === 'Faraway T.')?.travels);
+  void raw;
+});
+
+test('inviting a match opens a conversation the worker can answer by applying; only real matches and own listings work', async t => {
+  const app = await startServer(t);
+  const joes = await app.employer('Joes');
+  const other = await app.employer('Others');
+  const sam = await app.worker('Sam');
+  const { body: { listing } } = await post(joes);
+  const [match] = (await joes('GET', `/api/listings/${listing.id}/matches`)).body.matches;
+
+  assert.equal((await sam('GET', `/api/listings/${listing.id}/matches`)).status, 403);
+  assert.equal((await other('GET', `/api/listings/${listing.id}/matches`)).status, 404);
+  assert.equal((await other('POST', `/api/listings/${listing.id}/invite`, { candidateId: match.candidateId })).status, 404);
+  assert.equal((await joes('POST', `/api/listings/${listing.id}/invite`, { candidateId: 'not-a-worker' })).status, 404);
+
+  const invited = await joes('POST', `/api/listings/${listing.id}/invite`, { candidateId: match.candidateId });
+  assert.equal(invited.status, 200);
+  assert.equal(invited.body.match.stage, 'invited');
+  assert.equal((await joes('POST', `/api/listings/${listing.id}/invite`, { candidateId: match.candidateId })).status, 409);
+
+  const mine = (await sam('GET', '/api/applications')).body.applications;
+  assert.equal(mine[0].stage, 'invited');
+  assert.match(mine[0].lastMessage.text, /great fit/);
+  assert.equal((await sam('POST', `/api/listings/${listing.id}/apply`, { answers: { lift: true, rush: true } })).body.application.stage, 'applied');
+
+  const after = (await joes('GET', `/api/listings/${listing.id}/matches`)).body;
+  assert.deepEqual(after.counts, { total: 1, new: 0, reached: 1 });
+  assert.equal(after.matches[0].stage, 'applied');
+  const summary = (await joes('GET', '/api/pipeline/summary')).body;
+  assert.equal(summary.listings[listing.id].matches, 0);
+});
