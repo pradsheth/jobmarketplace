@@ -16,12 +16,13 @@ export function toast(message) {
 }
 
 // Shows the page named in the URL hash (or the first one), marks its nav link, and sets the breadcrumb.
-// pages: { id: 'Breadcrumb label' }
-export function showPage(pages) {
+// pages: { id: 'Breadcrumb label' }. `page` and `navPage` can be given when the hash holds more than a page
+// name (like "listing/abc"): `page` is the section to show, `navPage` the sidebar link to highlight.
+export function showPage(pages, page = location.hash.slice(1), navPage = page) {
   const ids = Object.keys(pages);
-  const page = ids.includes(location.hash.slice(1)) ? location.hash.slice(1) : ids[0];
+  if (!ids.includes(page)) { page = ids[0]; navPage = page; }
   document.querySelectorAll('.page').forEach(element => { element.hidden = element.id !== page; });
-  document.querySelectorAll('.nav-link').forEach(element => element.classList.toggle('active', element.dataset.page === page));
+  document.querySelectorAll('.nav-link').forEach(element => element.classList.toggle('active', element.dataset.page === navPage));
   $('#breadcrumb').textContent = pages[page];
   return page;
 }

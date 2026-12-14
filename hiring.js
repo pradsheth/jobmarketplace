@@ -1,0 +1,231 @@
+// Employer hiring rules shared by the browser and the server: what a listing asks for, how a
+// worker's profile and answers are ranked against it, and how the pipeline is counted.
+// Everything an employer can tune later (weights, what "ready now" means, templates) lives at the top.
+import { BLOCKS, DAYS, reach } from './job-profile.js';
+
+// How a candidate's score is made (adds up to 100). Change these numbers to re-balance the ranking.
+export const WEIGHTS = { shifts: 35, distance: 20, questions: 25, experience: 10, readiness: 10 };
+// A worker counts as "ready to start right away" when their earliest start date is within this many days.
+export const READY_WITHIN_DAYS = 3;
+// A worker who can cover this many of the listing's shifts counts as a full shift match.
+export const SHIFTS_FOR_FULL_FIT = 5;
+// Shown wherever a listing welcomes workers under 18. A reminder only: the app does not enforce hour limits.
+export const MINOR_HOURS_NOTE = 'Workers under 18 have legal limits on hours and tasks that vary by state. Check yours before you schedule them.';
+
+export const STATUSES = ['draft', 'live', 'paused', 'closed'];
+export const STAGES = ['interested', 'invited', 'applied', 'interview', 'hired', 'declined'];
+export const EXPERIENCE = [['fresh', 'Fresher welcome'], ['either', 'Either'], ['experienced', 'Experienced only']];
+export const RADII = [5, 10, 15, 25];
+export const MAX_OPENINGS = 50;
+export const MAX_QUESTIONS = 10;
+export const MAX_SLOTS = 40;
+export const MAX_MESSAGE_LENGTH = 1000;
+
+// Yes/no questions. 'profile' ones are answered from the worker's saved profile, so the worker types nothing.
+// 'custom' ones are asked with one tap when the worker applies.
+export const QUESTION_BANK = {
+  evenings: { text: 'Can you work evenings?', kind: 'profile' },
+  weekends: { text: 'Can you work weekends?', kind: 'profile' },
+  'food-card': { text: 'Do you have a food handler card?', kind: 'profile' },
+  'drivers-license': { text: 'Do you have a driver license?', kind: 'profile' },
+  forklift: { text: 'Are you forklift certified?', kind: 'profile' },
+  transport: { text: 'Do you have a reliable way to get to work?', kind: 'profile' },
+  'start-soon': { text: 'Can you start right away?', kind: 'profile' },
+  lift: { text: 'Can you lift 25 lb?', kind: 'custom' },
+  rush: { text: 'Are you okay in a fast, loud rush?', kind: 'custom' },
+  cash: { text: 'Are you comfortable handling cash?', kind: 'custom' },
+  stand: { text: 'Can you stand for a full shift?', kind: 'custom' }
+};
+
+const shifts = (days, blocks) => days.flatMap(day => blocks.map(block => `${day}.${block}`));
+const WEEKDAYS = DAYS.slice(0, 5), WEEKEND = DAYS.slice(5);
+export const SHIFT_PRESETS = {
+  'weekday-evenings': shifts(WEEKDAYS, ['evening']),
+  'weekday-mornings': shifts(WEEKDAYS, ['morning']),
+  'weekday-afternoons': shifts(WEEKDAYS, ['afternoon']),
+  weekends: shifts(WEEKEND, ['morning', 'afternoon', 'evening']),
+  overnights: shifts(DAYS, ['overnight']),
+  open: shifts(DAYS, ['morning', 'afternoon', 'evening'])
+};
+export const SHIFT_PRESET_LABELS = { 'weekday-evenings': 'Weekday evenings', 'weekday-mornings': 'Weekday mornings', 'weekday-afternoons': 'Weekday afternoons', weekends: 'Weekends', overnights: 'Overnights', open: 'Open all week' };
+const SHIFT_KEYS = new Set(DAYS.flatMap(day => BLOCKS.map(([block]) => `${day}.${block}`)));
+
+// Built-in starting points: title, pay, shifts, who is welcome and the questions to ask.
+export const TEMPLATES = [
+  { id: 'crew', emoji: '🍔', title: 'Crew member', pay: '$16-19/hour', shifts: ['weekday-evenings', 'weekends'], experience: 'either', highSchool: true, college: true, questions: [['evenings', true], ['food-card', false], ['rush', false], ['lift', true]] },
+  { id: 'cashier', emoji: '🛒', title: 'Cashier', pay: '$16-18/hour', shifts: ['weekday-afternoons', 'weekends'], experience: 'fresh', highSchool: true, college: true, questions: [['cash', true], ['weekends', false], ['stand', false]] },
+  { id: 'barista', emoji: '☕', title: 'Barista', pay: '$17-20/hour', shifts: ['weekday-mornings', 'weekends'], experience: 'either', highSchool: true, college: true, questions: [['rush', false], ['food-card', false], ['evenings', false]] },
+  { id: 'stocker', emoji: '📦', title: 'Stocker', pay: '$17-20/hour', shifts: ['weekday-evenings'], experience: 'fresh', highSchool: false, college: true, questions: [['lift', true], ['stand', false], ['evenings', true]] },
+  { id: 'warehouse', emoji: '🏭', title: 'Warehouse picker', pay: '$20-24/hour', shifts: ['weekday-afternoons', 'overnights'], experience: 'experienced', highSchool: false, college: true, questions: [['lift', true], ['forklift', false], ['start-soon', true]] },
+  { id: 'driver', emoji: '🛵', title: 'Delivery driver', pay: '$18-24/hour', shifts: ['weekday-evenings', 'weekends'], experience: 'either', highSchool: false, college: true, questions: [['drivers-license', true], ['transport', true]] }
+];
+
+export const questionFor = (key, must = false) => ({ key, text: QUESTION_BANK[key].text, kind: QUESTION_BANK[key].kind, must });
+/** The hiring settings a template starts with. */
+export function hiringFromTemplate(template) {
+  return {
+    shifts: [...new Set(template.shifts.flatMap(id => SHIFT_PRESETS[id]))], experience: template.experience, highSchool: template.highSchool, college: template.college,
+    radius: 10, travelers: true, questions: template.questions.map(([key, must]) => questionFor(key, must))
+  };
+}
+export const defaultHiring = () => hiringFromTemplate(TEMPLATES[0]);
+
+/** Checks the hiring settings of a listing and returns { hiring } with only known fields, or { error }. */
+export function validateHiring(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'Send the hiring settings.' };
+  if (!Array.isArray(input.shifts) || input.shifts.some(key => !SHIFT_KEYS.has(key))) return { error: 'Choose valid shifts.' };
+  if (!EXPERIENCE.some(([id]) => id === input.experience)) return { error: 'Choose the experience you want.' };
+  if (!RADII.includes(input.radius)) return { error: 'Choose a valid distance.' };
+  if (!Array.isArray(input.questions) || input.questions.length > MAX_QUESTIONS) return { error: `Ask ${MAX_QUESTIONS} questions at most.` };
+  const seen = new Set();
+  const questions = [];
+  for (const question of input.questions) {
+    const key = typeof question?.key === 'string' ? question.key : '';
+    const known = QUESTION_BANK[key];
+    const text = known ? known.text : typeof question?.text === 'string' ? question.text.trim() : '';
+    if (!/^[a-z0-9-]{1,24}$/.test(key) || seen.has(key)) return { error: 'Each question needs its own short id.' };
+    if (!text || text.length > 140) return { error: 'Each question needs text of up to 140 characters.' };
+    seen.add(key);
+    questions.push({ key, text, kind: known ? known.kind : 'custom', must: question.must === true });
+  }
+  return { hiring: { shifts: [...new Set(input.shifts)], experience: input.experience, highSchool: input.highSchool === true, college: input.college === true, radius: input.radius, travelers: input.travelers === true, questions } };
+}
+
+const addDaysIso = (day, days) => new Date(Date.parse(`${day}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+/** True when the worker's earliest start date is within READY_WITHIN_DAYS of today. */
+export const readyNow = (jobProfile, today) => Boolean(jobProfile?.startDate) && jobProfile.startDate <= addDaysIso(today, READY_WITHIN_DAYS);
+
+/** The worker's answer to one question: true, false, or null when it is not known yet. */
+export function answerFor(question, jobProfile, answers = {}, today) {
+  if (question.kind === 'custom') return typeof answers[question.key] === 'boolean' ? answers[question.key] : null;
+  const p = jobProfile || {};
+  const slots = p.availability || [];
+  switch (question.key) {
+    case 'evenings': return slots.some(key => key.endsWith('.evening'));
+    case 'weekends': return slots.some(key => key.startsWith('Sat.') || key.startsWith('Sun.'));
+    case 'food-card': return (p.certs || []).includes('food-handler');
+    case 'drivers-license': return (p.certs || []).includes('drivers-license');
+    case 'forklift': return (p.certs || []).includes('forklift');
+    case 'transport': return Boolean(p.transport);
+    case 'start-soon': return readyNow(p, today);
+    default: return null;
+  }
+}
+
+/**
+ * Scores one worker against one listing. `miles` is the distance between them (null when unknown) and `readiness` is the worker's 0-100 profile score.
+ * Returns { score 0-100, parts, reasons, failed, fit, ready, travels }. `failed` lists the must-haves the worker
+ * misses; a worker with any is not `fit` and is shown apart from the ranked list.
+ */
+export function rank({ jobProfile, hiring, miles = null, answers = {}, readiness = 50, today }) {
+  const p = jobProfile || {};
+  const parts = {};
+  const reasons = [];
+  const failed = [];
+
+  const wanted = hiring.shifts.length ? hiring.shifts : null;
+  const have = new Set(p.availability || []);
+  const overlap = wanted ? wanted.filter(key => have.has(key)).length : 0;
+  const ratio = wanted ? Math.min(1, overlap / Math.min(wanted.length, SHIFTS_FOR_FULL_FIT)) : 1;
+  parts.shifts = WEIGHTS.shifts * ratio;
+  reasons.push({ ok: ratio >= .75 ? true : ratio > 0 ? null : false, text: ratio >= .75 ? 'Shifts fit' : ratio > 0 ? 'Some shifts fit' : 'Shifts do not overlap' });
+
+  const reachFor = reach(miles, p);
+  let travels = false;
+  if (reachFor === 'unknown') { parts.distance = WEIGHTS.distance * .5; reasons.push({ ok: null, text: 'Distance unknown' }); }
+  else if (reachFor === 'near' && miles <= hiring.radius) { parts.distance = WEIGHTS.distance; reasons.push({ ok: true, text: `${Math.round(miles * 10) / 10} mi away` }); }
+  else if (hiring.travelers && reachFor !== 'out') { parts.distance = WEIGHTS.distance * .6; travels = true; reasons.push({ ok: null, text: `${Math.round(miles)} mi, will travel` }); }
+  else { parts.distance = 0; failed.push(`Too far (${Math.round(miles)} mi)`); reasons.push({ ok: false, text: 'Too far' }); }
+
+  const fresher = p.level === 'first-job';
+  if (hiring.experience === 'experienced' && fresher) { parts.experience = 0; failed.push('Experience required'); reasons.push({ ok: false, text: 'No experience yet' }); }
+  else if (hiring.experience === 'fresh') { parts.experience = fresher ? WEIGHTS.experience : WEIGHTS.experience * .6; reasons.push({ ok: true, text: fresher ? 'Fresher welcome' : 'Experienced' }); }
+  else { parts.experience = WEIGHTS.experience; reasons.push({ ok: true, text: fresher ? 'First job' : 'Experienced' }); }
+
+  if (p.education === 'high-school' && !hiring.highSchool) failed.push('High school students not accepted');
+  if (p.education === 'college' && !hiring.college) failed.push('College students not accepted');
+
+  let yes = 0, no = 0;
+  for (const question of hiring.questions) {
+    const answer = answerFor(question, p, answers, today);
+    if (answer == null) continue;
+    answer ? yes++ : no++;
+    if (!answer && question.must) failed.push(question.text.replace(/\?$/, ''));
+    reasons.push({ ok: answer, text: question.text.replace(/\?$/, ''), question: question.key, must: question.must });
+  }
+  parts.questions = WEIGHTS.questions * (yes + no ? yes / (yes + no) : .6);
+  parts.readiness = WEIGHTS.readiness * readiness / 100;
+
+  const total = Object.values(parts).reduce((sum, value) => sum + value, 0);
+  return { score: Math.max(0, Math.min(100, Math.round(total))), parts, reasons, failed, fit: failed.length === 0, ready: readyNow(p, today), travels };
+}
+
+const ACTIVE = new Set(['interested', 'invited', 'applied', 'interview']);
+/** Pipeline counts. Each entry is { stage, fit, ready }. Workers who miss a must-have are counted apart. */
+export function funnel(entries) {
+  const fit = entries.filter(entry => entry.fit);
+  const count = test => fit.filter(test).length;
+  return {
+    interested: count(entry => ['interested', 'invited'].includes(entry.stage)),
+    applied: count(entry => ['applied', 'interview'].includes(entry.stage)),
+    ready: count(entry => entry.ready && ACTIVE.has(entry.stage)),
+    interviews: count(entry => entry.stage === 'interview'),
+    hired: entries.filter(entry => entry.stage === 'hired').length,
+    waiting: count(entry => entry.stage === 'applied'),
+    doesNotFit: entries.filter(entry => !entry.fit && ACTIVE.has(entry.stage)).length
+  };
+}
+
+/** A one-line summary of the shifts, like "Weekdays and weekends · evenings". */
+export function shiftSummary(keys) {
+  if (!keys.length) return 'No shifts picked';
+  const days = new Set(keys.map(key => key.split('.')[0]));
+  const part = [WEEKDAYS.some(day => days.has(day)) ? 'Weekdays' : '', WEEKEND.some(day => days.has(day)) ? 'weekends' : ''].filter(Boolean).join(' and ');
+  const names = { morning: 'mornings', afternoon: 'afternoons', evening: 'evenings', overnight: 'overnights' };
+  const blocks = BLOCKS.map(([block]) => block).filter(block => keys.some(key => key.endsWith(`.${block}`))).map(block => names[block]);
+  return `${part} · ${blocks.join(', ')}`;
+}
+
+export const firstNameAndInitial = fullName => {
+  const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+  return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.` : parts[0] || 'Candidate';
+};
+
+const TEMPLATE_WORDS = [['crew', /crew|cook|kitchen|dish|prep|team member|server|host/i], ['cashier', /cashier|counter|register/i], ['barista', /barista|coffee/i], ['stocker', /stock|merchandis|shelf/i], ['warehouse', /warehouse|picker|packer|fulfil|forklift/i], ['driver', /driver|delivery|courier/i]];
+/** The built-in template that best fits an imported position title (the first one when nothing fits). */
+export const guessTemplate = title => TEMPLATES.find(template => template.id === (TEMPLATE_WORDS.find(([, pattern]) => pattern.test(title)) || [TEMPLATES[0].id])[0]);
+
+const MUST = /\b(required|must|need to|needs to|mandatory)\b/i;
+const LINE_QUESTIONS = [
+  [/lift(?:ing)?\s*(?:up to\s*)?\d+\s*(?:lbs?|pounds)/i, 'lift'], [/food handler|servsafe/i, 'food-card'], [/driver'?s? licen[cs]e/i, 'drivers-license'],
+  [/forklift/i, 'forklift'], [/fast[- ]paced|rush/i, 'rush'], [/cash|register/i, 'cash'], [/on your feet|stand(?:ing)? for/i, 'stand'], [/reliable transportation|own transportation/i, 'transport']
+];
+/**
+ * Reads a pasted or uploaded plain-text job description into a starting point: title, pay, shifts,
+ * experience, who is welcome and the questions its requirements suggest. It only reads what the text says,
+ * so the employer always reviews the result. Returns { title, pay, hiring, found } where `found` says what was read.
+ */
+export function parseDescription(text) {
+  const raw = String(text || '').slice(0, 20000);
+  const lines = raw.split(/\r?\n/).map(line => line.replace(/^[#*\-•\s]+/, '').trim()).filter(Boolean);
+  const title = (lines[0] || '').slice(0, 100);
+  const pay = (raw.match(/\$\s?\d{1,3}(?:\.\d{2})?(?:\s*(?:-|–|to)\s*\$?\s?\d{1,3}(?:\.\d{2})?)?\s*(?:\/|per\s)?\s*(?:hr|hour)/i)?.[0] || '').replace(/\s+/g, ' ').slice(0, 100);
+  const questions = [];
+  for (const line of lines) for (const [pattern, key] of LINE_QUESTIONS) {
+    if (!pattern.test(line)) continue;
+    const must = MUST.test(line);
+    const known = questions.find(item => item[0] === key);
+    if (known) known[1] = known[1] || must; else questions.push([key, must]);
+  }
+  const shiftIds = [[/evening|closing shift|after 5/i, 'weekday-evenings'], [/weekend|saturday|sunday/i, 'weekends'], [/morning|opening shift|early shift/i, 'weekday-mornings'], [/afternoon/i, 'weekday-afternoons'], [/overnight|night shift/i, 'overnights']].filter(([pattern]) => pattern.test(raw)).map(([, id]) => id);
+  const experience = /no experience (?:needed|necessary|required)|entry[- ]level|will train|fresh/i.test(raw) ? 'fresh' : /(?:\d\+?\s*years?\s*(?:of\s*)?experience|experience (?:is )?required|previous experience required)/i.test(raw) ? 'experienced' : 'either';
+  const adultsOnly = /must be (?:at least )?18|18\+|18 or older|18 years/i.test(raw);
+  const highSchool = !adultsOnly && /high school students?|ages? 16|16 or older|16\+/i.test(raw);
+  const base = hiringFromTemplate(TEMPLATES[0]);
+  const hiring = {
+    ...base, shifts: shiftIds.length ? [...new Set(shiftIds.flatMap(id => SHIFT_PRESETS[id]))] : base.shifts, experience, highSchool, college: true,
+    questions: questions.slice(0, MAX_QUESTIONS).map(([key, must]) => questionFor(key, must))
+  };
+  const found = [title && 'title', pay && 'pay', shiftIds.length && 'shifts', questions.length && `${questions.length} requirement${questions.length === 1 ? '' : 's'}`].filter(Boolean);
+  return { title, pay, hiring, found };
+}

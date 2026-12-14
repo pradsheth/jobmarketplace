@@ -13,6 +13,7 @@ import { API_ROLES, apiAccess, routePage } from './server/pages.js';
 import { createGeocoder, NOMINATIM_URL } from './geocode.js';
 import { searchLiveJobs, TtlCache } from './server/live-jobs.js';
 import { createListings } from './server/listings/index.js';
+import { createApplications } from './server/applications/index.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 // Read settings from .env when present (Node 20.12+); real environment variables win.
@@ -24,7 +25,7 @@ const defaultCommand = 'uvx --from git+https://github.com/pradsheth/mcp-servers#
 const command = (process.env.NEARBY_RESTAURANTS_MCP_COMMAND ?? defaultCommand).trim();
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml' };
 // Static files anyone may fetch. The HTML pages are only served through routePage(), which checks the role.
-const served = new Set(['worker.js', 'employer.js', 'ui.js', 'core.js', 'restaurants.js', 'account.js', 'auth-page.js', 'job-profile.js', 'profile-builder.js', 'styles.css', 'profile.css', 'auth.css', 'logo.svg']);
+const served = new Set(['worker.js', 'worker-hiring.js', 'employer.js', 'employer-kit.js', 'employer-create.js', 'employer-pipeline.js', 'ui.js', 'core.js', 'restaurants.js', 'account.js', 'auth-page.js', 'job-profile.js', 'hiring.js', 'profile-builder.js', 'styles.css', 'hiring.css', 'profile.css', 'auth.css', 'logo.svg']);
 const geocoderUrl = (process.env.GEOCODER_URL ?? NOMINATIM_URL).trim();
 const geocode = geocoderUrl && geocoderUrl !== 'off' ? createGeocoder({ url: geocoderUrl, timeoutMs: Number(process.env.GEOCODER_TIMEOUT_MS || 8000) }) : null;
 
@@ -53,6 +54,7 @@ if (command && command !== 'off') {
 }
 const auth = createAuth({ dataDir: process.env.DATA_DIR || join(root, 'data'), log });
 const listings = createListings({ dataDir: process.env.DATA_DIR || join(root, 'data'), auth, geocode, log });
+const applications = createApplications({ dataDir: process.env.DATA_DIR || join(root, 'data'), auth, listings, geocode, log });
 if (!auth.google) log('Google sign-in is off: set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to turn it on (see README).');
 const callTool = client ? (name, args) => client.callTool(name, args, timeoutMs) : undefined;
 
@@ -106,6 +108,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (await auth.handle(req, res, url)) return;
+  if (await applications.handle(req, res, url)) return;
   if (await listings.handle(req, res, url)) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') { send(res, 405, { error: 'Method not allowed' }); return; }
   const page = routePage(url.pathname, await auth.currentUser(req));

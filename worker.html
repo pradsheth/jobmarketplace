@@ -9,6 +9,7 @@
   <link rel="icon" href="/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/profile.css">
+  <link rel="stylesheet" href="/hiring.css">
 </head>
 <body>
   <div class="app-shell">
@@ -18,7 +19,8 @@
       <nav aria-label="Main navigation">
         <a class="nav-link active" href="#dashboard" data-page="dashboard"><span>⌂</span> <span class="nav-label">Dashboard</span></a>
         <a class="nav-link" href="#discover" data-page="discover"><span>⌕</span> <span class="nav-label">Find jobs</span></a>
-        <a class="nav-link" href="#activity" data-page="activity"><span>▤</span> <span class="nav-label">My applications</span> <b id="nav-count">0</b></a>
+        <a class="nav-link" href="#inbox" data-page="inbox"><span>✉</span> <span class="nav-label">Applications</span> <b id="nav-inbox" hidden>0</b></a>
+        <a class="nav-link" href="#activity" data-page="activity"><span>▤</span> <span class="nav-label">My saved jobs</span> <b id="nav-count">0</b></a>
         <a class="nav-link" href="#leaderboard" data-page="leaderboard"><span>♧</span> <span class="nav-label">Employer ratings</span></a>
         <a class="nav-link" href="#profile" data-page="profile"><span>◉</span> <span class="nav-label">My profile</span></a>
       </nav>
@@ -76,6 +78,8 @@
         </div>
       </section>
 
+      <section id="inbox" class="page" hidden></section>
+
       <section id="activity" class="page" hidden>
         <div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>YOUR JOB SEARCH, ORGANIZED</div><h1>My <em>activity.</em></h1><p>Keep track of applications, interviews, and what comes next.</p></div>
         <div class="stats" id="stats"></div>
@@ -103,6 +107,7 @@
     <input name="jobId" type="hidden"><div class="form-grid"><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Email<input name="email" type="email" required maxlength="150" autocomplete="email"></label><label>Phone <span>(optional)</span><input name="phone" type="tel" maxlength="40" autocomplete="tel"></label><label>Availability<input name="availability" required maxlength="160" placeholder="e.g. Weekdays and weekends"></label><label class="wide">Experience <span>(optional)</span><textarea name="experience" rows="3" maxlength="1000" placeholder="A short summary of your experience"></textarea></label></div>
     <p class="privacy-note">Your draft is stored in this browser on this device. Avoid adding sensitive information.</p><div class="dialog-actions"><button type="button" class="outline" data-close="apply-dialog">Cancel</button><button class="primary" type="submit">Save application draft →</button></div>
   </form></dialog>
+  <dialog id="hire-dialog" aria-label="Application"></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="/worker.js"></script>
 </body>

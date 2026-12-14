@@ -87,3 +87,9 @@ test('validateJobProfile keeps known fields and rejects bad values', () => {
   assert.equal(validateJobProfile({ availability: ['Mon.evening', 'Mon.evening'] }).jobProfile.availability.length, 1);
   assert.equal(validateJobProfile({ reference: 'x'.repeat(500) }).jobProfile.reference.length, 160);
 });
+
+test('education is one of the known choices', () => {
+  assert.equal(validateJobProfile({ education: 'college' }).jobProfile.education, 'college');
+  assert.equal(validateJobProfile({}).jobProfile.education, '');
+  assert.ok(validateJobProfile({ education: 'grad-school' }).error);
+});

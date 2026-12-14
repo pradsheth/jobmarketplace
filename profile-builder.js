@@ -1,7 +1,7 @@
 // The worker's profile builder: a story-style progress bar, a score ring with levels, perks that
 // unlock as sections are finished, and one section at a time. Answers are saved to the account
 // (PUT /api/auth/job-profile) a moment after each change.
-import { AGES, BLOCKS, CERTS, DAYS, FAR_IF, FAR_MAX, FAR_MIN, HOURS, LEVELS, NEAR_MAX, NEAR_MIN, PAY_FLOORS, PERKS, ROLES, SECTIONS, TRANSPORT, emptyJobProfile, levelFor, nextSection, readyToApply, score, validateJobProfile } from './job-profile.js';
+import { AGES, BLOCKS, EDUCATION, CERTS, DAYS, FAR_IF, FAR_MAX, FAR_MIN, HOURS, LEVELS, NEAR_MAX, NEAR_MIN, PAY_FLOORS, PERKS, ROLES, SECTIONS, TRANSPORT, emptyJobProfile, levelFor, nextSection, readyToApply, score, validateJobProfile } from './job-profile.js';
 import { escape, toast } from './ui.js';
 
 let root;
@@ -73,7 +73,7 @@ function stepBody(section) {
         }).join('')}`).join('')}</div>
         <label class="jp-label">Hours a week</label>${chips(HOURS, p.hoursPerWeek, 'hoursPerWeek')}<p class="jp-hint">Tap cells or use a shortcut. Pick at least 3.</p>`;
     case 'eligibility':
-      return `<label class="jp-label">Age</label>${chips(AGES, p.age, 'age')}<label class="jp-label">Allowed to work in the U.S.?</label>${chips([['yes', 'Yes'], ['no', 'No']], p.workAuth, 'workAuth')}<p class="jp-hint">Age is only used to match legal minimums and hour limits. We never ask for your SSN or ID here. Employers ask after an offer.</p>`;
+      return `<label class="jp-label">Age</label>${chips(AGES, p.age, 'age')}<label class="jp-label">In school?</label>${chips(EDUCATION, p.education, 'education')}<label class="jp-label">Allowed to work in the U.S.?</label>${chips([['yes', 'Yes'], ['no', 'No']], p.workAuth, 'workAuth')}<p class="jp-hint">Age is only used to match legal minimums and hour limits. We never ask for your SSN or ID here. Employers ask after an offer.</p>`;
     case 'roles': return chips(ROLES, p.roles, 'roles', true);
     case 'experience': return chips(LEVELS, p.level, 'level');
     case 'start': return `<label class="jp-label" for="jp-start">Earliest start date</label><input id="jp-start" class="jp-input" type="date" data-input="startDate" value="${escape(p.startDate)}"><label class="jp-label">Lowest hourly pay</label>${chips(PAY_FLOORS, p.payFloor, 'payFloor')}`;

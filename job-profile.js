@@ -7,6 +7,7 @@ export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const BLOCKS = [['morning', 'AM'], ['afternoon', 'PM'], ['evening', 'Eve'], ['overnight', 'Night']];
 export const HOURS = [['under-15', 'Under 15'], ['15-29', '15-29'], ['30-plus', '30+']];
 export const AGES = [['under-16', 'Under 16'], ['16-17', '16-17'], ['18-plus', '18 or older']];
+export const EDUCATION = [['high-school', '🎒 High school'], ['college', '🎓 College'], ['other', 'Not in school']];
 export const ROLES = [['food', '🍔 Food service'], ['cashier', '🛒 Cashier'], ['stocking', '📦 Stocking'], ['warehouse', '🏭 Warehouse'], ['delivery', '🛵 Delivery'], ['cleaning', '🧽 Cleaning'], ['hospitality', '🏨 Hospitality'], ['caregiving', '🧡 Caregiving']];
 export const LEVELS = [['first-job', '🌱 First job'], ['under-1', 'Under 1 year'], ['1-3', '1-3 years'], ['3-plus', '3+ years']];
 export const PAY_FLOORS = [['15', '$15'], ['17', '$17'], ['19', '$19'], ['21-plus', '$21+']];
@@ -25,7 +26,7 @@ const AVAILABILITY_KEYS = new Set(DAYS.flatMap(day => BLOCKS.map(([block]) => `$
 
 export const emptyJobProfile = () => ({
   availability: [], hoursPerWeek: '', near: null, farOn: false, maxMiles: 40, anyDistance: false, farIf: [],
-  age: '', workAuth: '', roles: [], level: '', startDate: '', payFloor: '', certs: [], transport: '', reference: ''
+  age: '', education: '', workAuth: '', roles: [], level: '', startDate: '', payFloor: '', certs: [], transport: '', reference: ''
 });
 
 const oneOf = (value, list, label) => {
@@ -55,6 +56,7 @@ export function validateJobProfile(input = {}) {
   const errors = [
     take('hoursPerWeek', oneOf(input.hoursPerWeek, HOURS, 'hours per week')),
     take('age', oneOf(input.age, AGES, 'age')),
+    take('education', oneOf(input.education, EDUCATION, 'education')),
     take('workAuth', oneOf(input.workAuth, [['yes', ''], ['no', '']], 'work eligibility answer')),
     take('roles', manyOf(input.roles, ROLES, 'roles')),
     take('level', oneOf(input.level, LEVELS, 'experience level')),
