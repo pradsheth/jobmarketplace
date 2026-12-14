@@ -101,8 +101,10 @@ export const SECTIONS = [
 
 export const score = (profile, account) => SECTIONS.reduce((total, section) => total + (section.done(profile, account) ? section.weight : 0), 0);
 export const readyToApply = (profile, account) => SECTIONS.filter(section => section.required).every(section => section.done(profile, account));
-/** The first unfinished required section, else the first unfinished one, else null. */
-export const nextSection = (profile, account) => SECTIONS.find(section => section.required && !section.done(profile, account)) || SECTIONS.find(section => !section.done(profile, account)) || null;
+/** Whether this signed-in worker account can apply in one tap: only the required sections count, optional ones never block. */
+export const canApply = user => Boolean(user?.jobProfile) && readyToApply(user.jobProfile, user.profile || {});
+/** The first unfinished required section, or null once the required parts are done (optional sections never count). */
+export const nextSection = (profile, account) => SECTIONS.find(section => section.required && !section.done(profile, account)) || null;
 
 export const LEVEL_NAMES = [[85, 'Level 4', 'Hire-ready ⚡'], [65, 'Level 3', 'Shortlist material'], [30, 'Level 2', 'Getting noticed'], [0, 'Level 1', 'Just getting started']];
 export function levelFor(points) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PERKS, SECTIONS, availabilityText, defaultSearchRadius, emptyJobProfile, levelFor, levelText, nextSection, reach, readyToApply, score, validateJobProfile } from '../job-profile.js';
+import { PERKS, SECTIONS, availabilityText, defaultSearchRadius, canApply, emptyJobProfile, levelFor, levelText, nextSection, reach, readyToApply, score, validateJobProfile } from '../job-profile.js';
 
 const account = { fullName: 'Sam Lee', phone: '555-0100', location: 'Austin, TX' };
 const complete = () => ({
@@ -33,6 +33,20 @@ test('required sections unlock one-tap apply at 65 points, before the optional o
   assert.equal(readyToApply(profile, account), true);
   assert.equal(readyToApply({ ...profile, availability: ['Mon.evening'] }, account), false, 'needs at least 3 availability cells');
   assert.equal(readyToApply(profile, { ...account, phone: '' }), false, 'needs a phone number');
+});
+
+test('only required fields decide whether a worker can apply', () => {
+  const required = { ...complete(), startDate: '', payFloor: '', certs: [], transport: '', reference: '' };
+  assert.equal(canApply({ jobProfile: required, profile: account }), true, 'optional fields left empty');
+  assert.equal(nextSection(required, account), null, 'nothing left to finish once required parts are done');
+  assert.equal(canApply({ jobProfile: { ...required, level: '' }, profile: account }), false, 'a required field is missing');
+  assert.equal(canApply({ profile: account }), false, 'no job profile saved yet');
+});
+
+test('apply is allowed right after the missing details are filled in', () => {
+  const before = { jobProfile: complete(), profile: { ...account, phone: '' } };
+  assert.equal(canApply(before), false);
+  assert.equal(canApply({ ...before, profile: { ...before.profile, phone: '555-0100' } }), true);
 });
 
 test('level names follow the score thresholds', () => {
