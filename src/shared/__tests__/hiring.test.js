@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MINOR_HOURS_NOTE, QUESTION_BANK, SHIFT_PRESETS, TEMPLATES, WEIGHTS, defaultHiring, firstNameAndInitial, funnel, hiringFromTemplate, questionFor, rank, readyNow, shiftSummary, validateHiring } from '../hiring.js';
+import { MINOR_HOURS_NOTE, QUESTION_BANK, SHIFT_PRESETS, TEMPLATES, WEIGHTS, defaultHiring, firstNameAndInitial, funnel, hiringFromTemplate, isSaved, savedJobs, questionFor, rank, readyNow, shiftSummary, validateHiring } from '../hiring.js';
 import { emptyJobProfile } from '../job-profile.js';
 
 const today = '2026-12-14';
@@ -115,4 +115,12 @@ test('imported position titles pick the closest template', () => {
   assert.equal(guessTemplate('Delivery driver (evenings)').id, 'driver');
   assert.equal(guessTemplate('Line cook').id, 'crew');
   assert.equal(guessTemplate('Astronaut').id, 'crew');
+});
+
+test('saved for later is the jobs a worker is only interested in, and never a listing that left the board', () => {
+  assert.deepEqual(['interested', 'invited', 'applied', 'interview', 'hired', 'declined'].filter(isSaved), ['interested', 'invited']);
+  const board = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const apps = [{ listingId: 'a', stage: 'interested' }, { listingId: 'b', stage: 'applied' }, { listingId: 'gone', stage: 'interested' }, { listingId: 'c', stage: 'invited' }];
+  assert.deepEqual(savedJobs(board, apps).map(job => job.id), ['a', 'c']);
+  assert.deepEqual(savedJobs(board, []), []);
 });

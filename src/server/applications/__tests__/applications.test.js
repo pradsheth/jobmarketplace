@@ -206,3 +206,31 @@ test('drafts stay off the board, and the careers page preview is for employers o
   assert.equal((await joes('POST', '/api/listings/import-preview', { url: 'http://localhost/careers' })).status, 400);
   assert.equal((await sam('POST', '/api/listings/import-preview', { url: 'joes.example/careers' })).status, 403);
 });
+
+test('a worker can unmark a saved job, which also removes it from the employer pipeline, but not once applied', async t => {
+  const app = await startServer(t);
+  const joes = await app.employer('Joes');
+  const sam = await app.worker('Sam');
+  const ana = await app.worker('Ana');
+  const { body: { listing } } = await post(joes);
+  const path = `/api/listings/${listing.id}/interest`;
+
+  assert.equal((await sam('POST', path)).status, 200);
+  assert.equal((await sam('GET', '/api/applications')).body.applications.length, 1);
+  assert.deepEqual((await sam('DELETE', path)).body, { removed: true });
+  assert.equal((await sam('GET', '/api/applications')).body.applications.length, 0);
+  assert.equal((await joes('GET', `/api/listings/${listing.id}/pipeline`)).body.candidates.length, 0);
+  // Unmarking twice is harmless, and saving again starts fresh.
+  assert.deepEqual((await sam('DELETE', path)).body, { removed: false });
+  assert.equal((await sam('POST', path)).body.application.stage, 'interested');
+
+  // Another worker's save is untouched, and an applied job cannot be unmarked.
+  await ana('POST', path);
+  await sam('DELETE', path);
+  assert.equal((await ana('GET', '/api/applications')).body.applications.length, 1);
+  await sam('POST', `/api/listings/${listing.id}/apply`, { answers: { lift: true, rush: false } });
+  assert.equal((await sam('DELETE', path)).status, 409);
+  assert.equal((await sam('GET', '/api/applications')).body.applications[0].stage, 'applied');
+  assert.equal((await app.anonymous('DELETE', path)).status, 401);
+  assert.equal((await joes('DELETE', path)).status, 403);
+});

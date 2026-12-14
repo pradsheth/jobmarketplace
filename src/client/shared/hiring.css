@@ -14,6 +14,7 @@
 .chip-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .chip{border:1px solid var(--hf-line);background:#fff;color:var(--hf-ink);padding:9px 13px;border-radius:99px;font-size:12px;font-weight:600;cursor:pointer}
 .chip:hover{border-color:var(--nh-coral)}.chip.on{background:var(--nh-coral);border-color:var(--nh-coral);color:#fff}
+.filter-row{margin:0 0 12px}.saved-toggle{color:var(--nh-coral-text);border-color:var(--nh-coral)}
 .seg{display:flex;background:var(--hf-fill);border:1px solid var(--hf-line);border-radius:10px;padding:3px;gap:3px;flex-wrap:wrap}
 .seg button{flex:1;background:none;color:var(--hf-muted);padding:10px 8px;border-radius:8px;font-size:12px;font-weight:700;min-width:0}
 .seg button.on{background:var(--nh-teal);color:#fff}.seg.small button{padding:7px 6px;font-size:11px;min-width:0}

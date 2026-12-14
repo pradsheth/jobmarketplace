@@ -176,6 +176,14 @@ export function funnel(entries) {
   };
 }
 
+/** A worker has saved a job for later while their application is still only Interested (or the employer has invited them). */
+export const isSaved = stage => stage === 'interested' || stage === 'invited';
+/** The jobs a worker saved for later: listings (as shown on the board) that match one of their saved applications. Closed listings are not on the board, so they never appear. */
+export function savedJobs(jobs, applications) {
+  const saved = new Set(applications.filter(item => isSaved(item.stage)).map(item => item.listingId));
+  return jobs.filter(job => saved.has(job.id));
+}
+
 /** A one-line summary of the shifts, like "Weekdays and weekends · evenings". */
 export function shiftSummary(keys) {
   if (!keys.length) return 'No shifts picked';

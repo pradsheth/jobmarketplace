@@ -68,6 +68,16 @@ export class ApplicationStore {
     });
   }
 
+  /** Deletes one application. Returns whether it existed. */
+  remove(id) {
+    return this.#write(data => {
+      const index = data.applications.findIndex(item => item.id === id);
+      if (index < 0) return false;
+      data.applications.splice(index, 1);
+      return true;
+    });
+  }
+
   /** Changes every application a test matches, in one save. Returns how many changed. */
   updateMany(predicate, change) {
     return this.#write(data => {
