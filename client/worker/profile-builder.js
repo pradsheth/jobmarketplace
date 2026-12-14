@@ -1,8 +1,8 @@
 // The worker's profile builder: a story-style progress bar, a score ring with levels, perks that
 // unlock as sections are finished, and one section at a time. Answers are saved to the account
 // (PUT /api/auth/job-profile) a moment after each change.
-import { AGES, BLOCKS, EDUCATION, CERTS, DAYS, FAR_IF, FAR_MAX, FAR_MIN, HOURS, LEVELS, NEAR_MAX, NEAR_MIN, PAY_FLOORS, PERKS, ROLES, SECTIONS, TRANSPORT, emptyJobProfile, levelFor, nextSection, readyToApply, score, validateJobProfile } from './job-profile.js';
-import { escape, toast } from './ui.js';
+import { AGES, BLOCKS, EDUCATION, CERTS, DAYS, FAR_IF, FAR_MAX, FAR_MIN, HOURS, LEVELS, NEAR_MAX, NEAR_MIN, PAY_FLOORS, PERKS, ROLES, SECTIONS, TRANSPORT, emptyJobProfile, levelFor, nextSection, readyToApply, score, validateJobProfile } from '../../shared/job-profile.js';
+import { escape, toast } from '../shared/ui.js';
 
 let root;
 let account;

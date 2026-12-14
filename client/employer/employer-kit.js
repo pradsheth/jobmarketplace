@@ -1,5 +1,5 @@
 // Small helpers shared by the employer app's modules: the API, the slide-over sheet and date text.
-import { $, escape, toast } from './ui.js';
+import { $, escape, toast } from '../shared/ui.js';
 
 /** Calls the server and returns the JSON, or throws an Error with the server's message. */
 export async function api(method, path, body) {

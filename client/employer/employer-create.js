@@ -1,10 +1,10 @@
 // Creating and editing a listing. The goal is speed: pick a starting point (a built-in template, a past listing,
 // a pasted job description or a position from the careers page) and land on a prefilled review where posting
 // is one tap. Four sections open only when the employer wants to change something.
-import { BLOCKS, DAYS } from './job-profile.js';
-import { EXPERIENCE, MAX_QUESTIONS, MINOR_HOURS_NOTE, QUESTION_BANK, RADII, SHIFT_PRESETS, SHIFT_PRESET_LABELS, TEMPLATES, defaultHiring, guessTemplate, hiringFromTemplate, parseDescription, questionFor, shiftSummary } from './hiring.js';
+import { BLOCKS, DAYS } from '../../shared/job-profile.js';
+import { EXPERIENCE, MAX_QUESTIONS, MINOR_HOURS_NOTE, QUESTION_BANK, RADII, SHIFT_PRESETS, SHIFT_PRESET_LABELS, TEMPLATES, defaultHiring, guessTemplate, hiringFromTemplate, parseDescription, questionFor, shiftSummary } from '../../shared/hiring.js';
 import { api, attempt, escape, seg, setRow, toast, toggle } from './employer-kit.js';
-import { safeUrl } from './core.js';
+import { safeUrl } from '../../shared/core.js';
 
 let root = null;
 let ctx = null;

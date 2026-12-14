@@ -5,20 +5,21 @@ import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
-import { createAuth } from './server/auth/index.js';
-import { API_ROLES, apiAccess, routePage } from './server/pages.js';
+import { createAuth } from './auth/index.js';
+import { API_ROLES, apiAccess, routePage } from './pages.js';
 import { createGeocoder, NOMINATIM_URL } from './geocode.js';
-import { createListings } from './server/listings/index.js';
-import { createApplications } from './server/applications/index.js';
+import { createListings } from './listings/index.js';
+import { createApplications } from './applications/index.js';
 
-const root = fileURLToPath(new URL('.', import.meta.url));
+const root = fileURLToPath(new URL('..', import.meta.url));
 // Read settings from .env when present (Node 20.12+); real environment variables win.
 if (existsSync(join(root, '.env')) && typeof process.loadEnvFile === 'function') process.loadEnvFile(join(root, '.env'));
 const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || '127.0.0.1';
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml' };
-// Static files anyone may fetch. The HTML pages are only served through routePage(), which checks the role.
-const served = new Set(['worker.js', 'worker-hiring.js', 'employer.js', 'employer-kit.js', 'employer-create.js', 'employer-pipeline.js', 'ui.js', 'core.js', 'account.js', 'auth-page.js', 'job-profile.js', 'hiring.js', 'profile-builder.js', 'styles.css', 'hiring.css', 'profile.css', 'auth.css', 'dark.css', 'logo.svg']);
+// Static files anyone may fetch: scripts, styles and images under client/ and shared/. The HTML pages are only served through routePage(), which checks the role.
+const staticDirs = ['client/', 'shared/'];
+const staticTypes = new Set(['.js', '.css', '.svg']);
 const geocoderUrl = (process.env.GEOCODER_URL ?? NOMINATIM_URL).trim();
 const geocode = geocoderUrl && geocoderUrl !== 'off' ? createGeocoder({ url: geocoderUrl, timeoutMs: Number(process.env.GEOCODER_TIMEOUT_MS || 8000) }) : null;
 
@@ -58,7 +59,7 @@ const server = http.createServer(async (req, res) => {
   const page = routePage(url.pathname, await auth.currentUser(req));
   if (page?.redirect) { res.writeHead(302, { Location: page.redirect, 'Cache-Control': 'no-store' }); res.end(); return; }
   const name = page?.file || url.pathname.slice(1);
-  if (!page && !served.has(name)) { send(res, 404, 'Not found', 'text/plain'); return; }
+  if (!page && !(staticDirs.some(dir => name.startsWith(dir)) && staticTypes.has(extname(name)) && !name.includes('..') && !name.endsWith('.test.js'))) { send(res, 404, 'Not found', 'text/plain'); return; }
   try { send(res, 200, await readFile(join(root, name)), types[extname(name)] || 'application/octet-stream'); }
   catch { send(res, 404, 'Not found', 'text/plain'); }
 });

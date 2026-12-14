@@ -1,8 +1,8 @@
 // The worker's side of hiring on NextHour: say you are interested, apply with your saved profile and a few
 // one-tap answers, then follow the status and talk with the employer. Everything here is stored on the server
 // (see server/applications), unlike the saved-jobs board on this device.
-import { $, escape, toast } from './ui.js';
-import { readyToApply } from './job-profile.js';
+import { $, escape, toast } from '../shared/ui.js';
+import { readyToApply } from '../../shared/job-profile.js';
 
 let account = null;
 let onChange = () => {};

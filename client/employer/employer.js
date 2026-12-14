@@ -1,6 +1,6 @@
-import { ageText, daysAgo, MAX_SAVED_AGE_DAYS } from './core.js';
-import { displayName, loadAccount, renderAccountPage, saveProfile, signOut } from './account.js';
-import { $, escape, showPage, toast, today } from './ui.js';
+import { ageText, daysAgo, MAX_SAVED_AGE_DAYS } from '../../shared/core.js';
+import { displayName, loadAccount, renderAccountPage, saveProfile, signOut } from '../shared/account.js';
+import { $, escape, showPage, toast, today } from '../shared/ui.js';
 import { api, attempt, slotText } from './employer-kit.js';
 import { mountCreate, unmountCreate } from './employer-create.js';
 import { mountPipeline, openCandidate } from './employer-pipeline.js';

@@ -5,7 +5,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { AuthStore, StoreConflict } from './store.js';
 import { burnPasswordCheck, hashPassword, verifyPassword } from './passwords.js';
 import { authorizationUrl, exchangeCode, pkcePair } from './google.js';
-import { validateJobProfile } from '../../job-profile.js';
+import { validateJobProfile } from '../../shared/job-profile.js';
 import { PROFILE_FIELDS, normalizeEmail, normalizeUsername, validateCredentials, validateProfile, validateRole } from './validate.js';
 
 export const SESSION_COOKIE = 'shiftly_session';

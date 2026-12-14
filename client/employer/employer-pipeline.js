@@ -1,7 +1,7 @@
 // One listing's hiring pipeline: counts, ranked candidates, interview times, messaging, hire or decline,
 // and pausing or closing the listing. Ranking comes from the server (see hiring.js); this file only draws it.
-import { WEIGHTS, EXPERIENCE, MINOR_HOURS_NOTE, shiftSummary } from './hiring.js';
-import { LEVELS, EDUCATION } from './job-profile.js';
+import { WEIGHTS, EXPERIENCE, MINOR_HOURS_NOTE, shiftSummary } from '../../shared/hiring.js';
+import { LEVELS, EDUCATION } from '../../shared/job-profile.js';
 import { api, attempt, escape, nowSlot, seg, setRow, sheet, slotText, toast, toggle } from './employer-kit.js';
 
 let root = null;

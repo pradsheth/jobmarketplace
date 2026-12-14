@@ -12,7 +12,7 @@
 // visible, and listings not updated for 30 days are no longer shown to workers. Only live listings
 // are shown: paused, closed and draft ones stay on the employer's dashboard and off the job board.
 import { HttpError } from '../auth/index.js';
-import { MAX_OPENINGS, MAX_SLOTS, STATUSES, defaultHiring, validateHiring } from '../../hiring.js';
+import { MAX_OPENINGS, MAX_SLOTS, STATUSES, defaultHiring, validateHiring } from '../../shared/hiring.js';
 import { findPositions as readCareersPage, refuseUrl } from '../careers-import.js';
 import { ListingStore } from './store.js';
 

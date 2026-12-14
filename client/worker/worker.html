@@ -7,16 +7,16 @@
   <meta name="theme-color" content="#0f1a1c" media="(prefers-color-scheme: dark)">
   <title>NextHour — Your next shift starts here</title>
   <meta name="description" content="NextHour: find hourly work near you and keep every application and follow-up in one place.">
-  <link rel="icon" href="/logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/profile.css">
-  <link rel="stylesheet" href="/hiring.css">
-  <link rel="stylesheet" href="/dark.css" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/client/shared/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/client/shared/styles.css">
+  <link rel="stylesheet" href="/client/worker/profile.css">
+  <link rel="stylesheet" href="/client/shared/hiring.css">
+  <link rel="stylesheet" href="/client/shared/dark.css" media="(prefers-color-scheme: dark)">
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="#discover" aria-label="NextHour home"><img class="brand-logo" src="/logo.svg" alt=""><span>Next<span class="brand-hour">Hour</span></span></a>
+      <a class="brand" href="#discover" aria-label="NextHour home"><img class="brand-logo" src="/client/shared/logo.svg" alt=""><span>Next<span class="brand-hour">Hour</span></span></a>
       <div class="workspace-label">WORKER WORKSPACE</div>
       <nav aria-label="Main navigation">
         <a class="nav-link active" href="#discover" data-page="discover"><span>⌕</span> <span class="nav-label">Jobs</span></a>
@@ -64,6 +64,6 @@
 
   <dialog id="hire-dialog" aria-label="Application"></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="/worker.js"></script>
+  <script type="module" src="/client/worker/worker.js"></script>
 </body>
 </html>

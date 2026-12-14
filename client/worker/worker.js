@@ -1,7 +1,7 @@
-import { ageText, daysAgo, rankJobs, safeUrl } from './core.js';
-import { displayName, loadAccount, renderAccountPage, saveProfile, signOut } from './account.js';
-import { $, escape, showPage, toast, today } from './ui.js';
-import { defaultSearchRadius, emptyJobProfile, levelFor, nextSection, reach, score as profileScore } from './job-profile.js';
+import { ageText, daysAgo, rankJobs, safeUrl } from '../../shared/core.js';
+import { displayName, loadAccount, renderAccountPage, saveProfile, signOut } from '../shared/account.js';
+import { $, escape, showPage, toast, today } from '../shared/ui.js';
+import { defaultSearchRadius, emptyJobProfile, levelFor, nextSection, reach, score as profileScore } from '../../shared/job-profile.js';
 import { mountProfileBuilder } from './profile-builder.js';
 import { cardActions, mountHiring, myApplications, setListings, stageLabel } from './worker-hiring.js';
 

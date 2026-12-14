@@ -1,5 +1,5 @@
 // Sign-in and sign-up pages.
-import { profileInputs, readProfile } from './account.js';
+import { profileInputs, readProfile } from '../shared/account.js';
 
 const $ = selector => document.querySelector(selector);
 const page = document.querySelector('main').dataset.page;

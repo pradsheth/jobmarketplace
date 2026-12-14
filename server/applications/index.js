@@ -18,9 +18,9 @@
 // Employers never see a worker's email, phone or address, only first name and last initial plus the
 // profile answers that matter for hiring. Messages stay in the app.
 import { HttpError } from '../auth/index.js';
-import { distanceMiles } from '../../core.js';
-import { MAX_MESSAGE_LENGTH, firstNameAndInitial, funnel, rank } from '../../hiring.js';
-import { emptyJobProfile, readyToApply, score } from '../../job-profile.js';
+import { distanceMiles } from '../../shared/core.js';
+import { MAX_MESSAGE_LENGTH, firstNameAndInitial, funnel, rank } from '../../shared/hiring.js';
+import { emptyJobProfile, readyToApply, score } from '../../shared/job-profile.js';
 import { ApplicationStore } from './store.js';
 
 const ACTIVE = ['interested', 'invited', 'applied', 'interview'];

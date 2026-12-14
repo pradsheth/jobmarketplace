@@ -4,6 +4,22 @@ NextHour is a one-stop marketplace for hourly work. Employers post and manage al
 
 **NextHour — your next shift starts here.** Most job boards hand hourly workers an endless list and leave them to work out what is close, what is still open, and who will reply. NextHour starts with where you are: see nearby roles first, apply once with your profile, and hear back in the same place.
 
+## Project structure
+
+Code is grouped by work area. Put new files in the group they belong to, and add a new group rather than a new top-level file.
+
+```
+client/worker/    Worker app: page, scripts, profile builder, applications inbox
+client/employer/  Employer app: dashboard, create listing, candidate pipeline
+client/auth/      Sign-in and sign-up pages
+client/shared/    Browser code and styles used by more than one app (ui, account, styles, hiring.css, dark.css, logo)
+shared/           Logic used by both the browser and the server (core, job-profile, hiring) and its tests
+server/           Node server: main.js, pages.js (role routing), geocode.js, auth/, listings/, applications/
+docs/             Product requirements and other docs
+```
+
+Tests sit next to the code they cover and run with `npm test`. Page URLs stay `/worker`, `/employer`, `/login` and `/signup`; scripts and styles are served from `/client/...` and `/shared/...`.
+
 ## Run
 
 With Node.js 18 or newer, run `npm start` and open <http://localhost:3000>. Run the tests with `npm test`. No npm packages are required.
@@ -65,7 +81,7 @@ The server enforces the split: it serves each app page only to its own role and 
 
 Under **My profile**, workers fill in one structured profile that most hourly employers' questions can be answered from: weekly availability, hours a week, how far they will go, age band, U.S. work eligibility, roles, experience, start date and pay floor, plus optional certifications, transport and a reference. It is saved to the account on the server (`PUT /api/auth/job-profile`, workers only) a moment after each change.
 
-- A progress meter shows a score out of 100, a level, a story-style bar with one segment per section, and perks that unlock (one-tap apply, instant interview booking, stretch jobs, a badge, top of the list). The sections and weights are in `job-profile.js`.
+- A progress meter shows a score out of 100, a level, a story-style bar with one segment per section, and perks that unlock (one-tap apply, instant interview booking, stretch jobs, a badge, top of the list). The sections and weights are in `shared/job-profile.js`.
 - **Flexible travel.** Besides an everyday distance (1 to 25 miles), a worker can turn on "Open to going farther" and set a maximum (25 to 100 miles, or any distance) and conditions such as higher pay or 30+ hours. Search starts from their distance, and jobs past the everyday distance but within the maximum are marked as stretch jobs.
 - The profile pre-fills application drafts. It never asks for an SSN, ID documents or date of birth.
 - Employers cannot see profiles yet; filtering applicants by profile needs an applicant flow that does not exist.
@@ -80,7 +96,7 @@ Employers get one place to post and manage openings, and workers apply on the si
 - **Who you want.** Experienced only, fresher welcome or either; whether high school and college students are welcome; how far, and whether to include workers who said they will travel farther. Listings that welcome under-18s show a reminder about state hour limits (the app does not enforce hours).
 - **Questions.** Yes/no only. Questions marked *From profile* are answered from the worker's saved profile at no cost to them; the rest are asked with one tap when they apply. Each is **Must have** (a no moves the worker out of the ranked list) or **Nice to have** (a no only lowers the rank).
 - **Pipeline.** Each listing shows how many workers are interested, applied and ready to start now (earliest start within 3 days), plus interviews and hires, with a ranked list. Workers only say they are interested or apply; employers can invite interested workers. Employers see first name and last initial and the profile answers that matter for hiring, never email, phone or address.
-- **Ranking** (`hiring.js`, `WEIGHTS`): shifts 35, distance 20, your questions 25, experience 10, profile readiness 10. A worker who misses a must-have is shown apart from the ranked list. Change the numbers, `READY_WITHIN_DAYS` or `SHIFTS_FOR_FULL_FIT` at the top of that file.
+- **Ranking** (`shared/hiring.js`, `WEIGHTS`): shifts 35, distance 20, your questions 25, experience 10, profile readiness 10. A worker who misses a must-have is shown apart from the ranked list. Change the numbers, `READY_WITHIN_DAYS` or `SHIFTS_FOR_FULL_FIT` at the top of that file.
 - **Messages and interviews.** Messages stay in the app (no SMS yet). Employers add interview times; a worker picks one, or the employer schedules it. Hiring or declining sends a message the employer can edit first.
 - **Closing.** Hiring the last opening closes the listing automatically. Employers can also pause (hidden from workers, pipeline kept) or close (with an optional thank-you to everyone still waiting) and reopen later. Only **live** listings show on the worker job board; paused, closed and draft listings stay on the employer dashboard.
 - **Careers page import.** The employer pastes their careers page link, picks positions and imports them as drafts. The server reads schema.org `JobPosting` data (or job-like links) from an https page only, refusing private and internal addresses; nothing is stored except what the employer imports.

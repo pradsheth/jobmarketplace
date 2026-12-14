@@ -4,10 +4,10 @@
 import { landingFor } from './auth/index.js';
 
 export const PAGES = {
-  '/worker': { file: 'worker.html', role: 'worker' },
-  '/employer': { file: 'employer.html', role: 'employer' },
-  '/login': { file: 'login.html' },
-  '/signup': { file: 'signup.html' }
+  '/worker': { file: 'client/worker/worker.html', role: 'worker' },
+  '/employer': { file: 'client/employer/employer.html', role: 'employer' },
+  '/login': { file: 'client/auth/login.html' },
+  '/signup': { file: 'client/auth/signup.html' }
 };
 
 // Returns { redirect } or { file } for a page path, or null when the path is not a page.
