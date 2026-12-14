@@ -3,16 +3,25 @@
 //   GET    /api/listings          Open listings updated in the last 30 days (workers only).
 //   GET    /api/listings/mine     The signed-in employer's own listings, including closed and older ones.
 //   POST   /api/listings          Post a listing (employers only).
-//   PUT    /api/listings/:id      Edit, confirm still open (refreshes its date), close or reopen (owner only).
+//   PUT    /api/listings/:id      Edit, confirm still open (refreshes its date), set its status (live, paused,
+//                                 closed or draft), openings, hiring settings and interview times (owner only).
 //   DELETE /api/listings/:id      Delete (owner only).
+//   POST   /api/listings/import-preview  { url } The open positions found on the employer's careers page (employers only).
 //
 // A listing's age is its last update: employers confirm a listing is still open to keep it
-// visible, and listings not updated for 30 days are no longer shown to workers.
+// visible, and listings not updated for 30 days are no longer shown to workers. Only live listings
+// are shown: paused, closed and draft ones stay on the employer's dashboard and off the job board.
 import { HttpError } from '../auth/index.js';
+import { MAX_OPENINGS, MAX_SLOTS, STATUSES, defaultHiring, validateHiring } from '../../hiring.js';
+import { findPositions as readCareersPage, refuseUrl } from '../careers-import.js';
 import { ListingStore } from './store.js';
 
 export const MAX_AGE_DAYS = 30;
 const FIELDS = [['title', 100, true], ['location', 160, true], ['details', 100, false], ['url', 300, false], ['contact', 160, true]];
+
+/** A listing's status. Listings saved before statuses existed are live, or closed when they were closed. */
+export const statusOf = listing => listing.status || (listing.closed ? 'closed' : 'live');
+const SLOT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
 const safeUrl = value => {
   try {
@@ -37,6 +46,24 @@ export function validateListing(input = {}, { partial = false } = {}) {
     if (!url) return { error: 'Use an http or https link for the job.' };
     fields.url = url;
   }
+  if ('openings' in input || !partial) {
+    const openings = input.openings ?? 1;
+    if (!Number.isInteger(openings) || openings < 1 || openings > MAX_OPENINGS) return { error: `Openings must be a whole number from 1 to ${MAX_OPENINGS}.` };
+    fields.openings = openings;
+  }
+  if ('hiring' in input || !partial) {
+    const { hiring, error } = validateHiring(input.hiring ?? defaultHiring());
+    if (error) return { error };
+    fields.hiring = hiring;
+  }
+  if ('slots' in input) {
+    if (!Array.isArray(input.slots) || input.slots.length > MAX_SLOTS || input.slots.some(slot => typeof slot !== 'string' || !SLOT.test(slot) || Number.isNaN(Date.parse(slot)))) return { error: 'Choose valid interview times.' };
+    fields.slots = [...new Set(input.slots)].sort();
+  }
+  if ('status' in input) {
+    if (!STATUSES.includes(input.status)) return { error: 'Choose a valid status.' };
+    fields.status = input.status;
+  }
   return { fields };
 }
 
@@ -52,10 +79,14 @@ const publicListing = listing => ({
   lon: listing.geo?.lon ?? null,
   postedAt: listing.postedAt,
   updatedAt: listing.updatedAt,
-  closed: listing.closed
+  closed: statusOf(listing) === 'closed',
+  status: statusOf(listing),
+  openings: listing.openings ?? 1,
+  hiring: listing.hiring ?? defaultHiring(),
+  slots: listing.slots ?? []
 });
 
-export function createListings({ dataDir, auth, geocode = null, log = () => {}, now = () => new Date() }) {
+export function createListings({ dataDir, auth, geocode = null, log = () => {}, now = () => new Date(), findPositions = readCareersPage }) {
   const store = new ListingStore(dataDir, { now });
 
   async function locate(location) {
@@ -91,9 +122,10 @@ export function createListings({ dataDir, auth, geocode = null, log = () => {}, 
     'GET /api/listings': async (req, res) => {
       await worker(req);
       const oldest = new Date(now().getTime() - MAX_AGE_DAYS * 24 * 60 * 60 * 1000).toISOString();
-      const listings = await store.list(item => !item.closed && item.updatedAt >= oldest);
+      const listings = await store.list(item => statusOf(item) === 'live' && item.updatedAt >= oldest);
       listings.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-      auth.json(res, 200, { listings: listings.slice(0, 500).map(publicListing), maxAgeDays: MAX_AGE_DAYS });
+      // Workers never see interview times (those are offered in a conversation) and get only what they need to apply.
+      auth.json(res, 200, { listings: listings.slice(0, 500).map(item => ({ ...publicListing(item), slots: [] })), maxAgeDays: MAX_AGE_DAYS });
     },
 
     'GET /api/listings/mine': async (req, res) => {
@@ -103,12 +135,28 @@ export function createListings({ dataDir, auth, geocode = null, log = () => {}, 
       auth.json(res, 200, { listings: listings.map(publicListing), maxAgeDays: MAX_AGE_DAYS });
     },
 
+    'POST /api/listings/import-preview': async (req, res) => {
+      await employer(req);
+      const body = await auth.readJson(req);
+      const link = typeof body?.url === 'string' ? body.url.trim() : '';
+      const refusal = refuseUrl(/^[a-z]+:\/\//i.test(link) ? link : `https://${link}`);
+      if (refusal) throw new HttpError(400, refusal);
+      try {
+        const positions = await findPositions(/^[a-z]+:\/\//i.test(link) ? link : `https://${link}`);
+        auth.json(res, 200, { positions });
+      } catch (error) {
+        log(`listings: careers import failed: ${error.message}`);
+        throw new HttpError(502, `We could not read that page. ${error.message}`);
+      }
+    },
+
     'POST /api/listings': async (req, res) => {
       const user = await employer(req);
       const { fields, error } = validateListing(await auth.readJson(req));
       if (error) throw new HttpError(400, error);
       const geo = await locate(fields.location);
-      const listing = await store.create(user.id, { ...fields, employer: user.profile.businessName, geo });
+      const status = fields.status === 'draft' ? 'draft' : 'live';
+      const listing = await store.create(user.id, { ...fields, status, closed: false, employer: user.profile.businessName, geo });
       auth.json(res, 201, { listing: publicListing(listing) });
     }
   };
@@ -125,7 +173,8 @@ export function createListings({ dataDir, auth, geocode = null, log = () => {}, 
     const { fields, error } = validateListing(body, { partial: true });
     if (error) throw new HttpError(400, error);
     const change = { ...fields, employer: user.profile.businessName };
-    if (typeof body.closed === 'boolean') change.closed = body.closed;
+    if (typeof body.closed === 'boolean' && !('status' in body)) change.status = body.closed ? 'closed' : 'live';
+    if (change.status) change.closed = change.status === 'closed';
     if ('location' in fields) change.geo = await locate(fields.location);
     const listing = await store.update(id, user.id, change);
     if (!listing) throw new HttpError(404, 'Listing not found.');
@@ -146,5 +195,5 @@ export function createListings({ dataDir, auth, geocode = null, log = () => {}, 
     return true;
   }
 
-  return { handle, store };
+  return { handle, store, statusOf };
 }

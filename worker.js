@@ -4,6 +4,7 @@ import { displayName, loadAccount, renderAccountPage, saveProfile, signOut } fro
 import { $, escape, initial, showPage, toast, today } from './ui.js';
 import { availabilityText, defaultSearchRadius, emptyJobProfile, levelFor, levelText, nextSection, reach, score as profileScore } from './job-profile.js';
 import { mountProfileBuilder } from './profile-builder.js';
+import { cardActions, mountHiring, setListings } from './worker-hiring.js';
 
 // The worker app: dashboard, job search, applications, employer ratings and profile.
 // Employers have their own app (employer.js); the server never serves this page to them.
@@ -89,21 +90,19 @@ async function loadPosted() {
     if (!response.ok) return;
     posted = (await response.json()).listings.map(item => ({
       source: 'employer_posted', id: item.id, title: item.title, employer: item.employer, location: item.location, details: item.details,
-      url: item.url, contact: item.contact, lat: item.lat, lon: item.lon, datePosted: item.updatedAt.slice(0, 10)
+      url: item.url, contact: item.contact, lat: item.lat, lon: item.lon, datePosted: item.updatedAt.slice(0, 10), hiring: item.hiring, openings: item.openings
     }));
+    setListings(posted);
     renderJobs();
   } catch { /* No server (static mode): only saved and live results. */ }
 }
 
 function postedCard(job, index) {
   const url = safeUrl(job.url);
-  const saved = state.jobs.find(item => item.id === `posted:${job.id}`);
-  const app = saved && state.applications.find(item => item.jobId === saved.id);
   return `<article class="job-card posted">
       <div class="job-top"><div class="company-logo">${escape(job.employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><div class="company-name">${escape(job.employer)} <span>•</span> Posted on NextHour</div><h3>${escape(job.title)}</h3></div><span class="source-tag posted">✳ &nbsp; Posted by employer, updated ${escape(ageText(daysAgo(job.datePosted, today())))}</span></div>
       <div class="job-meta"><span>⌖ &nbsp;${escape(job.location)}</span>${job.distanceMiles != null ? `<span>◎ &nbsp;${escape(formatMiles(job.distanceMiles))} away</span>` : ''}${stretchBadge(job)}${job.details ? `<span>◷ &nbsp;${escape(job.details)}</span>` : ''}</div>
-      <div class="verification"><strong>How to apply</strong><span>${escape(job.contact)}</span></div>
-      <div class="job-bottom"><span>Posted by a hiring account on NextHour</span><div>${url ? `<a class="text-link" href="${escape(url)}" target="_blank" rel="noopener noreferrer">Job link ↗</a>` : ''} <button class="small-primary" data-action="apply-posted" data-index="${index}">${app ? 'View activity' : 'Prepare to apply'} →</button></div></div>
+      <div class="job-bottom"><span>Posted by a hiring account on NextHour</span><div>${url ? `<a class="text-link" href="${escape(url)}" target="_blank" rel="noopener noreferrer">Job link ↗</a>` : ''} ${cardActions(job)}</div></div>
     </article>`;
 }
 
@@ -304,7 +303,7 @@ function renderLeaders() {
   $('#leaders').innerHTML = leaders.length ? `<div class="leader-list">${leaders.map((entry, index) => `<div class="leader-row"><span class="rank">${String(index + 1).padStart(2, '0')}</span><div class="company-logo">${escape(entry.employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><h3>${escape(entry.employer)}</h3><span>${entry.count} ${entry.count === 1 ? 'rating' : 'ratings'}</span></div><div class="score">★ &nbsp;${entry.average.toFixed(1)} <small>/ 5</small></div></div>`).join('')}</div>` : `<div class="empty-state"><div class="empty-icon">♧</div><h3>No ratings yet</h3><p>Once you’re hired, rate your experience in My activity to see employers here.</p><a class="outline button-link" href="#activity">View activity →</a></div>`;
 }
 
-const PAGES = { dashboard: 'Dashboard', discover: 'Find jobs', activity: 'My applications', leaderboard: 'Employer ratings', profile: 'My profile' };
+const PAGES = { dashboard: 'Dashboard', discover: 'Find jobs', inbox: 'Applications', activity: 'My saved jobs', leaderboard: 'Employer ratings', profile: 'My profile' };
 
 function renderDashboard() {
   const name = account ? displayName(account) : '';
@@ -407,18 +406,6 @@ document.addEventListener('click', async event => {
     return;
   }
   if (button.dataset.action === 'add-nearby') { openJob({ employer: button.dataset.employer.slice(0, 100), location: button.dataset.location.slice(0, 100) }); return; }
-  if (button.dataset.action === 'apply-posted') {
-    // Keep a copy on this worker's board so the application has a job to track.
-    const job = shownJobs[Number(button.dataset.index)];
-    if (!job) return;
-    const id = `posted:${job.id}`;
-    if (!state.jobs.some(item => item.id === id)) {
-      state.jobs.push({ id, title: job.title, employer: job.employer, location: job.location, details: job.details || '', url: safeUrl(job.url) || '', checked: today(), contact: job.contact, complete: false, postedId: job.id });
-      save();
-    }
-    openApply(id);
-    return;
-  }
   if (button.dataset.action === 'apply') { openApply(button.dataset.id); return; }
   if (button.dataset.action === 'copy') {
     const app = state.applications.find(item => item.id === button.dataset.id);
@@ -503,3 +490,4 @@ window.addEventListener('hashchange', navigate);
 render();
 navigate();
 loadPosted();
+if (account) mountHiring(account, renderJobs);

@@ -78,6 +78,21 @@ Under **My profile**, workers fill in one structured profile that most hourly em
 
 The profile page is light at every screen size (one column on phones, a sticky score card beside the form on desktop). It has no dark theme; the rest of the app has none either.
 
+## Hiring: listing, matching and closing the loop
+
+Employers get one place to post and manage openings, and workers apply on the site.
+
+- **Post in about a minute.** Start from a built-in template (crew member, cashier, barista, stocker, warehouse picker, delivery driver), a past listing, a pasted or uploaded plain-text job description, or a position read from the employer's careers page. Everything is prefilled, so posting is one tap; four sections (role and pay, shifts, who you want, questions) open only to change something. The timer shows how long it took.
+- **Who you want.** Experienced only, fresher welcome or either; whether high school and college students are welcome; how far, and whether to include workers who said they will travel farther. Listings that welcome under-18s show a reminder about state hour limits (the app does not enforce hours).
+- **Questions.** Yes/no only. Questions marked *From profile* are answered from the worker's saved profile at no cost to them; the rest are asked with one tap when they apply. Each is **Must have** (a no moves the worker out of the ranked list) or **Nice to have** (a no only lowers the rank).
+- **Pipeline.** Each listing shows how many workers are interested, applied and ready to start now (earliest start within 3 days), plus interviews and hires, with a ranked list. Workers only say they are interested or apply; employers can invite interested workers. Employers see first name and last initial and the profile answers that matter for hiring, never email, phone or address.
+- **Ranking** (`hiring.js`, `WEIGHTS`): shifts 35, distance 20, your questions 25, experience 10, profile readiness 10. A worker who misses a must-have is shown apart from the ranked list. Change the numbers, `READY_WITHIN_DAYS` or `SHIFTS_FOR_FULL_FIT` at the top of that file.
+- **Messages and interviews.** Messages stay in the app (no SMS yet). Employers add interview times; a worker picks one, or the employer schedules it. Hiring or declining sends a message the employer can edit first.
+- **Closing.** Hiring the last opening closes the listing automatically. Employers can also pause (hidden from workers, pipeline kept) or close (with an optional thank-you to everyone still waiting) and reopen later. Only **live** listings show on the worker job board; paused, closed and draft listings stay on the employer dashboard.
+- **Careers page import.** The employer pastes their careers page link, picks positions and imports them as drafts. The server reads schema.org `JobPosting` data (or job-like links) from an https page only, refusing private and internal addresses; nothing is stored except what the employer imports.
+
+API: see the comments at the top of `server/listings/index.js` and `server/applications/index.js`. Applications and conversations live in `data/applications.json`.
+
 ## How it works
 
 - **Search by location and distance.** Enter a city, address, or ZIP code and pick a distance (1 to 50 miles, or any distance). Results appear in one list, nearest first, each labeled with where it came from and how old it is:
