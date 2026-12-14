@@ -130,7 +130,8 @@ test('matches need every must-have and a fair score, best first, and employers o
   const good = rank({ jobProfile: worker(), hiring: hiring(), miles: 2, answers: {}, readiness: 90, today });
   assert.equal(isMatch(good), true);
   assert.equal(isMatch(rank({ jobProfile: worker({ level: 'first-job' }), hiring: hiring({ experience: 'experienced' }), miles: 2, today })), false);
-  assert.equal(isMatch({ fit: true, score: MIN_MATCH_SCORE - 1 }), false);
+  assert.equal(isMatch({ fit: true, score: MIN_MATCH_SCORE }), false);
+  assert.equal(isMatch({ fit: true, score: MIN_MATCH_SCORE + 1 }), true);
   const sorted = [{ score: 80, ready: false, miles: 1 }, { score: 90, ready: false, miles: 9 }, { score: 80, ready: true, miles: 5 }].sort(byMatch);
   assert.deepEqual(sorted.map(item => item.miles), [9, 5, 1]);
   assert.deepEqual([canInvite({ stage: null }), canInvite({ stage: 'interested' }), canInvite({ stage: 'invited' }), canInvite({ stage: 'applied' })], [true, true, false, false]);

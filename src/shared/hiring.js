@@ -12,7 +12,7 @@ export const SHIFTS_FOR_FULL_FIT = 5;
 // Shown wherever a listing welcomes workers under 18. A reminder only: the app does not enforce hour limits.
 export const MINOR_HOURS_NOTE = 'Workers under 18 have legal limits on hours and tasks that vary by state. Check yours before you schedule them.';
 
-// A worker is suggested to an employer as a match when they meet every must-have and score at least this much.
+// A worker is suggested to an employer as a match when they meet every must-have and score above this. Anyone at or below it is kept behind a "lower matches" action.
 export const MIN_MATCH_SCORE = 50;
 
 export const STATUSES = ['draft', 'live', 'paused', 'closed'];
@@ -247,8 +247,8 @@ export const publicProfile = jobProfile => ({
   near: jobProfile.near, farOn: jobProfile.farOn, maxMiles: jobProfile.maxMiles, anyDistance: jobProfile.anyDistance, farIf: jobProfile.farIf, certs: jobProfile.certs, roles: jobProfile.roles
 });
 
-/** True when a ranking is good enough to suggest: every must-have is met and the score reaches MIN_MATCH_SCORE. */
-export const isMatch = ranking => ranking.fit && ranking.score >= MIN_MATCH_SCORE;
+/** True when a ranking is good enough to suggest: every must-have is met and the score is above MIN_MATCH_SCORE. */
+export const isMatch = ranking => ranking.fit && ranking.score > MIN_MATCH_SCORE;
 
 /** Best match first. Ties go to the one who can start sooner, then to the nearer one. */
 export const byMatch = (a, b) => b.score - a.score || Number(b.ready) - Number(a.ready) || (a.miles ?? Infinity) - (b.miles ?? Infinity);

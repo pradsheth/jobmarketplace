@@ -40,7 +40,7 @@ export function createMatcher({ auth, store, geocode = null, log = () => {}, tod
     return { workers, applications, geos };
   }
 
-  /** The workers who fit one listing, best first. Each has `stage` null when they have not interacted with it yet. */
+  /** The workers who meet every must-have for one listing, best first. `strong` is true above the match cut-off. Each has `stage` null when they have not interacted with it yet. */
   function forListing(listing, { workers, applications, geos }) {
     const matches = [];
     for (const worker of workers) {
@@ -51,10 +51,10 @@ export function createMatcher({ auth, store, geocode = null, log = () => {}, tod
       const miles = listing.geo && geo ? distanceMiles(listing.geo, geo) : null;
       const readiness = score(jobProfile, worker.profile || {});
       const ranking = rank({ jobProfile, hiring: listing.hiring, miles, answers: existing?.answers || {}, readiness, today: today() });
-      if (!isMatch(ranking)) continue;
+      if (!ranking.fit) continue;
       matches.push({
         candidateId: worker.id, applicationId: existing?.id || null, stage: existing?.stage || null, name: firstNameAndInitial(worker.profile?.fullName),
-        score: ranking.score, reasons: ranking.reasons, ready: ranking.ready, travels: ranking.travels, miles: miles == null ? null : Math.round(miles * 10) / 10, readiness,
+        strong: isMatch(ranking), score: ranking.score, reasons: ranking.reasons, ready: ranking.ready, travels: ranking.travels, miles: miles == null ? null : Math.round(miles * 10) / 10, readiness,
         profile: publicProfile(jobProfile)
       });
     }
@@ -67,7 +67,7 @@ export function createMatcher({ auth, store, geocode = null, log = () => {}, tod
     const perListing = {};
     const best = [];
     for (const listing of listingList) {
-      const found = forListing(listing, data);
+      const found = forListing(listing, data).filter(item => item.strong);
       const open = found.filter(item => item.stage == null);
       perListing[listing.id] = { matches: open.length };
       for (const item of open.slice(0, TOP_MATCHES)) best.push({ listingId: listing.id, title: listing.title, candidateId: item.candidateId, name: item.name, score: item.score, miles: item.miles });

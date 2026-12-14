@@ -246,7 +246,8 @@ test('matching candidates include workers who never applied, respect must-haves 
 
   const found = (await joes('GET', `/api/listings/${listing.id}/matches`)).body;
   assert.deepEqual(found.matches.map(item => item.name).sort(), ['Fresh T.', 'Sam T.']);
-  assert.ok(found.matches.every(item => item.stage === null && item.applicationId === null && item.score >= 50 && item.reasons.length));
+  assert.ok(found.matches.every(item => item.stage === null && item.applicationId === null && item.score > 50 && item.reasons.length));
+  assert.ok(found.defaultInvite.includes('Evening crew'));
   assert.deepEqual(found.counts, { total: 2, new: 2, reached: 0 });
   const text = JSON.stringify(found);
   for (const secret of ['555-0100', 'Sam@example.com', 'Congress', 'Austin']) assert.ok(!text.includes(secret), `leaked ${secret}`);
@@ -275,14 +276,15 @@ test('inviting a match opens a conversation the worker can answer by applying; o
   assert.equal((await other('POST', `/api/listings/${listing.id}/invite`, { candidateId: match.candidateId })).status, 404);
   assert.equal((await joes('POST', `/api/listings/${listing.id}/invite`, { candidateId: 'not-a-worker' })).status, 404);
 
-  const invited = await joes('POST', `/api/listings/${listing.id}/invite`, { candidateId: match.candidateId });
+  assert.equal((await joes('POST', `/api/listings/${listing.id}/invite`, { candidateId: match.candidateId, message: 'x'.repeat(1001) })).status, 400);
+  const invited = await joes('POST', `/api/listings/${listing.id}/invite`, { candidateId: match.candidateId, message: 'Hi Sam, come by Friday to talk next steps.' });
   assert.equal(invited.status, 200);
   assert.equal(invited.body.match.stage, 'invited');
   assert.equal((await joes('POST', `/api/listings/${listing.id}/invite`, { candidateId: match.candidateId })).status, 409);
 
   const mine = (await sam('GET', '/api/applications')).body.applications;
   assert.equal(mine[0].stage, 'invited');
-  assert.match(mine[0].lastMessage.text, /great fit/);
+  assert.equal(mine[0].lastMessage.text, 'Hi Sam, come by Friday to talk next steps.');
   assert.equal((await sam('POST', `/api/listings/${listing.id}/apply`, { answers: { lift: true, rush: true } })).body.application.stage, 'applied');
 
   const after = (await joes('GET', `/api/listings/${listing.id}/matches`)).body;
@@ -290,4 +292,18 @@ test('inviting a match opens a conversation the worker can answer by applying; o
   assert.equal(after.matches[0].stage, 'applied');
   const summary = (await joes('GET', '/api/pipeline/summary')).body;
   assert.equal(summary.listings[listing.id].matches, 0);
+});
+
+test('workers at or below the 50% cut-off stay out of the main list but can still be invited', async t => {
+  const app = await startServer(t);
+  const joes = await app.employer('Joes');
+  const weak = await app.worker('Weak', { profile: { availability: ['Mon.morning', 'Tue.morning', 'Wed.morning'], startDate: '2027-03-01', certs: [] } });
+  const nice = defaultHiring();
+  const { body: { listing } } = await post(joes, { hiring: { ...nice, questions: nice.questions.map(question => ({ ...question, must: false })) } });
+  const found = (await joes('GET', `/api/listings/${listing.id}/matches`)).body;
+  const low = found.lower.find(item => item.name === 'Weak T.');
+  assert.ok(low && low.score <= 50 && low.strong === false, JSON.stringify(found.lower));
+  assert.ok(!found.matches.some(item => item.name === 'Weak T.'));
+  assert.equal((await joes('POST', `/api/listings/${listing.id}/invite`, { candidateId: low.candidateId })).status, 200);
+  assert.equal((await weak('GET', '/api/applications')).body.applications[0].stage, 'invited');
 });

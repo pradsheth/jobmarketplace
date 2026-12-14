@@ -168,8 +168,9 @@ export function createApplications({ dataDir, auth, listings, geocode = null, lo
   async function matches(req, res, id) {
     const user = await asRole(req, 'employer');
     const listing = await ownListing(id, user);
-    const found = matcher.forListing(listing, await matcher.load());
-    auth.json(res, 200, { matches: found, counts: { total: found.length, new: found.filter(item => item.stage == null).length, reached: found.filter(item => item.stage != null).length }, canInvite: listings.statusOf(listing) === 'live' });
+    const everyone = matcher.forListing(listing, await matcher.load());
+    const found = everyone.filter(item => item.strong);
+    auth.json(res, 200, { matches: found, lower: everyone.filter(item => !item.strong), defaultInvite: DEFAULT_MESSAGES.invite(listing.title, listing.employer), counts: { total: found.length, new: found.filter(item => item.stage == null).length, reached: found.filter(item => item.stage != null).length }, canInvite: listings.statusOf(listing) === 'live' });
   }
 
   /** One-tap invite for a matching worker: opens the conversation with the employer's invite message, so the worker can apply. */
