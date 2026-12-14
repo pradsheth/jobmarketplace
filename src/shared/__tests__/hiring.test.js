@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MINOR_HOURS_NOTE, QUESTION_BANK, SHIFT_PRESETS, TEMPLATES, WEIGHTS, defaultHiring, firstNameAndInitial, funnel, hiringFromTemplate, questionFor, rank, readyNow, shiftSummary, validateHiring } from './hiring.js';
-import { emptyJobProfile } from './job-profile.js';
+import { MINOR_HOURS_NOTE, QUESTION_BANK, SHIFT_PRESETS, TEMPLATES, WEIGHTS, defaultHiring, firstNameAndInitial, funnel, hiringFromTemplate, questionFor, rank, readyNow, shiftSummary, validateHiring } from '../hiring.js';
+import { emptyJobProfile } from '../job-profile.js';
 
 const today = '2026-12-14';
 const worker = (change = {}) => ({
@@ -86,7 +86,7 @@ test('small helpers', () => {
   assert.equal(questionFor('rush', true).must, true);
 });
 
-import { guessTemplate, parseDescription } from './hiring.js';
+import { guessTemplate, parseDescription } from '../hiring.js';
 
 test('a pasted job description becomes a starting point the employer reviews', () => {
   const result = parseDescription(`# Evening Line Cook

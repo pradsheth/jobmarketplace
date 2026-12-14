@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, ageText, daysAgo, distanceMiles, rankJobs, safeUrl } from './core.js';
+import { addDays, ageText, daysAgo, distanceMiles, rankJobs, safeUrl } from '../core.js';
 
 const austin = { lat: 30.2672, lon: -97.7431 };
 

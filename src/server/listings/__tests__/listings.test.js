@@ -4,8 +4,8 @@ import http from 'node:http';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createAuth } from '../auth/index.js';
-import { createListings, validateListing } from './index.js';
+import { createAuth } from '../../auth/index.js';
+import { createListings, validateListing } from '../index.js';
 
 async function startServer(t) {
   const dataDir = await mkdtemp(join(tmpdir(), 'nexthour-listings-'));

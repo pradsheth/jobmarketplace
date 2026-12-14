@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PERKS, SECTIONS, availabilityText, defaultSearchRadius, emptyJobProfile, levelFor, levelText, nextSection, reach, readyToApply, score, validateJobProfile } from './job-profile.js';
+import { PERKS, SECTIONS, availabilityText, defaultSearchRadius, emptyJobProfile, levelFor, levelText, nextSection, reach, readyToApply, score, validateJobProfile } from '../job-profile.js';
 
 const account = { fullName: 'Sam Lee', phone: '555-0100', location: 'Austin, TX' };
 const complete = () => ({

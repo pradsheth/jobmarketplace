@@ -4,9 +4,9 @@ import http from 'node:http';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createAuth } from './index.js';
-import { hashPassword, verifyPassword } from './passwords.js';
-import { checkIdToken } from './google.js';
+import { createAuth } from '../index.js';
+import { hashPassword, verifyPassword } from '../passwords.js';
+import { checkIdToken } from '../google.js';
 
 const clientId = 'test-client.apps.googleusercontent.com';
 const idToken = claims => `x.${Buffer.from(JSON.stringify({ iss: 'https://accounts.google.com', aud: clientId, exp: Date.now() / 1000 + 300, email_verified: true, ...claims })).toString('base64url')}.sig`;

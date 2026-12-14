@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGeocoder, USER_AGENT } from './geocode.js';
+import { createGeocoder, USER_AGENT } from '../geocode.js';
 
 const fakeFetch = (results, calls = []) => async (url, options) => {
   calls.push({ url, options, at: Date.now() });

@@ -11,7 +11,8 @@ import { createGeocoder, NOMINATIM_URL } from './geocode.js';
 import { createListings } from './listings/index.js';
 import { createApplications } from './applications/index.js';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const srcDir = join(root, 'src');
 // Read settings from .env when present (Node 20.12+); real environment variables win.
 if (existsSync(join(root, '.env')) && typeof process.loadEnvFile === 'function') process.loadEnvFile(join(root, '.env'));
 const port = Number(process.env.PORT || 3000);
@@ -59,8 +60,8 @@ const server = http.createServer(async (req, res) => {
   const page = routePage(url.pathname, await auth.currentUser(req));
   if (page?.redirect) { res.writeHead(302, { Location: page.redirect, 'Cache-Control': 'no-store' }); res.end(); return; }
   const name = page?.file || url.pathname.slice(1);
-  if (!page && !(staticDirs.some(dir => name.startsWith(dir)) && staticTypes.has(extname(name)) && !name.includes('..') && !name.endsWith('.test.js'))) { send(res, 404, 'Not found', 'text/plain'); return; }
-  try { send(res, 200, await readFile(join(root, name)), types[extname(name)] || 'application/octet-stream'); }
+  if (!page && !(staticDirs.some(dir => name.startsWith(dir)) && staticTypes.has(extname(name)) && !name.includes('..') && !name.includes('__tests__'))) { send(res, 404, 'Not found', 'text/plain'); return; }
+  try { send(res, 200, await readFile(join(srcDir, name)), types[extname(name)] || 'application/octet-stream'); }
   catch { send(res, 404, 'Not found', 'text/plain'); }
 });
 

@@ -4,10 +4,10 @@ import http from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createAuth } from '../auth/index.js';
-import { createListings } from '../listings/index.js';
-import { createApplications } from './index.js';
-import { SHIFT_PRESETS, defaultHiring } from '../../shared/hiring.js';
+import { createAuth } from '../../auth/index.js';
+import { createListings } from '../../listings/index.js';
+import { createApplications } from '../index.js';
+import { SHIFT_PRESETS, defaultHiring } from '../../../shared/hiring.js';
 
 async function startServer(t) {
   const dataDir = await mkdtemp(join(tmpdir(), 'nexthour-applications-'));
