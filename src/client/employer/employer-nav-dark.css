@@ -1,9 +1,0 @@
-/* Dark rules for employer-nav.css, applied when the device asks for dark. */
-.employer-app .sidebar,.employer-app .topbar{border-color:#394444}
-.employer-app .sidebar{box-shadow:0 10px 30px rgba(0,0,0,.45)}
-.nav-sub{border-left-color:#394444}
-.nav-sublink{color:#a5b3b5}.nav-sublink:hover{background:#17292c}
-.nav-sublink.active{background:#13272a;color:#bcd4d8}
-.nav-sublink b{background:#13272a;color:#bcd4d8}
-.post-cta{color:#fff}
-.caught-up .empty-icon{background:#173226}
