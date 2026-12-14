@@ -21,6 +21,8 @@ src/
     pages.js         Role routing for the app pages
     geocode.js, careers-import.js
     auth/ listings/ applications/   One folder per API feature, each with store.js and index.js
+scripts/             Developer tooling outside src/
+  seed/              Demo data for local testing (npm run seed)
 docs/                Product requirements and other docs
 ```
 
@@ -31,6 +33,10 @@ Each folder's tests live in its `__tests__/` folder and run with `npm test`. Pag
 With Node.js 18 or newer, run `npm start` and open <http://localhost:3000>. Run the tests with `npm test`. No npm packages are required.
 
 `npm run start:static` serves the files with Python only, with no server. Sign-in, listings and applications need `npm start`.
+
+## Test accounts
+
+`npm run seed` creates two employers (10 listings each), five workers and a spread of applications in your local `data/` folder, with one shared test password. See [docs/TEST_ACCOUNTS.md](docs/TEST_ACCOUNTS.md) for the logins and what to look for.
 
 ## Accounts and sign-in
 
