@@ -18,7 +18,7 @@ const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || '127.0.0.1';
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml' };
 // Static files anyone may fetch. The HTML pages are only served through routePage(), which checks the role.
-const served = new Set(['worker.js', 'worker-hiring.js', 'employer.js', 'employer-kit.js', 'employer-create.js', 'employer-pipeline.js', 'ui.js', 'core.js', 'account.js', 'auth-page.js', 'job-profile.js', 'hiring.js', 'profile-builder.js', 'styles.css', 'hiring.css', 'profile.css', 'auth.css', 'logo.svg']);
+const served = new Set(['worker.js', 'worker-hiring.js', 'employer.js', 'employer-kit.js', 'employer-create.js', 'employer-pipeline.js', 'ui.js', 'core.js', 'account.js', 'auth-page.js', 'job-profile.js', 'hiring.js', 'profile-builder.js', 'styles.css', 'hiring.css', 'profile.css', 'auth.css', 'dark.css', 'logo.svg']);
 const geocoderUrl = (process.env.GEOCODER_URL ?? NOMINATIM_URL).trim();
 const geocode = geocoderUrl && geocoderUrl !== 'off' ? createGeocoder({ url: geocoderUrl, timeoutMs: Number(process.env.GEOCODER_TIMEOUT_MS || 8000) }) : null;
 
