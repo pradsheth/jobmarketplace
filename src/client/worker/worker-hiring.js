@@ -2,7 +2,7 @@
 // one-tap answers, then follow the status and talk with the employer. Everything here is stored on the server
 // (see server/applications), unlike the saved-jobs board on this device.
 import { $, escape, toast } from '../shared/ui.js';
-import { readyToApply } from '../../shared/job-profile.js';
+import { canApply } from '../../shared/job-profile.js';
 
 let account = null;
 let onChange = () => {};
@@ -27,6 +27,9 @@ async function call(method, path, body) {
 /** The worker's applications as last loaded from the server. */
 export const myApplications = () => applications;
 export const stageLabel = stage => STAGE[stage]?.[0] || stage;
+
+/** Keeps this module's copy of the signed-in worker current after the profile or account details are saved. */
+export const setAccount = user => { account = user; };
 
 export function mountHiring(user, changed) {
   account = user;
@@ -80,7 +83,7 @@ function dialog(html) {
 }
 
 export function applySheet(listing) {
-  if (!account?.jobProfile || !readyToApply(account.jobProfile, account.profile)) {
+  if (!canApply(account)) {
     dialog(`<div class="dialog-heading"><div><div class="eyebrow muted">ONE QUICK THING</div><h2>Finish your profile first</h2></div><button type="button" class="close" data-hire="close" aria-label="Close">×</button></div><p class="form-intro">Applying takes one tap once your profile has the basics: name, phone, distance, availability, eligibility, roles and experience. You fill it in once and every employer reads the same answers.</p><div class="dialog-actions"><a class="primary button-link" href="#profile" data-hire="close">Finish my profile →</a></div>`);
     return;
   }

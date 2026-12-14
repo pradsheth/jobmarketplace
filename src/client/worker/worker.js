@@ -3,7 +3,7 @@ import { displayName, loadAccount, renderAccountPage, saveProfile, signOut } fro
 import { $, escape, showPage, toast, today } from '../shared/ui.js';
 import { defaultSearchRadius, emptyJobProfile, levelFor, nextSection, reach, score as profileScore } from '../../shared/job-profile.js';
 import { mountProfileBuilder } from './profile-builder.js';
-import { cardActions, mountHiring, myApplications, setListings, stageLabel } from './worker-hiring.js';
+import { cardActions, mountHiring, myApplications, setAccount, setListings, stageLabel } from './worker-hiring.js';
 
 // The worker app: dashboard, job search, applications and profile. Every job comes from a listing an
 // employer posted on NextHour, and applications live on the server (see worker-hiring.js).
@@ -132,7 +132,7 @@ function renderAccount() {
   $('#avatar').title = `${name} (worker)`;
   $('#top-sign-out').hidden = false;
   $('#profile').innerHTML = `<div class="page-heading"><div class="eyebrow"><span>✳</span> YOUR PROFILE</div><h1>My <em>profile.</em></h1><p>Fill it in once. Most hourly employers ask the same questions, so it answers them for you and lets employers find you faster.</p></div><div id="job-profile-builder"></div><div id="your-details" class="account-anchor">${renderAccountPage(account, { heading: false })}</div>`;
-  mountProfileBuilder($('#job-profile-builder'), account, jobProfile => { account = { ...account, jobProfile }; renderDashboard(); renderJobs(); });
+  mountProfileBuilder($('#job-profile-builder'), account, jobProfile => { account = { ...account, jobProfile }; setAccount(account); renderDashboard(); renderJobs(); });
 }
 
 function render() {
@@ -155,6 +155,7 @@ document.addEventListener('submit', async event => {
   if (!form.reportValidity()) return;
   try {
     account = { ...account, ...(await saveProfile(form)) };
+    setAccount(account);
     renderAccount();
     renderDashboard();
     toast('Profile saved.');
