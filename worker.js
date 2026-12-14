@@ -103,31 +103,17 @@ function search() {
   loadPosted();
 }
 
-const PAGES = { dashboard: 'Dashboard', discover: 'Find jobs', inbox: 'Applications', profile: 'My profile' };
+const PAGES = { discover: 'Jobs', inbox: 'Applications', profile: 'My profile' };
 
+// The top of the Jobs page: a greeting, what needs attention (interviews and new messages), and the profile nudge.
 function renderDashboard() {
   const name = account ? displayName(account) : '';
-  $('#dash-greeting').innerHTML = name ? `Hi, <em>${escape(name.split(' ')[0])}.</em>` : 'Welcome <em>back.</em>';
-  const apps = myApplications();
-  const counts = [
-    ['Interested', apps.filter(app => app.stage === 'interested').length, '♡', '#inbox'],
-    ['Applied', apps.filter(app => app.stage === 'applied').length, '↗', '#inbox'],
-    ['Interviews', apps.filter(app => app.stage === 'interview').length, '◷', '#inbox'],
-    ['New messages', apps.reduce((total, app) => total + (app.unread || 0), 0), '✉', '#inbox']
-  ];
-  $('#dash-stats').innerHTML = counts.map(([label, count, icon, href]) => `<a class="stat" href="${href}"><span>${icon}</span><strong>${count}</strong><small>${label}</small></a>`).join('');
-  const row = app => `<a class="dash-row" href="#inbox"><div class="job-title"><div class="company-name">${escape(app.employer)}</div><h3>${escape(app.title)}</h3></div><span class="status-tag">${escape(stageLabel(app.stage))}</span></a>`;
-  const upcoming = apps.filter(app => app.interview || app.unread).slice(0, 5);
-  $('#dash-upcoming').innerHTML = upcoming.length
-    ? `<div class="dash-list">${upcoming.map(row).join('')}</div>`
-    : '<div class="empty-state compact-empty"><h3>Nothing waiting</h3><p>Interviews and new messages from employers show up here.</p></div>';
-  const recent = apps.slice(0, 4);
-  $('#dash-recent').innerHTML = recent.length
-    ? `<div class="dash-list">${recent.map(row).join('')}</div>`
-    : '<div class="empty-state compact-empty"><h3>No applications yet</h3><p>Find a job near you and tap Apply.</p><a class="outline button-link" href="#discover">Find jobs →</a></div>';
-  const home = account?.profile?.location;
-  $('#dash-search-text').textContent = home ? `See jobs employers posted near ${home}.` : 'See jobs employers posted near you.';
-  $('#dash-profile').innerHTML = account ? profileCard() : '';
+  $('#home-greeting').innerHTML = name ? `Hi, <em>${escape(name.split(' ')[0])}.</em> Here’s what’s open.` : 'Find work that <em>works this week.</em>';
+  const waiting = myApplications().filter(app => app.interview || app.unread);
+  $('#next-up').innerHTML = waiting.length
+    ? `<div class="dash-list next-up">${waiting.slice(0, 3).map(app => `<a class="dash-row" href="#inbox"><div class="job-title"><div class="company-name">${escape(app.employer)}</div><h3>${escape(app.title)}</h3></div><span class="status-tag">${app.unread ? `${app.unread} new ${app.unread === 1 ? 'message' : 'messages'}` : escape(stageLabel(app.stage))}</span></a>`).join('')}</div>`
+    : '';
+  $('#profile-strip').innerHTML = account ? profileCard() : '';
 }
 
 // The dashboard's profile strength card: score, level and the next step.
@@ -160,14 +146,6 @@ function navigate() {
 }
 
 document.addEventListener('click', event => {
-  const button = event.target.closest('[data-action="search-home"]');
-  if (!button) return;
-  if (account?.profile?.location && !$('#location').value.trim()) $('#location').value = account.profile.location;
-  location.hash = 'discover';
-  if ($('#location').value.trim()) search(); else $('#location').focus();
-});
-
-document.addEventListener('click', event => {
   if (event.target.closest('#sign-out, #top-sign-out')) signOut();
 });
 document.addEventListener('submit', async event => {
@@ -192,7 +170,10 @@ $('#radius').addEventListener('change', () => { if ($('#location').value.trim())
 $('#search-button').addEventListener('click', search);
 $('#location').addEventListener('keydown', event => { if (event.key === 'Enter') search(); });
 window.addEventListener('hashchange', navigate);
+// Start from the worker's own area so the list is already there, with no search to run first.
+if (account?.profile?.location) $('#location').value = account.profile.location;
 render();
 navigate();
 loadPosted();
+if ($('#location').value.trim()) searchJobs();
 if (account) mountHiring(account, () => { renderJobs(); renderDashboard(); });
