@@ -3,6 +3,7 @@
 // (see server/applications), unlike the saved-jobs board on this device.
 import { $, escape, toast } from '../shared/ui.js';
 import { canApply } from '../../shared/job-profile.js';
+import { savedJobs } from '../../shared/hiring.js';
 
 let account = null;
 let onChange = () => {};
@@ -13,7 +14,7 @@ export const setListings = list => { listings = list; };
 const byListing = id => applications.find(item => item.listingId === id) || null;
 
 const STAGE = {
-  interested: ['Saved as interested', 'saved'], invited: ['Invited: apply now', 'live'], applied: ['Applied', 'posted'], interview: ['Interview set', 'posted'],
+  interested: ['Saved for later', 'saved'], invited: ['Invited: apply now', 'live'], applied: ['Applied', 'posted'], interview: ['Interview set', 'posted'],
   hired: ['Hired', 'posted'], declined: ['Not selected', 'saved']
 };
 
@@ -26,6 +27,8 @@ async function call(method, path, body) {
 
 /** The worker's applications as last loaded from the server. */
 export const myApplications = () => applications;
+/** The board's listings the worker has saved for later (still open, since closed ones leave the board). */
+export const savedFrom = jobs => savedJobs(jobs, applications);
 export const stageLabel = stage => STAGE[stage]?.[0] || stage;
 
 /** Keeps this module's copy of the signed-in worker current after the profile or account details are saved. */
@@ -54,7 +57,7 @@ export function cardActions(listing) {
   const app = byListing(listing.id);
   const id = escape(listing.id);
   if (!app) return `<button class="outline" data-hire="interest" data-id="${id}">♡ Interested</button> <button class="small-primary" data-hire="apply" data-id="${id}">Apply →</button>`;
-  if (['interested', 'invited'].includes(app.stage)) return `${app.stage === 'interested' ? '<span class="status-tag">Saved ✓</span>' : '<span class="status-tag">Invited</span>'} <button class="small-primary" data-hire="apply" data-id="${id}">Apply →</button>`;
+  if (['interested', 'invited'].includes(app.stage)) return `${app.stage === 'interested' ? `<button class="outline saved-toggle" data-hire="unsave" data-id="${id}" aria-pressed="true" title="Remove from Saved">♥ Saved</button>` : '<span class="status-tag">Invited</span>'} <button class="small-primary" data-hire="apply" data-id="${id}">Apply →</button>`;
   return `<span class="status-tag">${escape(STAGE[app.stage][0])}</span> <button class="small-primary" data-hire="open" data-app="${escape(app.id)}">View${app.unread ? ` (${app.unread} new)` : ''} →</button>`;
 }
 
@@ -115,7 +118,8 @@ async function handleClick(event) {
   try {
     if (hire === 'close') { if (button.tagName !== 'A') event.preventDefault(); $('#hire-dialog').close(); return; }
     if (hire === 'open') { await openThread(app); return; }
-    if (hire === 'interest') { await call('POST', `/api/listings/${id}/interest`); toast('Saved. The employer can invite you.'); await load(); return; }
+    if (hire === 'interest') { await call('POST', `/api/listings/${id}/interest`); toast('Saved for later. The employer can invite you.'); await load(); return; }
+    if (hire === 'unsave') { await call('DELETE', `/api/listings/${id}/interest`); toast('Removed from Saved.'); await load(); return; }
     if (hire === 'apply') { answers = {}; applySheet(listings.find(item => item.id === id) || { id, title: 'this job', employer: 'The employer', hiring: { questions: [] } }); return; }
     if (hire === 'answer') {
       const group = button.closest('[data-q]');

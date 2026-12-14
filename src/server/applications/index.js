@@ -2,6 +2,7 @@
 //
 // Workers:
 //   POST /api/listings/:id/interest     Say you are interested in a live listing (employers can then invite you).
+//   DELETE /api/listings/:id/interest   Take a listing off your Saved list (only while you are just interested).
 //   POST /api/listings/:id/apply        Apply with your saved profile and answers to the listing's own questions.
 //   GET  /api/applications              Your applications and their status.
 //   POST /api/applications/:id/book     Pick one of the employer's open interview times.
@@ -145,6 +146,15 @@ export function createApplications({ dataDir, auth, listings, geocode = null, lo
     auth.json(res, apply && !existing ? 201 : 200, { application: workerView(application, listing, await store.list()) });
   }
 
+  async function uninterest(req, res, id) {
+    const user = await asRole(req, 'worker');
+    const existing = (await store.list(item => item.listingId === id && item.workerId === user.id))[0];
+    if (!existing) { auth.json(res, 200, { removed: false }); return; }
+    if (existing.stage !== 'interested') throw new HttpError(409, 'You already applied or were invited. Open it in Applications.');
+    await store.remove(existing.id);
+    auth.json(res, 200, { removed: true });
+  }
+
   async function pipeline(req, res, id) {
     const user = await asRole(req, 'employer');
     const listing = await ownListing(id, user);
@@ -266,6 +276,7 @@ export function createApplications({ dataDir, auth, listings, geocode = null, lo
       const [, id, kind] = match;
       if (kind === 'pipeline' && req.method === 'GET') run = () => pipeline(req, res, id);
       else if (kind === 'interest' && req.method === 'POST') run = () => interest(req, res, id, false);
+      else if (kind === 'interest' && req.method === 'DELETE') run = () => uninterest(req, res, id);
       else if (kind === 'apply' && req.method === 'POST') run = () => interest(req, res, id, true);
       else if (kind === 'notify-waiting' && req.method === 'POST') run = () => notifyWaiting(req, res, id);
     } else if (!run && (match = path.match(new RegExp(`^/api/applications/${UUID}(?:/(messages|book))?$`)))) {

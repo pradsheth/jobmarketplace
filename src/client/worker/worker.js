@@ -3,7 +3,7 @@ import { displayName, loadAccount, renderAccountPage, saveProfile, signOut } fro
 import { $, escape, showPage, toast, today } from '../shared/ui.js';
 import { defaultSearchRadius, emptyJobProfile, levelFor, nextSection, reach, score as profileScore } from '../../shared/job-profile.js';
 import { mountProfileBuilder } from './profile-builder.js';
-import { cardActions, mountHiring, myApplications, setAccount, setListings, stageLabel } from './worker-hiring.js';
+import { cardActions, mountHiring, myApplications, savedFrom, setAccount, setListings, stageLabel } from './worker-hiring.js';
 
 // The worker app: dashboard, job search, applications and profile. Every job comes from a listing an
 // employer posted on NextHour, and applications live on the server (see worker-hiring.js).
@@ -43,6 +43,8 @@ function postedCard(job) {
 }
 
 let shownJobs = [];
+// 'all' shows every nearby job; 'saved' shows only the ones the worker marked Interested, wherever they are.
+let jobFilter = 'all';
 function renderJobs() {
   const location = $('#location').value.trim();
   // Typing a new location filters by its text until the next search looks it up.
@@ -50,7 +52,14 @@ function renderJobs() {
   // Listings with coordinates are matched by distance; others by their location text.
   const query = location.toLocaleLowerCase();
   const here = posted.filter(job => !query || (origin && Number.isFinite(job.lat)) || job.location.toLocaleLowerCase().includes(query));
-  shownJobs = rankJobs(here, { origin, radiusMiles: selectedRadius() });
+  const saved = savedFrom(posted);
+  // A saved job stays in Saved even when it is outside the distance or area typed above.
+  if (jobFilter === 'saved' && !saved.length) jobFilter = 'all';
+  shownJobs = jobFilter === 'saved' ? rankJobs(saved, { origin }) : rankJobs(here, { origin, radiusMiles: selectedRadius() });
+  $('#saved-chip').textContent = `♥ Saved (${saved.length})`;
+  $('#filter-row').hidden = !saved.length;
+  $('#filter-row').querySelectorAll('[data-filter]').forEach(chip => { const on = chip.dataset.filter === jobFilter; chip.classList.toggle('on', on); chip.setAttribute('aria-pressed', String(on)); });
+  $('#jobs-heading').textContent = jobFilter === 'saved' ? 'Saved for later' : 'Available opportunities';
   $('#job-count').textContent = `${shownJobs.length} ${shownJobs.length === 1 ? 'job' : 'jobs'}`;
   $('#jobs-order').textContent = origin ? 'Nearest first' : 'Most recent first';
   $('#search-status').hidden = !(location && searchStatus);
@@ -166,6 +175,12 @@ document.addEventListener('submit', async event => {
 const profileRadius = account?.jobProfile ? defaultSearchRadius(account.jobProfile, [...$('#radius').options].map(option => Number(option.value) || Infinity)) : undefined;
 if (profileRadius !== undefined) $('#radius').value = Number.isFinite(profileRadius) ? String(profileRadius) : '';
 
+$('#filter-row').addEventListener('click', event => {
+  const chip = event.target.closest('[data-filter]');
+  if (!chip) return;
+  jobFilter = chip.dataset.filter;
+  renderJobs();
+});
 $('#location').addEventListener('input', renderJobs);
 $('#radius').addEventListener('change', () => { if ($('#location').value.trim()) search(); else renderJobs(); });
 $('#search-button').addEventListener('click', search);
