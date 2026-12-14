@@ -27,7 +27,7 @@ export async function mountPipeline(element, context) {
   showMisses = false;
   filters = { fresher: false, experienced: false, students: false };
   if (!root.dataset.bound) { root.dataset.bound = '1'; bind(); }
-  if (!listing) { root.innerHTML = '<div class="empty-state"><h3>Listing not found</h3><p>It may have been deleted.</p><a class="outline button-link" href="#listings">Back to listings</a></div>'; return; }
+  if (!listing) { root.innerHTML = '<div class="empty-state"><h3>Listing not found</h3><p>It may have been deleted.</p><a class="outline button-link" href="#listings/open">Back to listings</a></div>'; return; }
   data = null;
   draw();
   await refresh();
@@ -103,7 +103,7 @@ function draw() {
   const titles = { best: 'Best matches', interested: 'Interested', applied: 'Applied', ready: 'Ready to start now', interviews: 'Interviews', hired: 'Hired' };
   const open = l.status === 'live';
   const matchCount = ctx.matchCount?.() || 0;
-  root.innerHTML = `<div class="back-row"><a class="text-button" href="#listings">← Listings</a></div>
+  root.innerHTML = `<div class="back-row"><a class="text-button" href="#listings/open">← Listings</a></div>
     <div class="pipe-head"><div><span class="source-tag ${l.status === 'live' ? 'posted' : l.status === 'paused' ? 'web' : 'saved'}">${{ live: 'Live', paused: 'Paused', closed: 'Closed', draft: 'Draft' }[l.status]}</span><h1>${escape(l.title)}</h1><p>${escape(l.details || 'No pay listed')} · ${l.openings} opening${l.openings === 1 ? '' : 's'} · hired ${hiredCount} of ${l.openings}</p></div>
     <div class="pipe-actions">${l.status === 'live' ? '<button class="outline" data-act="pause">Pause</button><button class="outline" data-act="close">Close</button>' : l.status === 'paused' ? '<button class="small-primary" data-act="resume">Resume</button><button class="outline" data-act="close">Close</button>' : '<button class="small-primary" data-act="resume">Reopen</button>'}<button class="outline" data-act="edit">Edit</button></div></div>
     ${l.status === 'paused' ? '<div class="banner">⏸ Paused. Workers cannot see or apply to this listing. Your pipeline and messages stay as they are.</div>' : ''}
