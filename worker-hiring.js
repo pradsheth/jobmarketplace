@@ -24,6 +24,10 @@ async function call(method, path, body) {
   return data;
 }
 
+/** The worker's applications as last loaded from the server. */
+export const myApplications = () => applications;
+export const stageLabel = stage => STAGE[stage]?.[0] || stage;
+
 export function mountHiring(user, changed) {
   account = user;
   onChange = changed || onChange;

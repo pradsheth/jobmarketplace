@@ -24,8 +24,8 @@ test('signed-out people go to sign-in, signed-in people skip it', () => {
   assert.equal(routePage('/styles.css', worker), null);
 });
 
-test('job-search endpoints answer workers only', () => {
-  for (const path of ['/api/jobs/live', '/api/restaurants', '/api/geocode']) {
+test('the distance search endpoint answers workers only', () => {
+  for (const path of ['/api/geocode']) {
     assert.equal(apiAccess(path, null).status, 401);
     assert.equal(apiAccess(path, employer).status, 403);
     assert.equal(apiAccess(path, worker), null);

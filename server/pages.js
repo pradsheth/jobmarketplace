@@ -24,8 +24,6 @@ export function routePage(pathname, user) {
 
 // API paths only one role may call. Listings and auth check roles themselves.
 export const API_ROLES = {
-  '/api/jobs/live': 'worker',
-  '/api/restaurants': 'worker',
   '/api/geocode': 'worker'
 };
 

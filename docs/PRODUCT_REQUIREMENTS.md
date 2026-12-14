@@ -12,6 +12,8 @@ Status key: **Shipped** = merged to main. **In review** = open pull request. **P
 
 NextHour (repository: JobMarketplace, earlier named Shiftly) is a marketplace for hourly jobs. It connects hourly workers with nearby businesses that are hiring now, starting with restaurants and cafes.
 
+> **Direction change (December 2026).** NextHour is now a one-stop marketplace: employers manage all their listings here, and workers can search only listings employers posted on NextHour. Live search of outside sites, the nearby-restaurants and other MCP servers, the web search fallback, workers' own saved outside listings and the browser-only employer ratings were removed. Requirements below that describe them (R3 to R5 and related goals) are historical.
+
 It has two kinds of users:
 
 - **Workers** (looking for work) search open positions near them by location and distance. Results combine openings read live from business websites, openings posted on NextHour by employers, and listings the worker saved. Workers prepare application drafts, track status and follow-ups, and rate employers after being hired.
