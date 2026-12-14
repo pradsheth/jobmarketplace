@@ -12,6 +12,9 @@ export const SHIFTS_FOR_FULL_FIT = 5;
 // Shown wherever a listing welcomes workers under 18. A reminder only: the app does not enforce hour limits.
 export const MINOR_HOURS_NOTE = 'Workers under 18 have legal limits on hours and tasks that vary by state. Check yours before you schedule them.';
 
+// A worker is suggested to an employer as a match when they meet every must-have and score above this. Anyone at or below it is kept behind a "lower matches" action.
+export const MIN_MATCH_SCORE = 50;
+
 export const STATUSES = ['draft', 'live', 'paused', 'closed'];
 export const STAGES = ['interested', 'invited', 'applied', 'interview', 'hired', 'declined'];
 export const EXPERIENCE = [['fresh', 'Fresher welcome'], ['either', 'Either'], ['experienced', 'Experienced only']];
@@ -237,3 +240,18 @@ export function parseDescription(text) {
   const found = [title && 'title', pay && 'pay', shiftIds.length && 'shifts', questions.length && `${questions.length} requirement${questions.length === 1 ? '' : 's'}`].filter(Boolean);
   return { title, pay, hiring, found };
 }
+
+/** The parts of a worker's profile an employer may see. Never contact details or an address. */
+export const publicProfile = jobProfile => ({
+  level: jobProfile.level, education: jobProfile.education, age: jobProfile.age, startDate: jobProfile.startDate, availability: jobProfile.availability, hoursPerWeek: jobProfile.hoursPerWeek,
+  near: jobProfile.near, farOn: jobProfile.farOn, maxMiles: jobProfile.maxMiles, anyDistance: jobProfile.anyDistance, farIf: jobProfile.farIf, certs: jobProfile.certs, roles: jobProfile.roles
+});
+
+/** True when a ranking is good enough to suggest: every must-have is met and the score is above MIN_MATCH_SCORE. */
+export const isMatch = ranking => ranking.fit && ranking.score > MIN_MATCH_SCORE;
+
+/** Best match first. Ties go to the one who can start sooner, then to the nearer one. */
+export const byMatch = (a, b) => b.score - a.score || Number(b.ready) - Number(a.ready) || (a.miles ?? Infinity) - (b.miles ?? Infinity);
+
+/** Matches an employer can still invite: people who have not said anything yet, or only tapped interested. */
+export const canInvite = match => match.stage == null || match.stage === 'interested';

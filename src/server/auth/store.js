@@ -48,6 +48,10 @@ export class AuthStore {
   }
 
   findById(id) { return this.findUser(user => user.id === id); }
+  async listUsers(predicate = () => true) {
+    await this.queue;
+    return (await this.#load()).users.filter(predicate);
+  }
   findByLogin(login) { return this.findUser(user => user.username === login || user.email === login); }
   findByGoogleSub(sub) { return this.findUser(user => user.googleSub === sub); }
   findByEmail(email) { return this.findUser(user => user.email === email); }

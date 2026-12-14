@@ -11,6 +11,8 @@
 //   POST /api/applications/:id/messages Send a message.
 // Employers (for their own listings only):
 //   GET  /api/listings/:id/pipeline     Interested and applied workers, ranked, with the funnel counts.
+//   GET  /api/listings/:id/matches      Job seekers who fit the listing, ranked, even if they have not applied.
+//   POST /api/listings/:id/invite       { candidateId, message } Invite a matching worker to apply.
 //   PUT  /api/applications/:id          { action: invite | schedule | hire | decline, message, slot }
 //   POST /api/listings/:id/notify-waiting  Thank everyone still waiting, once the listing is closed.
 //   GET  /api/pipeline/summary          Counts for every listing, unread messages and upcoming interviews.
@@ -20,8 +22,9 @@
 // profile answers that matter for hiring. Messages stay in the app.
 import { HttpError } from '../auth/index.js';
 import { distanceMiles } from '../../shared/core.js';
-import { MAX_MESSAGE_LENGTH, firstNameAndInitial, funnel, rank } from '../../shared/hiring.js';
+import { MAX_MESSAGE_LENGTH, canInvite, firstNameAndInitial, funnel, publicProfile, rank } from '../../shared/hiring.js';
 import { emptyJobProfile, readyToApply, score } from '../../shared/job-profile.js';
+import { createMatcher } from '../matching/index.js';
 import { ApplicationStore } from './store.js';
 
 const ACTIVE = ['interested', 'invited', 'applied', 'interview'];
@@ -38,6 +41,7 @@ const DEFAULT_MESSAGES = {
 export function createApplications({ dataDir, auth, listings, geocode = null, log = () => {}, now = () => new Date() }) {
   const store = new ApplicationStore(dataDir, { now });
   const today = () => now().toISOString().slice(0, 10);
+  const matcher = createMatcher({ auth, store, geocode, log, today });
   const stamp = () => now().toISOString();
 
   async function locate(location) {
@@ -97,10 +101,7 @@ export function createApplications({ dataDir, auth, listings, geocode = null, lo
       id: application.id, stage: application.stage, name: firstNameAndInitial(worker?.profile?.fullName), appliedAt: application.createdAt,
       score: ranking.score, parts: ranking.parts, reasons: ranking.reasons, failed: ranking.failed, fit: ranking.fit, ready: ranking.ready, travels: ranking.travels,
       miles: miles == null ? null : Math.round(miles * 10) / 10, readiness,
-      profile: {
-        level: jobProfile.level, education: jobProfile.education, age: jobProfile.age, startDate: jobProfile.startDate, availability: jobProfile.availability, hoursPerWeek: jobProfile.hoursPerWeek,
-        near: jobProfile.near, farOn: jobProfile.farOn, maxMiles: jobProfile.maxMiles, anyDistance: jobProfile.anyDistance, farIf: jobProfile.farIf, certs: jobProfile.certs, roles: jobProfile.roles
-      },
+      profile: publicProfile(jobProfile),
       answers: application.answers || {}, interview: application.interview, unread: unreadFor(application, 'employer'), lastMessage: lastMessage(application)
     };
   }
@@ -161,6 +162,34 @@ export function createApplications({ dataDir, auth, listings, geocode = null, lo
     const applications = await store.list(item => item.listingId === id);
     const candidates = (await Promise.all(applications.map(item => candidate(item, listing)))).sort((a, b) => b.score - a.score || a.appliedAt.localeCompare(b.appliedAt));
     auth.json(res, 200, { candidates, counts: funnel(candidates.map(item => ({ stage: item.stage, fit: item.fit, ready: item.ready }))), openSlots: openSlots(listing, await store.list()), bookedSlots: [...taken(listing, applications)] });
+  }
+
+  /** Job seekers whose profiles fit this listing, ranked, whether or not they have said anything yet. */
+  async function matches(req, res, id) {
+    const user = await asRole(req, 'employer');
+    const listing = await ownListing(id, user);
+    const everyone = matcher.forListing(listing, await matcher.load());
+    const found = everyone.filter(item => item.strong);
+    auth.json(res, 200, { matches: found, lower: everyone.filter(item => !item.strong), defaultInvite: DEFAULT_MESSAGES.invite(listing.title, listing.employer), counts: { total: found.length, new: found.filter(item => item.stage == null).length, reached: found.filter(item => item.stage != null).length }, canInvite: listings.statusOf(listing) === 'live' });
+  }
+
+  /** One-tap invite for a matching worker: opens the conversation with the employer's invite message, so the worker can apply. */
+  async function inviteMatch(req, res, id) {
+    const user = await asRole(req, 'employer');
+    const listing = await ownListing(id, user);
+    if (listings.statusOf(listing) !== 'live') throw new HttpError(409, 'Only live listings can invite workers.');
+    const body = await auth.readJson(req);
+    const match = matcher.forListing(listing, await matcher.load()).find(item => item.candidateId === body?.candidateId);
+    if (!match) throw new HttpError(404, 'That worker is not a match for this listing.');
+    if (!canInvite(match)) throw new HttpError(409, 'This worker was already invited or has applied.');
+    const text = messageText(body, DEFAULT_MESSAGES.invite(listing.title, listing.employer));
+    let application = match.applicationId ? await store.find(match.applicationId) : null;
+    if (!application) {
+      const worker = await auth.store.findById(match.candidateId);
+      application = await store.create({ listingId: id, employerId: user.id, workerId: match.candidateId, stage: 'interested', answers: {}, geo: await locate(worker?.profile?.location) });
+    }
+    const updated = await store.update(application.id, item => { item.stage = 'invited'; addMessage(item, 'employer', text); });
+    auth.json(res, 200, { match: { ...match, applicationId: updated.id, stage: updated.stage } });
   }
 
   async function decide(req, res, id) {
@@ -251,7 +280,9 @@ export function createApplications({ dataDir, auth, listings, geocode = null, lo
         for (const entry of entries.filter(item => item.stage === 'interview' && item.interview && item.interview.slot >= stamp().slice(0, 16))) upcoming.push({ applicationId: entry.id, listingId: listing.id, title: listing.title, name: entry.name, slot: entry.interview.slot });
       }
       upcoming.sort((a, b) => a.slot.localeCompare(b.slot));
-      auth.json(res, 200, { listings: summary, unread: applications.reduce((total, item) => total + unreadFor(item, 'employer'), 0), interviews: upcoming });
+      const found = await matcher.summarize(mine.filter(item => isVisible(item)));
+      for (const [listingId, extra] of Object.entries(found.perListing)) summary[listingId] = { ...summary[listingId], ...extra };
+      auth.json(res, 200, { listings: summary, bestMatches: found.best, unread: applications.reduce((total, item) => total + unreadFor(item, 'employer'), 0), interviews: upcoming });
     },
 
     'GET /api/conversations': async (req, res) => {
@@ -272,13 +303,15 @@ export function createApplications({ dataDir, auth, listings, geocode = null, lo
     const route = routes[`${req.method} ${path}`];
     let run = route && (() => route(req, res));
     let match;
-    if (!run && (match = path.match(new RegExp(`^/api/listings/${UUID}/(interest|apply|pipeline|notify-waiting)$`)))) {
+    if (!run && (match = path.match(new RegExp(`^/api/listings/${UUID}/(interest|apply|pipeline|notify-waiting|matches|invite)$`)))) {
       const [, id, kind] = match;
       if (kind === 'pipeline' && req.method === 'GET') run = () => pipeline(req, res, id);
       else if (kind === 'interest' && req.method === 'POST') run = () => interest(req, res, id, false);
       else if (kind === 'interest' && req.method === 'DELETE') run = () => uninterest(req, res, id);
       else if (kind === 'apply' && req.method === 'POST') run = () => interest(req, res, id, true);
       else if (kind === 'notify-waiting' && req.method === 'POST') run = () => notifyWaiting(req, res, id);
+      else if (kind === 'matches' && req.method === 'GET') run = () => matches(req, res, id);
+      else if (kind === 'invite' && req.method === 'POST') run = () => inviteMatch(req, res, id);
     } else if (!run && (match = path.match(new RegExp(`^/api/applications/${UUID}(?:/(messages|book))?$`)))) {
       const [, id, kind] = match;
       if (!kind && req.method === 'GET') run = () => detail(req, res, id);

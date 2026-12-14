@@ -4,17 +4,18 @@ import { $, escape, showPage, toast, today } from '../shared/ui.js';
 import { api, attempt, slotText } from './employer-kit.js';
 import { mountCreate, unmountCreate } from './employer-create.js';
 import { mountPipeline, openCandidate } from './employer-pipeline.js';
+import { mountMatches } from './employer-matches.js';
 
 // The employer app: hiring dashboard, the business's listings, the ranked pipeline for each, messages and the profile.
 // Workers have their own app (worker.js); the server never serves this page to them.
 let account = await loadAccount('employer');
-const PAGES = { dashboard: 'Dashboard', listings: 'Job listings', messages: 'Messages', profile: 'Business profile', new: 'Post a listing', listing: 'Hiring pipeline' };
+const PAGES = { dashboard: 'Dashboard', listings: 'Job listings', messages: 'Messages', profile: 'Business profile', new: 'Post a listing', listing: 'Hiring pipeline', matches: 'Matching candidates' };
 // Live listings within this many days of being hidden are flagged on the dashboard.
 const EXPIRING_DAYS = 7;
 const HIDE_BANNER_KEY = 'nexthour-hide-careers-banner';
 
 let myListings = [];
-let summary = { listings: {}, unread: 0, interviews: [] };
+let summary = { listings: {}, unread: 0, interviews: [], bestMatches: [] };
 let conversations = [];
 let loaded = false;
 
@@ -22,7 +23,7 @@ const age = item => daysAgo(item.updatedAt.slice(0, 10), today());
 // 'live' listings that were not confirmed for 30 days are hidden from workers until confirmed again.
 const stateOf = item => item.status !== 'live' ? item.status : age(item) > MAX_SAVED_AGE_DAYS ? 'hidden' : age(item) > MAX_SAVED_AGE_DAYS - EXPIRING_DAYS ? 'expiring' : 'live';
 const STATE = { live: ['Live', 'posted'], expiring: ['Confirm soon', 'web'], hidden: ['Hidden: confirm it', 'web'], paused: ['Paused', 'web'], closed: ['Closed', 'saved'], draft: ['Draft', 'live'] };
-const EMPTY = { interested: 0, applied: 0, ready: 0, interviews: 0, hired: 0, waiting: 0, doesNotFit: 0 };
+const EMPTY = { matches: 0, interested: 0, applied: 0, ready: 0, interviews: 0, hired: 0, waiting: 0, doesNotFit: 0 };
 const countsOf = item => summary.listings[item.id] || EMPTY;
 const byId = id => myListings.find(item => item.id === id);
 
@@ -56,7 +57,13 @@ function positionCard(item) {
   return `<a class="job-card pos-card${['closed', 'hidden', 'paused'].includes(state) ? ' inactive' : ''}" href="#listing/${escape(item.id)}"><div class="job-top"><div class="job-title"><div class="company-name">${escape(item.details || item.location)}</div><h3>${escape(item.title)}</h3></div><span class="source-tag ${tone}">${state === 'closed' && counts.hired >= item.openings ? 'Filled' : label}</span></div>
     <p class="vis">${visibility}</p>
     <div class="pos-progress"><small><b>${counts.hired} of ${item.openings}</b> hired</small><div class="progress"><i style="width:${percent}%"></i></div></div>
-    ${state === 'closed' ? '' : `<div class="mini-stats"><div><b>${counts.interested}</b><small>interested</small></div><div><b>${counts.applied}</b><small>applied</small></div><div><b>${counts.ready}</b><small>ready now</small></div></div>${counts.waiting && item.status === 'live' ? `<span class="tag orange">${counts.waiting} waiting for an answer</span>` : '<span class="tag">All caught up</span>'}`}</a>`;
+    ${state === 'closed' ? '' : `<div class="mini-stats"><div><b>${counts.interested}</b><small>interested</small></div><div><b>${counts.applied}</b><small>applied</small></div><div><b>${counts.ready}</b><small>ready now</small></div></div>${counts.matches && item.status === 'live' ? `<span class="tag orange">${counts.matches} matching candidate${counts.matches === 1 ? '' : 's'} to invite</span>` : ''}${counts.waiting && item.status === 'live' ? `<span class="tag orange">${counts.waiting} waiting for an answer</span>` : '<span class="tag">All caught up</span>'}`}</a>`;
+}
+
+function renderMatches() {
+  const best = summary.bestMatches || [];
+  if (!best.length) return '';
+  return `<div class="card"><h3>Matching candidates</h3><p class="hint">Job seekers whose profiles fit your listings and who have not applied yet.</p><div class="needs">${best.map(item => `<a class="need" href="#matches/${escape(item.listingId)}"><span class="match-pct">${item.score}%</span><span><b>${escape(item.name)}</b> fits ${escape(item.title)}${item.miles != null ? `, ${item.miles} mi away` : ''}</span><small>Invite</small></a>`).join('')}</div></div>`;
 }
 
 function renderDashboard() {
@@ -78,8 +85,9 @@ function renderDashboard() {
   $('#dashboard').innerHTML = `<div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>YOUR HIRING DASHBOARD</div><h1>${name ? `${escape(name)} <em>hiring.</em>` : 'Your <em>hiring.</em>'}</h1><p>Every open position at a glance. Filled listings leave the worker job board and stay here.</p></div>
     <a class="new-card" href="#new"><span class="plus">＋</span><span><b>Post a listing</b><small>From a template, your own description or your careers page. About a minute.</small></span></a>
     ${hideBanner() || !loaded ? '' : `<div class="banner accent"><span>🌐</span><div><b>Already list jobs on your careers page?</b><small>Bring those open positions in as drafts. No retyping.</small></div><a class="small-primary" href="#new" data-action="careers">Bring them in</a><button class="x" data-action="hide-banner" aria-label="Dismiss">×</button></div>`}
-    <div class="sum-grid"><div><b>${open.filter(item => item.status === 'live').length}</b><small>open positions${open.some(item => item.status === 'paused') ? ` (${open.filter(item => item.status === 'paused').length} paused)` : ''}</small></div><div><b>${sum('applied')}</b><small>applied</small></div><div><b>${sum('ready')}</b><small>ready to start now</small></div><div><b>${sum('hired')}/${slots}</b><small>positions filled</small></div></div>
+    <div class="sum-grid"><a href="#listings/live"><b>${open.filter(item => item.status === 'live').length}</b><small>open positions${open.some(item => item.status === 'paused') ? ` (${open.filter(item => item.status === 'paused').length} paused)` : ''}</small></a><a href="#listings/applied"><b>${sum('applied')}</b><small>applied</small></a><a href="#listings/matches"><b>${sum('matches')}</b><small>matching candidates</small></a><a href="#listings/ready"><b>${sum('ready')}</b><small>ready to start now</small></a><a href="#listings/filled"><b>${sum('hired')}/${slots}</b><small>positions filled</small></a></div>
     ${needs.length ? `<div class="card"><h3>Needs you</h3><div class="needs">${needs.join('')}</div></div>` : ''}
+    ${renderMatches()}
     <div class="section-label">Open positions</div>
     ${open.length ? `<div class="pos-grid">${open.map(positionCard).join('')}</div>` : `<div class="empty-state"><div class="empty-icon">＋</div><h3>${loaded ? 'No open positions yet' : 'Loading…'}</h3><p>Post your first listing. Workers search NextHour for hourly jobs near them.</p><a class="outline button-link" href="#new">＋ &nbsp; Post a listing</a></div>`}
     ${drafts.length ? `<div class="section-label">Drafts to review</div><div class="pos-grid">${drafts.map(positionCard).join('')}</div>` : ''}
@@ -93,20 +101,33 @@ function listingCard(item) {
   const days = age(item);
   const id = escape(item.id);
   const counts = countsOf(item);
-  return `<article class="job-card my-listing${['closed', 'hidden', 'paused'].includes(state) ? ' inactive' : ''}"><div class="job-top"><div class="job-title"><div class="company-name">${escape(item.location)}</div><h3>${escape(item.title)}</h3></div><span class="source-tag ${tone}">${label}</span></div>
-    <div class="job-meta">${item.details ? `<span>◷ &nbsp;${escape(item.details)}</span>` : ''}<span>${item.openings} opening${item.openings === 1 ? '' : 's'}</span>${item.status === 'draft' ? '' : `<span>${counts.applied} applied · ${counts.interested} interested</span>`}<span>Updated ${escape(ageText(days))}</span>${item.lat == null ? '<span>Location not found on the map, so it only matches searches that mention it</span>' : ''}</div>
+  return `<article class="job-card my-listing${['closed', 'hidden', 'paused'].includes(state) ? ' inactive' : ''}"><div class="job-top"><div class="job-title"><div class="company-name">${escape(item.location)}</div><h3><a href="${item.status === 'draft' ? `#new/${id}` : `#listing/${id}`}">${escape(item.title)}</a></h3></div><span class="source-tag ${tone}">${label}</span></div>
+    <div class="job-meta">${item.details ? `<span>◷ &nbsp;${escape(item.details)}</span>` : ''}<span>${item.openings} opening${item.openings === 1 ? '' : 's'}</span>${item.status === 'draft' ? '' : `<a class="text-button" href="#listing/${id}">${counts.applied} applied · ${counts.interested} interested</a>`}<span>Updated ${escape(ageText(days))}</span>${item.lat == null ? '<span>Location not found on the map, so it only matches searches that mention it</span>' : ''}</div>
     ${state === 'hidden' ? `<p class="reminder">Not confirmed for over ${MAX_SAVED_AGE_DAYS} days, so workers no longer see it. Confirm it is still open to show it again.</p>` : ''}
     ${state === 'expiring' ? `<p class="reminder">Workers stop seeing this in ${MAX_SAVED_AGE_DAYS - days} ${MAX_SAVED_AGE_DAYS - days === 1 ? 'day' : 'days'} unless you confirm it is still open.</p>` : ''}
     <div class="job-bottom"><span>Posted ${escape(ageText(daysAgo(item.postedAt.slice(0, 10), today())))}</span><div>
-      ${item.status === 'draft' ? `<a class="text-button" href="#new/${id}">Review and post</a>` : `<a class="text-button" href="#listing/${id}">Pipeline</a>`}${['live'].includes(item.status) ? `<button class="text-button" data-action="post-confirm" data-id="${id}">Still open</button>` : ''}${item.status === 'draft' ? '' : `<a class="text-button" href="#edit/${id}">Edit</a>`}<button class="text-button danger" data-action="post-delete" data-id="${id}">Delete</button></div></div></article>`;
+      ${item.status === 'draft' ? `<a class="text-button" href="#new/${id}">Review and post</a>` : `<a class="text-button" href="#listing/${id}">Pipeline</a>${item.status === 'live' ? `<a class="text-button" href="#matches/${id}">Matches${counts.matches ? ` (${counts.matches})` : ''}</a>` : ''}`}${['live'].includes(item.status) ? `<button class="text-button" data-action="post-confirm" data-id="${id}">Still open</button>` : ''}${item.status === 'draft' ? '' : `<a class="text-button" href="#edit/${id}">Edit</a>`}<button class="text-button danger" data-action="post-delete" data-id="${id}">Delete</button></div></div></article>`;
 }
 
+// The dashboard counts link here with a filter, like #listings/applied.
+const LISTING_FILTERS = {
+  live: ['Open positions', item => item.status === 'live'],
+  applied: ['Listings with applicants', item => countsOf(item).applied > 0],
+  matches: ['Listings with matching candidates', item => item.status === 'live' && countsOf(item).matches > 0],
+  ready: ['Listings with someone ready to start', item => countsOf(item).ready > 0],
+  filled: ['Listings with hires', item => countsOf(item).hired > 0]
+};
+let listingsFilter = '';
+
 function renderListings() {
+  const shown = listingsFilter in LISTING_FILTERS ? myListings.filter(LISTING_FILTERS[listingsFilter][1]) : myListings;
   const open = myListings.filter(item => item.status === 'live').length;
   $('#nav-count').textContent = open;
   $('#listings').innerHTML = `<div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>YOUR OPEN ROLES</div><h1>Job <em>listings.</em></h1><p>Workers search these on NextHour. Live listings stay visible for ${MAX_SAVED_AGE_DAYS} days after you last confirmed them.</p></div>
     <div class="content-heading compact"><div><div class="eyebrow muted">ALL LISTINGS</div><h2>Your listings <span class="count-pill">${open} live</span></h2></div><a class="outline button-link" href="#new">＋ &nbsp; Post a listing</a></div>` +
-    (myListings.length ? `<div class="jobs">${myListings.map(listingCard).join('')}</div>`
+    (listingsFilter in LISTING_FILTERS ? `<p class="filter-note">Showing: <b>${LISTING_FILTERS[listingsFilter][0]}</b> (${shown.length}) <a class="text-button" href="#listings">Show all</a></p>` : '') +
+    (shown.length ? `<div class="jobs">${shown.map(listingCard).join('')}</div>`
+      : myListings.length ? '<div class="empty-state"><h3>No listings here</h3><p>Nothing matches this filter right now.</p></div>'
       : `<div class="empty-state"><div class="empty-icon">＋</div><h3>${loaded ? 'No listings yet' : 'Loading your listings…'}</h3><p>Post an open role so nearby workers can find it.</p><a class="outline button-link" href="#new">＋ &nbsp; Post a listing</a></div>`);
 }
 
@@ -139,9 +160,10 @@ function render() {
 let routedKey = '';
 async function route() {
   const [name, first, second] = location.hash.slice(1).split('/');
-  const needsData = ['listing', 'edit'].includes(name) || (name === 'new' && first);
+  const needsData = ['listing', 'matches', 'edit'].includes(name) || (name === 'new' && first);
   if (needsData && !loaded) { showPage(PAGES, 'dashboard'); return; }
   unmountCreate();
+  listingsFilter = name === 'listings' ? first || '' : '';
   if (name === 'new') {
     showPage(PAGES, 'new', 'listings');
     const draft = first ? byId(first) : null;
@@ -151,16 +173,24 @@ async function route() {
     if (!item) { location.hash = '#listings'; return; }
     showPage(PAGES, 'new', 'listings');
     mountCreate($('#new'), createContext(item));
+  } else if (name === 'matches') {
+    const item = byId(first);
+    if (!item) { location.hash = '#listings'; return; }
+    showPage(PAGES, 'matches', 'listings');
+    if (routedKey !== `matches/${first}`) await mountMatches($('#matches'), { listing: () => byId(first), refreshSummary });
+    routedKey = `matches/${first}`;
+    return;
   } else if (name === 'listing') {
     const item = byId(first);
     if (!item) { location.hash = '#listings'; return; }
     showPage(PAGES, 'listing', 'listings');
-    if (routedKey !== `listing/${first}`) await mountPipeline($('#listing'), { listing: () => byId(first), account, reload: loadAll, refreshSummary, edit: listing => { location.hash = `#edit/${listing.id}`; } });
+    if (routedKey !== `listing/${first}`) await mountPipeline($('#listing'), { listing: () => byId(first), matchCount: () => countsOf(byId(first)).matches, account, reload: loadAll, refreshSummary, edit: listing => { location.hash = `#edit/${listing.id}`; } });
     if (second) await openCandidate(second);
     routedKey = `listing/${first}`;
     return;
   } else {
-    showPage(PAGES, name in PAGES && !['new', 'listing'].includes(name) ? name : 'dashboard');
+    showPage(PAGES, name in PAGES && !['new', 'listing', 'matches'].includes(name) ? name : 'dashboard');
+    if (name === 'listings') renderListings();
     if (loaded) refreshSummary();
   }
   routedKey = '';
