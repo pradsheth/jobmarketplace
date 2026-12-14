@@ -99,7 +99,7 @@ Under **My profile**, workers fill in one structured profile that most hourly em
 - The profile pre-fills application drafts. It never asks for an SSN, ID documents or date of birth.
 - Employers cannot see profiles yet; filtering applicants by profile needs an applicant flow that does not exist.
 
-The profile page is one column on phones, with a sticky score card beside the form on desktop. The whole app is light by default and switches to a dark theme only when the device asks for it (`prefers-color-scheme: dark`). The dark colors live in `dark.css`, which is loaded only for dark devices; there is no toggle. When a light-mode color is added or changed in the other stylesheets, check `dark.css` too.
+The profile page is one column on phones, with a sticky score card beside the form on desktop. The whole app is light by default and switches to a dark theme only when the device asks for it (`prefers-color-scheme: dark`). The colors, type scale and spacing are design tokens in `src/client/shared/tokens.css` (see `docs/DESIGN.md`). `dark.css` is loaded only for dark devices and only re-declares the color tokens; there is no toggle. Use tokens, not hex colors, in new CSS.
 
 ## Hiring: listing, matching and closing the loop
 
