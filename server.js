@@ -24,7 +24,7 @@ const defaultCommand = 'uvx --from git+https://github.com/pradsheth/mcp-servers#
 const command = (process.env.NEARBY_RESTAURANTS_MCP_COMMAND ?? defaultCommand).trim();
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml' };
 // Static files anyone may fetch. The HTML pages are only served through routePage(), which checks the role.
-const served = new Set(['worker.js', 'employer.js', 'ui.js', 'core.js', 'restaurants.js', 'account.js', 'auth-page.js', 'styles.css', 'auth.css', 'logo.svg']);
+const served = new Set(['worker.js', 'employer.js', 'ui.js', 'core.js', 'restaurants.js', 'account.js', 'auth-page.js', 'job-profile.js', 'profile-builder.js', 'styles.css', 'profile.css', 'auth.css', 'logo.svg']);
 const geocoderUrl = (process.env.GEOCODER_URL ?? NOMINATIM_URL).trim();
 const geocode = geocoderUrl && geocoderUrl !== 'off' ? createGeocoder({ url: geocoderUrl, timeoutMs: Number(process.env.GEOCODER_TIMEOUT_MS || 8000) }) : null;
 

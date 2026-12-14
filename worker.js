@@ -2,6 +2,8 @@ import { ageText, daysAgo, filterJobs, jobCoords, leaderboard, mergeJobs, MAX_SA
 import { fallbackResult } from './restaurants.js';
 import { displayName, loadAccount, renderAccountPage, saveProfile, signOut } from './account.js';
 import { $, escape, initial, showPage, toast, today } from './ui.js';
+import { availabilityText, defaultSearchRadius, emptyJobProfile, levelFor, levelText, nextSection, reach, score as profileScore } from './job-profile.js';
+import { mountProfileBuilder } from './profile-builder.js';
 
 // The worker app: dashboard, job search, applications, employer ratings and profile.
 // Employers have their own app (employer.js); the server never serves this page to them.
@@ -47,6 +49,8 @@ function save() {
 let searchOrigin = null;
 let searchStatus = '';
 const selectedRadius = () => Number($('#radius').value) || null;
+// A job past the worker's everyday distance but within the most they said they will travel.
+const stretchBadge = job => reach(job.distanceMiles, account?.jobProfile) === 'stretch' ? `<span class="stretch-tag">✈️ Stretch: past your usual ${escape(account.jobProfile.near)} mi</span>` : '';
 const formatMiles = miles => `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi`;
 
 function savedCard(job) {
@@ -54,7 +58,7 @@ function savedCard(job) {
   const app = state.applications.find(item => item.jobId === job.id);
   return `<article class="job-card">
       <div class="job-top"><div class="company-logo">${escape(job.employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><div class="company-name">${escape(job.employer)} <span>•</span> Saved by you</div><h3>${escape(job.title)}</h3></div><span class="source-tag saved">▤ &nbsp; Saved by you, checked ${escape(ageText(daysAgo(job.checked, today())))}</span></div>
-      <div class="job-meta"><span>⌖ &nbsp;${escape(job.location)}</span>${job.distanceMiles != null ? `<span>◎ &nbsp;${escape(formatMiles(job.distanceMiles))} away</span>` : ''}${job.details ? `<span>◷ &nbsp;${escape(job.details)}</span>` : ''}</div>
+      <div class="job-meta"><span>⌖ &nbsp;${escape(job.location)}</span>${job.distanceMiles != null ? `<span>◎ &nbsp;${escape(formatMiles(job.distanceMiles))} away</span>` : ''}${stretchBadge(job)}${job.details ? `<span>◷ &nbsp;${escape(job.details)}</span>` : ''}</div>
       <div class="verification"><strong>Source last checked by you: ${escape(job.checked)}</strong><span>Confirm directly: ${escape(job.contact)}</span></div>
       <div class="job-bottom"><span>Not independently verified</span><div>${url ? `<a class="text-link" href="${escape(url)}" target="_blank" rel="noopener noreferrer">Employer site ↗</a>` : ''} <button class="small-primary" data-action="apply" data-id="${escape(job.id)}">${app ? 'View activity' : 'Prepare to apply'} →</button></div></div>
     </article>`;
@@ -71,7 +75,7 @@ function liveCard(job, index) {
   const details = [employmentText(job.employmentType), job.pay].filter(Boolean).join(' • ');
   return `<article class="job-card live">
       <div class="job-top"><div class="company-logo">${escape((job.employer || '?').slice(0, 1).toUpperCase())}</div><div class="job-title"><div class="company-name">${escape(job.employer || 'Unknown employer')} <span>•</span> ${web ? 'Found by web search' : 'Employer’s website'}</div><h3>${escape(job.title)}</h3></div><span class="source-tag ${web ? 'web' : 'live'}">${label}</span></div>
-      <div class="job-meta">${job.location ? `<span>⌖ &nbsp;${escape(job.location)}</span>` : ''}${job.distanceMiles != null ? `<span>◎ &nbsp;${escape(formatMiles(job.distanceMiles))} away</span>` : ''}${details ? `<span>◷ &nbsp;${escape(details)}</span>` : ''}</div>
+      <div class="job-meta">${job.location ? `<span>⌖ &nbsp;${escape(job.location)}</span>` : ''}${job.distanceMiles != null ? `<span>◎ &nbsp;${escape(formatMiles(job.distanceMiles))} away</span>` : ''}${stretchBadge(job)}${details ? `<span>◷ &nbsp;${escape(details)}</span>` : ''}</div>
       ${job.summary ? `<p class="live-summary">${escape(job.summary)}</p>` : ''}
       <div class="job-bottom"><span>${web ? 'A web page, not a confirmed opening. Check it for details.' : 'Read from the employer’s posting. Confirm on their site before applying.'}</span><div>${url ? `<a class="text-link" href="${escape(url)}" target="_blank" rel="noopener noreferrer">${web ? 'Open page' : 'View posting'} ↗</a>` : ''} <button class="small-primary" data-action="save-live" data-index="${index}">Save to my board →</button></div></div>
     </article>`;
@@ -97,7 +101,7 @@ function postedCard(job, index) {
   const app = saved && state.applications.find(item => item.jobId === saved.id);
   return `<article class="job-card posted">
       <div class="job-top"><div class="company-logo">${escape(job.employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><div class="company-name">${escape(job.employer)} <span>•</span> Posted on NextHour</div><h3>${escape(job.title)}</h3></div><span class="source-tag posted">✳ &nbsp; Posted by employer, updated ${escape(ageText(daysAgo(job.datePosted, today())))}</span></div>
-      <div class="job-meta"><span>⌖ &nbsp;${escape(job.location)}</span>${job.distanceMiles != null ? `<span>◎ &nbsp;${escape(formatMiles(job.distanceMiles))} away</span>` : ''}${job.details ? `<span>◷ &nbsp;${escape(job.details)}</span>` : ''}</div>
+      <div class="job-meta"><span>⌖ &nbsp;${escape(job.location)}</span>${job.distanceMiles != null ? `<span>◎ &nbsp;${escape(formatMiles(job.distanceMiles))} away</span>` : ''}${stretchBadge(job)}${job.details ? `<span>◷ &nbsp;${escape(job.details)}</span>` : ''}</div>
       <div class="verification"><strong>How to apply</strong><span>${escape(job.contact)}</span></div>
       <div class="job-bottom"><span>Posted by a hiring account on NextHour</span><div>${url ? `<a class="text-link" href="${escape(url)}" target="_blank" rel="noopener noreferrer">Job link ↗</a>` : ''} <button class="small-primary" data-action="apply-posted" data-index="${index}">${app ? 'View activity' : 'Prepare to apply'} →</button></div></div>
     </article>`;
@@ -329,10 +333,16 @@ function renderDashboard() {
     : '<div class="empty-state compact-empty"><h3>No applications yet</h3><p>Find a job near you and prepare your first application.</p><a class="outline button-link" href="#discover">Find jobs →</a></div>';
   const home = account?.profile?.location;
   $('#dash-search-text').textContent = home ? `Search restaurants and cafes near ${home} for openings posted in the last few days.` : 'Search restaurants and cafes near you for openings posted in the last few days.';
-  const missing = account ? ['availability', 'experience'].filter(key => !account.profile[key]) : [];
-  $('#dash-profile').innerHTML = missing.length
-    ? `<div class="trust-card"><span>◉</span><div><strong>Finish your profile</strong><p>Add your ${missing.join(' and ')} so they fill in your application drafts.</p><a class="text-link" href="#profile">Update profile →</a></div></div>`
-    : '';
+  $('#dash-profile').innerHTML = account ? profileCard() : '';
+}
+
+// The dashboard's profile strength card: score, level and the next step.
+function profileCard() {
+  const jobProfile = { ...emptyJobProfile(), ...(account.jobProfile || {}) };
+  const points = profileScore(jobProfile, account.profile);
+  const next = nextSection(jobProfile, account.profile);
+  const { name } = levelFor(points);
+  return `<div class="trust-card profile-score"><div class="mini-ring" style="--p:${points}"><span>${points}</span></div><div><strong>${escape(name)}</strong><p>${next ? `Next: ${escape(next.label)} (+${next.weight}). ${escape(next.tip)}` : 'Your profile is complete. Employers see you first.'}</p><a class="text-link" href="#profile">${next ? 'Continue profile →' : 'View profile →'}</a></div></div>`;
 }
 
 function renderAccount() {
@@ -341,7 +351,8 @@ function renderAccount() {
   $('#avatar').textContent = name.slice(0, 1).toUpperCase();
   $('#avatar').title = `${name} (worker)`;
   $('#top-sign-out').hidden = false;
-  $('#profile').innerHTML = renderAccountPage(account);
+  $('#profile').innerHTML = `<div class="page-heading"><div class="eyebrow"><span>✳</span> YOUR PROFILE</div><h1>My <em>profile.</em></h1><p>Fill it in once. Most hourly employers ask the same questions, so it answers them for you and lets employers find you faster.</p></div><div id="job-profile-builder"></div><div id="your-details" class="account-anchor">${renderAccountPage(account, { heading: false })}</div>`;
+  mountProfileBuilder($('#job-profile-builder'), account, jobProfile => { account = { ...account, jobProfile }; renderDashboard(); renderJobs(); });
 }
 
 function render() {
@@ -369,7 +380,8 @@ function openApply(jobId) {
   if (app) { location.hash = 'activity'; return; }
   const form = $('#apply-form');
   form.reset();
-  const fromAccount = account ? { name: account.profile.fullName, email: account.email, phone: account.profile.phone, availability: account.profile.availability, experience: account.profile.experience } : {};
+  const jobProfile = account?.jobProfile;
+  const fromAccount = account ? { name: account.profile.fullName, email: account.email, phone: account.profile.phone, availability: account.profile.availability || (jobProfile ? availabilityText(jobProfile) : ''), experience: account.profile.experience || (jobProfile ? levelText(jobProfile) : '') } : {};
   for (const field of ['name', 'email', 'phone', 'availability', 'experience']) form.elements[field].value = state.profile?.[field] || fromAccount[field] || '';
   form.elements.jobId.value = jobId;
   $('#apply-dialog').showModal();
@@ -478,6 +490,10 @@ document.addEventListener('submit', async event => {
     toast('Profile saved.');
   } catch (error) { toast(error.message); }
 });
+
+// Start the distance search from the worker's profile: their everyday distance, or the most they will travel.
+const profileRadius = account?.jobProfile ? defaultSearchRadius(account.jobProfile, [...$('#radius').options].map(option => Number(option.value) || Infinity)) : undefined;
+if (profileRadius !== undefined) $('#radius').value = Number.isFinite(profileRadius) ? String(profileRadius) : '';
 
 $('#location').addEventListener('input', renderJobs);
 $('#radius').addEventListener('change', () => { if ($('#location').value.trim()) search(); else renderJobs(); });

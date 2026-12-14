@@ -40,9 +40,10 @@ export async function loadAccount(expectedRole) {
 
 export const displayName = user => user.role === 'employer' ? user.profile.businessName : user.profile.fullName;
 
-export function renderAccountPage(user) {
+export function renderAccountPage(user, { heading = true } = {}) {
   const employer = user.role === 'employer';
-  return `<div class="page-heading"><div class="eyebrow"><span>✳</span> ${employer ? 'YOUR BUSINESS' : 'YOUR PROFILE'}</div><h1>${employer ? `Business <em>profile.</em>` : `My <em>profile.</em>`}</h1><p>${employer ? 'Keep your business details current so workers know who they are talking to.' : 'Your details fill in application drafts for you.'}</p></div>
+  const head = `<div class="page-heading"><div class="eyebrow"><span>✳</span> ${employer ? 'YOUR BUSINESS' : 'YOUR PROFILE'}</div><h1>${employer ? `Business <em>profile.</em>` : `My <em>profile.</em>`}</h1><p>${employer ? 'Keep your business details current so workers know who they are talking to.' : 'Your details fill in application drafts for you.'}</p></div>`;
+  return `${heading ? head : ''}
     <form id="profile-form" class="job-card account-form" novalidate>
       <div class="content-heading compact"><div><div class="eyebrow muted">${employer ? 'BUSINESS PROFILE' : 'WORKER PROFILE'}</div><h2>${employer ? 'Business details' : 'Your details'}</h2><p>Signed in as ${escape(user.username || user.email)}${user.google ? ' with Google' : ''} · ${escape(user.email)}</p></div></div>
       <div class="form-grid">${profileInputs(user.fields, user.profile)}</div>

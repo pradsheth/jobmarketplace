@@ -67,6 +67,17 @@ Each account has one role, and each role gets its own app with its own side navi
 
 The server enforces the split: it serves each app page only to its own role and redirects anyone else to their own dashboard (or to sign-in). The job board (`GET /api/listings`) and the job search endpoints (`/api/jobs/live`, `/api/restaurants`, `/api/geocode`) answer workers only; managing listings (`/api/listings/mine`, `POST`/`PUT`/`DELETE /api/listings`) is for employers only. The rules live in `server/pages.js`.
 
+## Worker profile
+
+Under **My profile**, workers fill in one structured profile that most hourly employers' questions can be answered from: weekly availability, hours a week, how far they will go, age band, U.S. work eligibility, roles, experience, start date and pay floor, plus optional certifications, transport and a reference. It is saved to the account on the server (`PUT /api/auth/job-profile`, workers only) a moment after each change.
+
+- A progress meter shows a score out of 100, a level, a story-style bar with one segment per section, and perks that unlock (one-tap apply, instant interview booking, stretch jobs, a badge, top of the list). The sections and weights are in `job-profile.js`.
+- **Flexible travel.** Besides an everyday distance (1 to 25 miles), a worker can turn on "Open to going farther" and set a maximum (25 to 100 miles, or any distance) and conditions such as higher pay or 30+ hours. Search starts from their distance, and jobs past the everyday distance but within the maximum are marked as stretch jobs.
+- The profile pre-fills application drafts. It never asks for an SSN, ID documents or date of birth.
+- Employers cannot see profiles yet; filtering applicants by profile needs an applicant flow that does not exist.
+
+The profile page is light at every screen size (one column on phones, a sticky score card beside the form on desktop). It has no dark theme; the rest of the app has none either.
+
 ## How it works
 
 - **Search by location and distance.** Enter a city, address, or ZIP code and pick a distance (1 to 50 miles, or any distance). Results appear in one list, nearest first, each labeled with where it came from and how old it is:

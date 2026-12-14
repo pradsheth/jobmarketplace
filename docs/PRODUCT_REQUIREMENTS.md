@@ -34,7 +34,7 @@ Not a goal for now: submitting applications on a worker's behalf. Workers apply 
 
 ## Product requirements
 
-Of 22 requirements, 20 are shipped and 2 are planned. New requirements get the next R number in the matching table.
+Of 29 requirements, 20 are shipped, 5 are in review and 4 are planned. New requirements get the next R number in the matching table.
 
 ### Scope
 
@@ -55,6 +55,20 @@ Of 22 requirements, 20 are shipped and 2 are planned. New requirements get the n
 | R8 | Show a posting once when it appears in more than one source (same employer, title and place); the live posting wins. | Shipped | [PR 7](https://github.com/pradsheth/jobmarketplace/pull/7), [PR 8](https://github.com/pradsheth/jobmarketplace/pull/8) |
 | R9 | Saved and posted results show at once; live results stream in. At most 15 businesses, 4 at a time, 20 s limit, results reused for 1 hour. | Shipped | [PR 7](https://github.com/pradsheth/jobmarketplace/pull/7) |
 | R10 | Save a live result to the worker's board with the form prefilled. | Shipped | [PR 7](https://github.com/pradsheth/jobmarketplace/pull/7) |
+
+### Worker universal profile
+
+One structured profile that answers the questions most hourly employers ask (availability, distance, age, work eligibility, roles, experience, start date), so applying is fast and employers can later filter on it.
+
+| ID | Requirement | Status | Source |
+| --- | --- | --- | --- |
+| R23 | Workers build one profile from fixed choices (no free text): a weekly availability grid, hours a week, everyday distance, age band, U.S. work eligibility, roles, experience level, start date, pay floor, certifications, transport and a reference. It is saved to their account. | In review | This PR |
+| R24 | SSN, ID documents, date of birth and criminal history are never collected in the profile; employers ask after an offer. | In review | This PR |
+| R25 | A progress meter (score out of 100, four levels, story-style section bar, perks that unlock) shows what each section does for the worker. The "time saved" claims stay hypotheses until measured; only measured numbers may be shown. | In review | This PR |
+| R26 | Flexible travel: an everyday distance (1 to 25 miles) plus an optional "open to going farther" with a maximum (25 to 100 miles or any distance) and conditions (higher pay, 30+ hours, transit, carpool, housing or shuttle). Jobs past the everyday distance but within the maximum show as "Stretch" in search. | In review | This PR |
+| R27 | The profile pre-fills the search distance and the availability and experience in application drafts. | In review | This PR |
+| R28 | Employers filter applicants on profile fields (availability, distance including willingness to travel, age eligibility, experience, role, start date, certification) and see a match score. Employers see distance, never a home address. | Planned | Needs an applicant flow; not built yet |
+| R29 | Measure the effect: time to apply, share of started profiles that reach the required sections, and employer feedback on poor-fit applicants. | Planned | Survey and pilot |
 
 ### Employer listings
 
@@ -141,6 +155,7 @@ Exit gate (proposed): 20 active employers, with the Stage 1 confirmation rate he
 
 | Date | Change |
 | --- | --- |
+| 2026-12-14 | Added the worker universal profile (R23 to R29): structured profile, progress meter and flexible travel. |
 | 2026-12-11 | PR 9 merged: R19 to R21 (separate Worker and Employer apps, server-side role guards) moved from In review to Shipped. |
 | 2026-12-11 | Added the rollout goal and plan: 10 employers, then 20, then more. |
 | 2026-12-11 | First version: description, goals and 22 requirements from PRs 1 to 9 and the user's decisions. |

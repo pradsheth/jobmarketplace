@@ -174,3 +174,28 @@ test('checks Google ID token claims', () => {
   assert.throws(() => checkIdToken(idToken({ sub: '1', email: 'a@b.co', nonce: 'other' }), ok), /nonce/);
   assert.throws(() => checkIdToken(idToken({ sub: '1', email: 'a@b.co', nonce: 'n', exp: 1 }), ok), /expired/);
 });
+
+test('workers save a structured job profile; it is validated and workers-only', async t => {
+  const { call } = await startServer(t);
+  await call('POST', '/api/auth/signup', worker);
+  assert.equal((await call('GET', '/api/auth/me')).data.user.jobProfile, null);
+  const profile = { availability: ['Mon.evening', 'Tue.evening', 'Sat.morning'], hoursPerWeek: '15-29', near: 10, farOn: true, maxMiles: 45, farIf: ['higher-pay'], age: '18-plus', workAuth: 'yes', roles: ['food'], level: 'first-job' };
+  const saved = await call('PUT', '/api/auth/job-profile', { jobProfile: { ...profile, role: 'employer' } });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.user.jobProfile.maxMiles, 45);
+  assert.equal(saved.data.user.jobProfile.role, undefined);
+  assert.equal((await call('GET', '/api/auth/me')).data.user.jobProfile.level, 'first-job', 'persists across requests');
+  const bad = await call('PUT', '/api/auth/job-profile', { jobProfile: { ...profile, near: 99 } });
+  assert.equal(bad.status, 400);
+  assert.match(bad.data.error, /Everyday distance/);
+  assert.equal((await call('GET', '/api/auth/me')).data.user.jobProfile.near, 10, 'a rejected save changes nothing');
+  await call('POST', '/api/auth/logout', {});
+  assert.equal((await call('PUT', '/api/auth/job-profile', { jobProfile: profile })).status, 401);
+});
+
+test('hiring accounts cannot save a job profile and have no jobProfile field', async t => {
+  const { call } = await startServer(t);
+  const signup = await call('POST', '/api/auth/signup', employer);
+  assert.equal('jobProfile' in signup.data.user, false);
+  assert.equal((await call('PUT', '/api/auth/job-profile', { jobProfile: {} })).status, 403);
+});

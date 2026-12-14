@@ -5,6 +5,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { AuthStore, StoreConflict } from './store.js';
 import { burnPasswordCheck, hashPassword, verifyPassword } from './passwords.js';
 import { authorizationUrl, exchangeCode, pkcePair } from './google.js';
+import { validateJobProfile } from '../../job-profile.js';
 import { PROFILE_FIELDS, normalizeEmail, normalizeUsername, validateCredentials, validateProfile, validateRole } from './validate.js';
 
 export const SESSION_COOKIE = 'shiftly_session';
@@ -16,7 +17,7 @@ const TEN_MINUTES = 10 * 60 * 1000;
 export const landingFor = user => user.role === 'employer' ? '/employer#dashboard' : '/worker#dashboard';
 
 export function publicUser(user) {
-  return { id: user.id, username: user.username, email: user.email, role: user.role, profile: user.profile, google: Boolean(user.googleSub), password: Boolean(user.passwordHash) };
+  return { id: user.id, username: user.username, email: user.email, role: user.role, profile: user.profile, ...(user.role === 'worker' ? { jobProfile: user.jobProfile || null } : {}), google: Boolean(user.googleSub), password: Boolean(user.passwordHash) };
 }
 
 export function parseCookies(header = '') {
@@ -163,6 +164,17 @@ export function createAuth({ dataDir, env = process.env, fetchImpl = fetch, log 
       const { profile, error } = validateProfile(user.role, body.profile);
       if (error) throw new HttpError(400, error);
       json(res, 200, { user: publicUser(await store.updateProfile(user.id, profile)) });
+    },
+
+    // The worker's universal job profile (availability, distance, eligibility, roles, experience...).
+    'PUT /api/auth/job-profile': async (req, res) => {
+      const user = await currentUser(req);
+      if (!user) throw new HttpError(401, 'Not signed in.');
+      if (user.role !== 'worker') throw new HttpError(403, 'Job profiles are for worker accounts.');
+      const body = await readJson(req);
+      const { jobProfile, error } = validateJobProfile(body.jobProfile);
+      if (error) throw new HttpError(400, error);
+      json(res, 200, { user: publicUser(await store.updateJobProfile(user.id, jobProfile)) });
     },
 
     'GET /api/auth/pending': async (req, res) => {
