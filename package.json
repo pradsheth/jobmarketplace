@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node src/server/main.js",
     "start:static": "python3 -m http.server 3000 --bind 127.0.0.1",
-    "test": "node --test"
+    "test": "node --test",
+    "seed": "node scripts/seed/index.js"
   }
 }
