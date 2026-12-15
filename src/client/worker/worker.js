@@ -1,8 +1,8 @@
 import { ageText, daysAgo, rankJobs, safeUrl } from '../../shared/core.js';
-import { displayName, loadAccount, renderAccountPage, saveProfile, signOut } from '../shared/account.js';
-import { $, escape, showPage, toast, today } from '../shared/ui.js';
+import { displayName, loadAccount, signOut } from '../shared/account.js';
+import { $, escape, showPage, today } from '../shared/ui.js';
 import { defaultSearchRadius, emptyJobProfile, levelFor, nextSection, reach, score as profileScore } from '../../shared/job-profile.js';
-import { mountProfileBuilder } from './profile-builder.js';
+import { mountProfilePage } from './profile-page.js';
 import { cardActions, mountHiring, myApplications, savedFrom, setAccount, setListings, stageLabel } from './worker-hiring.js';
 
 // The worker app: dashboard, job search, applications and profile. Every job comes from a listing an
@@ -134,14 +134,20 @@ function profileCard() {
   return `<div class="trust-card profile-score"><div class="mini-ring" style="--p:${points}"><span>${points}</span></div><div><strong>${escape(name)}</strong><p>${next ? `Next: ${escape(next.label)} (+${next.weight}). ${escape(next.tip)}` : 'Your profile is complete. Employers see you first.'}</p><a class="text-link" href="#profile">${next ? 'Continue profile →' : 'View profile →'}</a></div></div>`;
 }
 
-function renderAccount() {
-  if (!account) return;
+function renderAvatar() {
   const name = displayName(account) || account.username || account.email;
   $('#avatar').textContent = name.slice(0, 1).toUpperCase();
   $('#avatar').title = `${name} (job seeker)`;
   $('#top-sign-out').hidden = false;
-  $('#profile').innerHTML = `<div class="page-heading"><div class="eyebrow"><span>✳</span> YOUR PROFILE</div><h1>My <em>profile.</em></h1><p>Fill it in once. Most hourly employers ask the same questions, so it answers them for you and lets employers find you faster.</p></div><div id="job-profile-builder"></div><div id="your-details" class="account-anchor">${renderAccountPage(account, { heading: false })}</div>`;
-  mountProfileBuilder($('#job-profile-builder'), account, jobProfile => { account = { ...account, jobProfile }; setAccount(account); renderDashboard(); renderJobs(); });
+}
+
+function renderAccount() {
+  if (!account) return;
+  renderAvatar();
+  mountProfilePage($('#profile'), account, {
+    onJobProfile: jobProfile => { account = { ...account, jobProfile }; setAccount(account); renderDashboard(); renderJobs(); },
+    onAccount: user => { account = user; setAccount(account); renderAvatar(); renderDashboard(); renderJobs(); }
+  });
 }
 
 function render() {
@@ -157,20 +163,6 @@ function navigate() {
 document.addEventListener('click', event => {
   if (event.target.closest('#sign-out, #top-sign-out')) signOut();
 });
-document.addEventListener('submit', async event => {
-  if (event.target.id !== 'profile-form') return;
-  event.preventDefault();
-  const form = event.target;
-  if (!form.reportValidity()) return;
-  try {
-    account = { ...account, ...(await saveProfile(form)) };
-    setAccount(account);
-    renderAccount();
-    renderDashboard();
-    toast('Profile saved.');
-  } catch (error) { toast(error.message); }
-});
-
 // Start the distance search from the worker's profile: their everyday distance, or the most they will travel.
 const profileRadius = account?.jobProfile ? defaultSearchRadius(account.jobProfile, [...$('#radius').options].map(option => Number(option.value) || Infinity)) : undefined;
 if (profileRadius !== undefined) $('#radius').value = Number.isFinite(profileRadius) ? String(profileRadius) : '';
