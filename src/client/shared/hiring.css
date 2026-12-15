@@ -106,3 +106,15 @@ dialog.sheet{width:min(560px,calc(100% - 24px));max-height:92vh;padding:0;overfl
 .check-text{flex:1;min-width:0;display:grid;gap:2px}.check-text b{font-size:var(--fs-base)}.check-text small{font-size:var(--fs-sm);color:var(--text-muted)}
 .check-steps li.done .check-text b{color:var(--text-muted);text-decoration:line-through}
 .check-steps li:not(.done):not(.current) .check-text b{color:var(--text-2)}
+
+/* create listing: inline hints and errors */
+.hint-line{font-size:var(--fs-sm);color:var(--hf-muted);margin:8px 0 0;line-height:1.45}
+.field-error{display:block;color:var(--hf-warn);font-size:var(--fs-sm);font-weight:var(--fw-semibold);margin-top:6px}
+.form-grid input.invalid{border-color:var(--hf-warn);box-shadow:0 0 0 2px var(--accent-soft)}
+.chip.on:hover{border-color:var(--primary)}
+.acc>summary::after{content:"Change";font-size:var(--fs-sm);font-weight:var(--fw-semibold);color:var(--nh-coral-text);transform:none;white-space:nowrap}.acc[open]>summary::after{content:"Close";transform:none}
+.acc .form-grid{align-items:start}.acc .form-grid label{font-size:var(--fs-sm)}.acc .form-grid .lbl{font-weight:var(--fw-semibold);color:var(--hf-ink)}.acc .form-grid .lbl em{font-style:normal;font-weight:400;color:var(--hf-muted)}.acc .form-grid input{font-size:var(--fs-base)}.acc .stepper{min-height:44px}
+.quick{border-color:var(--nh-coral);background:linear-gradient(160deg,var(--accent-soft),var(--hf-card) 60%)}.quick h3{display:flex;gap:10px;align-items:center}
+.quick-n{width:26px;height:26px;border-radius:50%;background:var(--nh-coral);color:var(--on-accent);display:grid;place-items:center;font-size:var(--fs-sm);flex:none}
+.quick textarea{margin-top:4px}.text-button.file-button{cursor:pointer}.listening{animation:pulse 1.2s infinite}@keyframes pulse{50%{opacity:.7}}
+@media(prefers-reduced-motion:reduce){.listening{animation:none}}
