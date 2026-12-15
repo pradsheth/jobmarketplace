@@ -15,6 +15,7 @@ import { HttpError } from '../auth/index.js';
 import { MAX_OPENINGS, MAX_SLOTS, STATUSES, defaultHiring, validateHiring } from '../../shared/hiring.js';
 import { findPositions as readCareersPage, refuseUrl } from '../careers-import.js';
 import { ListingStore } from './store.js';
+import { employerKey } from '../story/key.js';
 
 export const MAX_AGE_DAYS = 30;
 const FIELDS = [['title', 100, true], ['location', 160, true], ['details', 100, false], ['url', 300, false], ['contact', 160, true]];
@@ -75,6 +76,7 @@ const publicListing = listing => ({
   id: listing.id,
   title: listing.title,
   employer: listing.employer,
+  employerKey: employerKey(listing.employerId),
   location: listing.location,
   details: listing.details,
   url: listing.url,

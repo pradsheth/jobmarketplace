@@ -24,7 +24,7 @@ const cardHtml = (entry, ctx) => {
     <span class="qm-stamp save" aria-hidden="true">SAVE</span><span class="qm-stamp skip" aria-hidden="true">SKIP</span>
     <div class="qm-top">${matchPill(match, false)}<span class="qm-pay">${escape(job.details || 'Pay not listed')}</span></div>
     <div class="qm-logo" aria-hidden="true">${escape(job.employer.slice(0, 1).toUpperCase())}</div>
-    <h3>${escape(job.title)}</h3><p class="qm-employer">${escape(job.employer)}</p>
+    <h3>${escape(job.title)}</h3><p class="qm-employer">${escape(job.employer)}</p>${ctx.taglineOf?.(job) ? `<p class="qm-tagline">${escape(ctx.taglineOf(job))}</p>` : ''}
     <p class="qm-where">⌖ ${escape(job.location)}${job.distanceMiles != null ? ` · ${escape(ctx.formatMiles(job.distanceMiles))} away` : ''}</p>
     <ul class="qm-why">${match.reasons.filter(reason => reason.ok !== false).slice(0, 4).map(reason => `<li><span aria-hidden="true">${reason.ok ? '✓' : '•'}</span> ${escape(reason.text)}</li>`).join('')}</ul>
     <div class="qm-actions"><button type="button" class="qm-skip" data-quick="skip" data-id="${id}"><span aria-hidden="true">✕</span> Skip</button><button type="button" class="qm-save" data-hire="interest" data-id="${id}"><span aria-hidden="true">♥</span> Save</button><button type="button" class="qm-apply" data-hire="apply" data-id="${id}">Apply ⚡</button></div></article>`;

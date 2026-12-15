@@ -10,6 +10,7 @@ import { API_ROLES, apiAccess, routePage } from './pages.js';
 import { createGeocoder, NOMINATIM_URL } from './geocode.js';
 import { createListings } from './listings/index.js';
 import { createApplications } from './applications/index.js';
+import { createStory } from './story/index.js';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const srcDir = join(root, 'src');
@@ -28,6 +29,8 @@ const log = message => console.log(message);
 const auth = createAuth({ dataDir: process.env.DATA_DIR || join(root, 'data'), log });
 const listings = createListings({ dataDir: process.env.DATA_DIR || join(root, 'data'), auth, geocode, log });
 const applications = createApplications({ dataDir: process.env.DATA_DIR || join(root, 'data'), auth, listings, geocode, log });
+const story = createStory({ auth, log });
+if (!process.env.ANTHROPIC_API_KEY) log('Story writer: no ANTHROPIC_API_KEY, so employers get the plain-rules draft. Set it to have Claude write the story (see README).');
 if (!auth.google) log('Google sign-in is off: set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to turn it on (see README).');
 
 function send(res, status, body, type = 'application/json') {
@@ -55,6 +58,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (await auth.handle(req, res, url)) return;
   if (await applications.handle(req, res, url)) return;
+  if (await story.handle(req, res, url)) return;
   if (await listings.handle(req, res, url)) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') { send(res, 405, { error: 'Method not allowed' }); return; }
   const page = routePage(url.pathname, await auth.currentUser(req));

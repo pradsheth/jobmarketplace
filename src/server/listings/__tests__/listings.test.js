@@ -62,6 +62,7 @@ test('employers post listings that every signed-in worker sees, with coordinates
   assert.equal(seen.status, 200);
   assert.deepEqual(seen.body.listings.map(item => [item.title, item.employer, item.contact]), [['Line cook', "Joe's Tacos", 'Call 512-555-0100']]);
   assert.equal(seen.body.listings[0].employerId, undefined);
+  assert.match(seen.body.listings[0].employerKey, /^[\w-]{22}$/);
   const stored = JSON.parse(await readFile(join(app.dataDir, 'listings.json'), 'utf8'));
   assert.equal(stored.listings.length, 1);
 });

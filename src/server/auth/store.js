@@ -88,6 +88,16 @@ export class AuthStore {
     });
   }
 
+  updateStory(id, story) {
+    return this.#write(data => {
+      const user = data.users.find(item => item.id === id);
+      if (!user) return null;
+      user.story = story;
+      user.updatedAt = new Date().toISOString();
+      return user;
+    });
+  }
+
   // Sessions: the browser holds a random token; only its SHA-256 hash is stored.
   createSession(userId) {
     const token = randomBytes(32).toString('base64url');
