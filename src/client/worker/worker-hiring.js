@@ -3,7 +3,7 @@
 // (see server/applications), unlike the saved-jobs board on this device.
 import { $, escape, toast } from '../shared/ui.js';
 import { canApply } from '../../shared/job-profile.js';
-import { savedJobs } from '../../shared/hiring.js';
+import { appliedApplications, savedJobs } from '../../shared/hiring.js';
 
 let account = null;
 let onChange = () => {};
@@ -65,12 +65,14 @@ function renderInbox() {
   const unread = applications.reduce((total, item) => total + item.unread, 0);
   const badge = $('#nav-inbox');
   if (badge) { badge.hidden = !unread; badge.textContent = unread; }
+  // Applications are the jobs you have applied to; saved and invited jobs stay in Saved until you apply.
+  const sent = appliedApplications(applications);
   $('#inbox').innerHTML = `<div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>HIRING ON NEXTHOUR</div><h1>Your <em>applications.</em></h1><p>Employers write to you here, and you can book interviews. Nobody shares a phone number.</p></div>` +
-    (applications.length ? `<div class="jobs">${applications.map(app => `<article class="job-card ${app.listingStatus === 'live' ? '' : 'inactive'}"><div class="job-top"><div class="job-title"><div class="company-name">${escape(app.employer)}</div><h3>${escape(app.title)}</h3></div><span class="source-tag ${STAGE[app.stage][1]}">${escape(STAGE[app.stage][0])}</span></div>
+    (sent.length ? `<div class="jobs">${sent.map(app => `<article class="job-card ${app.listingStatus === 'live' ? '' : 'inactive'}"><div class="job-top"><div class="job-title"><div class="company-name">${escape(app.employer)}</div><h3>${escape(app.title)}</h3></div><span class="source-tag ${STAGE[app.stage][1]}">${escape(STAGE[app.stage][0])}</span></div>
       ${app.interview ? `<div class="job-meta"><span>🗓️ Interview ${escape(slotText(app.interview.slot))}</span></div>` : ''}
       ${app.lastMessage ? `<div class="verification"><strong>${app.lastMessage.from === 'employer' ? 'From the employer' : 'You wrote'}</strong><span>${escape(app.lastMessage.text.slice(0, 160))}</span></div>` : ''}
       <div class="job-bottom"><span>${app.listingStatus === 'live' ? 'Listing is open' : 'Listing is no longer open'}</span><div><button class="small-primary" data-hire="open" data-app="${escape(app.id)}">${app.unread ? `Open (${app.unread} new)` : 'Open'} →</button></div></div></article>`).join('')}</div>`
-      : '<div class="empty-state"><div class="empty-icon">✉</div><h3>No applications yet</h3><p>Tap Interested or Apply on a listing in Find jobs. You hear back here.</p><a class="outline button-link" href="#discover">Find jobs →</a></div>');
+      : '<div class="empty-state"><div class="empty-icon">✉</div><h3>No applications yet</h3><p>Apply to a job and it shows up here with its status. You hear back here too.</p><a class="outline button-link" href="#discover">Find jobs →</a> <a class="outline button-link" href="#saved">See saved jobs</a></div>');
 }
 
 function slotText(slot) {

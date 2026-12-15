@@ -4,7 +4,6 @@ import { $, escape, showPage, today } from '../shared/ui.js';
 import { defaultSearchRadius, reach } from '../../shared/job-profile.js';
 import { profileCompleteness } from '../../shared/profile-summary.js';
 import { mountProfilePage } from './profile-page.js';
-import { appliedApplications } from '../../shared/hiring.js';
 import { cardActions, mountHiring, myApplications, savedFrom, setAccount, setListings, stageLabel } from './worker-hiring.js';
 import { activityFeed } from '../../shared/activity.js';
 import { bindSwipe, quickHtml, quickQueue, resetSkipped, skip, skippedIds } from './quick-match.js';
@@ -41,15 +40,15 @@ async function loadPosted() {
 }
 
 let shownJobs = [];
-// The Jobs view, taken from the URL (#discover, #discover/saved, #discover/applied) so the left menu, the chips and
-// the back button agree. 'saved' is the existing Interested state; 'applied' is every application past Saved.
+// The job list shows either every open job (#discover) or the jobs saved for later (#saved), taken from the URL so the
+// left menu and the back button agree. Applications past Saved live on their own page (#inbox), never in this list.
 let jobFilter = 'all';
-const VIEWS = { all: '#discover', saved: '#discover/saved', applied: '#discover/applied' };
-const viewFromHash = () => { const [page, view] = location.hash.slice(1).split('/'); return page === 'discover' && view in VIEWS ? view : 'all'; };
+const viewFromHash = () => location.hash.slice(1).split('/')[0] === 'saved' ? 'saved' : 'all';
+// Links from before the menu was simplified still land in the right place.
+const LEGACY = { '#discover/saved': '#saved', '#discover/applied': '#inbox' };
 
 const EMPTY = {
-  saved: ['♡', 'Nothing saved yet', 'Tap Interested on a job to keep it here. Employers can then invite you to apply.'],
-  applied: ['✓', 'No applications yet', 'Jobs you apply to show up here with their status, even after the listing closes.']
+  saved: ['♡', 'Nothing saved yet', 'Tap Interested on a job to keep it here. Employers can then invite you to apply.']
 };
 // Which job is open in the detail panel (desktop) or sheet (phones). Defaults to the first in the list on desktop.
 let selectedId = null;
@@ -74,24 +73,17 @@ function renderJobs() {
   const query = location.toLocaleLowerCase();
   const here = posted.filter(job => !query || (origin && Number.isFinite(job.lat)) || job.location.toLocaleLowerCase().includes(query));
   const saved = savedFrom(posted);
-  const applied = appliedApplications(myApplications());
   // A saved job stays in Saved even when it is outside the distance or area typed above.
-  if (jobFilter === 'applied') entries = applied.map(app => { const job = posted.find(item => item.id === app.listingId); return job ? entryOf(job) : entryOf(null, app); });
-  else entries = (jobFilter === 'saved' ? rankJobs(saved, { origin }) : rankJobs(here, { origin, radiusMiles: selectedRadius() })).map(job => entryOf(job));
+  entries = (jobFilter === 'saved' ? rankJobs(saved, { origin }) : rankJobs(here, { origin, radiusMiles: selectedRadius() })).map(job => entryOf(job));
   const matching = entries.some(entry => entry.match);
   if (jobFilter === 'all' && sortBy === 'match' && matching) entries.sort((a, b) => (a.match.tier === 'nofit') - (b.match.tier === 'nofit') || b.match.score - a.match.score);
   else if (jobFilter === 'all' && sortBy === 'new') entries.sort((a, b) => (b.job.datePosted || '').localeCompare(a.job.datePosted || ''));
   shownJobs = entries.map(entry => entry.job || entry.app);
-  $('#saved-chip').textContent = `♥ Saved (${saved.length})`;
-  $('#applied-chip').textContent = `✓ Applied (${applied.length})`;
-  $('#nav-saved').textContent = saved.length;
-  $('#nav-applied').textContent = applied.length;
-  $('#filter-row').querySelectorAll('[data-filter]').forEach(chip => { const on = chip.dataset.filter === jobFilter; chip.classList.toggle('on', on); chip.setAttribute('aria-pressed', String(on)); });
-  document.querySelectorAll('.nav-sublink').forEach(link => link.classList.toggle('active', link.dataset.view === jobFilter));
+  $('#discover').classList.toggle('is-saved', jobFilter === 'saved');
   $('#area-fields').hidden = jobFilter !== 'all';
   $('#sort-field').hidden = jobFilter !== 'all' || !matching;
   $('#sort').value = sortBy;
-  $('#jobs-heading').textContent = { all: 'Jobs near you', saved: 'Saved for later', applied: 'Your applications' }[jobFilter];
+  $('#jobs-heading').textContent = { all: 'Jobs near you', saved: 'Saved for later' }[jobFilter];
   $('#job-count').textContent = `${entries.length} ${entries.length === 1 ? 'job' : 'jobs'}`;
   $('#search-status').hidden = !(jobFilter === 'all' && location && searchStatus);
   $('#search-status').textContent = location ? searchStatus : '';
@@ -110,7 +102,7 @@ function renderJobs() {
   $('#jobs').innerHTML = entries.length ? entries.map(entry => jobRow(entry, entry.id === selectedId, rowCtx)).join('')
     : `<div class="empty-state"><div class="empty-icon">${icon}</div><h3>${heading}</h3><p>${text}</p>${jobFilter === 'all' ? '' : '<a class="outline button-link" href="#discover">Find jobs →</a>'}</div>`;
   const strong = entries.filter(entry => entry.match && ['great', 'good'].includes(entry.match.tier)).length;
-  $('#home-sub').textContent = jobFilter !== 'all' ? 'Your saved jobs and applications, all in one place.' : `${entries.length} open ${entries.length === 1 ? 'job' : 'jobs'}${origin || !location ? ' near you' : ''}${strong ? `, ${strong} that fit you well` : ''}. Pick one to see why it matches.`;
+  $('#home-sub').textContent = jobFilter !== 'all' ? 'Jobs you saved and jobs employers invited you to. Applications are under Applications.' : `${entries.length} open ${entries.length === 1 ? 'job' : 'jobs'}${origin || !location ? ' near you' : ''}${strong ? `, ${strong} that fit you well` : ''}. Pick one to see why it matches.`;
   renderDetail();
   renderDashboard(); // the activity feed counts new matches, so it follows the list
 }
@@ -175,6 +167,7 @@ function search() {
 }
 
 const PAGES = { discover: 'Jobs', inbox: 'Applications', profile: 'My profile' };
+const NAV_TITLES = { saved: 'Saved' };
 
 // The top of the Jobs page: a greeting, what needs attention (interviews and new messages), and the profile nudge.
 function renderDashboard() {
@@ -218,9 +211,12 @@ function render() {
 }
 
 function navigate() {
+  const legacy = LEGACY[location.hash];
+  if (legacy) { location.replace(legacy); return; }
   const view = viewFromHash();
   if (view !== jobFilter) { jobFilter = view; renderJobs(); }
-  showPage(PAGES, location.hash.slice(1).split('/')[0]);
+  const page = location.hash.slice(1).split('/')[0];
+  if (page === 'saved') { showPage(PAGES, 'discover', 'saved'); $('#breadcrumb').textContent = NAV_TITLES.saved; } else showPage(PAGES, page);
 }
 
 document.addEventListener('click', event => {
@@ -243,11 +239,6 @@ document.addEventListener('click', event => {
 });
 $('#sort').addEventListener('change', () => { sortBy = $('#sort').value; renderJobs(); });
 wide.addEventListener('change', () => { selectedId = null; picked = false; renderJobs(); });
-$('#filter-row').addEventListener('click', event => {
-  const chip = event.target.closest('[data-filter]');
-  if (!chip) return;
-  location.hash = VIEWS[chip.dataset.filter];
-});
 $('#location').addEventListener('input', renderJobs);
 $('#radius').addEventListener('change', () => { if ($('#location').value.trim()) search(); else renderJobs(); });
 $('#search-button').addEventListener('click', search);

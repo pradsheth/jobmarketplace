@@ -23,13 +23,8 @@
     <aside class="sidebar">
       <a class="brand" href="#discover" aria-label="NextHour home"><img class="brand-logo" src="/client/shared/logo.svg" alt=""><span>Next<span class="brand-hour">Hour</span></span></a>
       <nav aria-label="Main navigation">
-        <div class="nav-group">
-          <a class="nav-link active" href="#discover" data-page="discover"><span>⌕</span> <span class="nav-label">Jobs</span></a>
-          <div class="nav-sub" aria-label="Jobs by what you did">
-            <a class="nav-sublink" href="#discover/saved" data-view="saved">Saved <b id="nav-saved">0</b></a>
-            <a class="nav-sublink" href="#discover/applied" data-view="applied">Applied <b id="nav-applied">0</b></a>
-          </div>
-        </div>
+        <a class="nav-link active" href="#discover" data-page="discover"><span>⌕</span> <span class="nav-label">Jobs</span></a>
+        <a class="nav-link" href="#saved" data-page="saved"><span>♡</span> <span class="nav-label">Saved</span></a>
         <a class="nav-link" href="#inbox" data-page="inbox"><span>✉</span> <span class="nav-label">Applications</span> <b id="nav-inbox" hidden>0</b></a>
         <a class="nav-link" href="#profile" data-page="profile"><span>◉</span> <span class="nav-label">My profile</span></a>
       </nav>
@@ -56,7 +51,7 @@
             <label class="bar-field radius-field" for="radius"><span>◎ Distance</span><select id="radius"><option value="1">Within 1 mile</option><option value="3">Within 3 miles</option><option value="5">Within 5 miles</option><option value="10" selected>Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option><option value="">Any distance</option></select></label>
             <button class="primary" id="search-button">Update <span>→</span></button>
           </div>
-          <div class="bar-row"><div id="filter-row" class="chip-row filter-row" role="group" aria-label="Show jobs"><button type="button" class="chip on" data-filter="all" aria-pressed="true">All jobs</button><button type="button" class="chip" id="saved-chip" data-filter="saved" aria-pressed="false">♥ Saved (0)</button><button type="button" class="chip" id="applied-chip" data-filter="applied" aria-pressed="false">✓ Applied (0)</button></div>
+          <div class="bar-row">
             <label class="bar-field sort-field" id="sort-field" for="sort" hidden><span>Sort</span><select id="sort"><option value="match">Best match</option><option value="near">Nearest</option><option value="new">Newest</option></select></label></div>
         </div>
 
