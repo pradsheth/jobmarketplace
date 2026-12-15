@@ -106,7 +106,7 @@ function renderDashboard() {
 
   $('#dashboard').innerHTML = `<div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>YOUR HIRING DASHBOARD</div><h1>${name ? `${escape(name)} <em>hiring.</em>` : 'Your <em>hiring.</em>'}</h1><p>${onboarding && !anyAction ? 'Welcome. Here is how to make your first hire.' : anyAction ? 'Your next steps, most urgent first.' : 'You are all caught up.'}</p></div>
     ${!loaded ? '<div class="card"><p>Loading…</p></div>' : `${confirm}${storyNudge}${anyAction ? board + checklist : checklist + board}
-    ${myListings.length ? `<div class="mini-summary">${link('#listings/live', live.length, 'live')}${drafts.length ? link('#listings/drafts', drafts.length, `draft${drafts.length === 1 ? '' : 's'}`) : ''}${closed.length ? link('#listings/closed', closed.length, 'closed') : ''}${hiredListings.length ? link('#listings/hired', hiredListings.length, 'hired') : ''}</div>` : ''}`}`;
+    ${myListings.length ? `<div class="mini-summary">${link('#listings/live', live.length, 'live listing' + (live.length === 1 ? '' : 's'))}${drafts.length ? link('#listings/drafts', drafts.length, `draft${drafts.length === 1 ? '' : 's'} to review`) : ''}${closed.length ? link('#listings/closed', closed.length, 'closed') : ''}${hiredListings.length ? link('#listings/hired', hiredListings.length, 'filled') : ''}</div>` : ''}`}`;
 }
 
 /* ---------- listings ---------- */
@@ -123,10 +123,10 @@ const lifecycleOf = item => {
   return stateOf(item) === 'hidden' ? 'closed' : 'live';
 };
 const VIEWS = {
-  live: ['Live', 'JOB SEEKERS CAN SEE THESE', 'Job seekers search these on NextHour. A live listing stays visible for ' + MAX_SAVED_AGE_DAYS + ' days after you last confirmed it.', 'No live listings yet'],
-  drafts: ['Drafts', 'READY TO REVIEW', 'Saved but not posted. Review each one and post it.', 'No drafts'],
-  closed: ['Closed', 'OFF THE JOB BOARD', 'Closed by you, or expired after ' + MAX_SAVED_AGE_DAYS + ' days without being confirmed. Click a title to edit, or reopen one when you are hiring again.', 'No closed listings'],
-  hired: ['Hired', 'EVERY OPENING FILLED', 'You hired for every opening. Reopen one to hire again.', 'No filled listings yet']
+  live: ['Live', 'JOB SEEKERS CAN SEE THESE', 'Job seekers search these on NextHour. A live listing stays visible for ' + MAX_SAVED_AGE_DAYS + ' days after you last confirmed it.', 'No live listings yet', 'Post your first listing and job seekers near you see it right away. It takes about a minute.'],
+  drafts: ['Draft', 'READY TO REVIEW', 'Saved but not posted. Review each one and post it.', 'No drafts waiting', 'Positions you bring in from your careers page land here for a quick review before anyone sees them.'],
+  closed: ['Closed', 'OFF THE JOB BOARD', 'Closed by you, or expired after ' + MAX_SAVED_AGE_DAYS + ' days without being confirmed. Click a title to edit, or reopen one when you are hiring again.', 'No closed listings', 'A listing you close, or one that expires, moves here. You can reopen it any time.'],
+  hired: ['Hired', 'EVERY OPENING FILLED', 'You hired for every opening. Reopen one to hire again.', 'No filled listings yet', 'When you have hired for every opening on a listing, it moves here.']
 };
 const VIEW_OF = { live: 'live', drafts: 'draft', closed: 'closed', hired: 'hired' };
 const VIEW_ALIAS = { open: 'live', ended: 'hired' };
@@ -151,9 +151,9 @@ function listingRow(item) {
   const percent = Math.min(100, Math.round(counts.hired / item.openings * 100));
   const open = life === 'live';
   const activity = life === 'draft' ? '<span class="lst-dim">Not posted yet</span>'
-    : [counts.waiting && open ? `<b class="lst-alert">${counts.waiting}</b> waiting` : '', `<b>${counts.applied}</b> applied`, counts.matches && open ? `<b>${counts.matches}</b> match${counts.matches === 1 ? "" : "es"}` : ''].filter(Boolean).join('<i>·</i>');
+    : [counts.waiting && open ? `<b class="lst-alert">${counts.waiting}</b> waiting` : '', `<b>${counts.applied}</b> applied`, counts.matches && open ? `<b>${counts.matches}</b> to invite` : ''].filter(Boolean).join('<i>·</i>');
   const primary = life === 'draft' ? `<a class="small-primary" href="#new/${id}">Review and post</a>`
-    : life === 'live' ? `<a class="small-primary" href="#listing/${id}">Open</a>`
+    : life === 'live' ? `<a class="small-primary" href="#listing/${id}">View applicants</a>`
     : `<a class="small-primary" href="#edit/${id}/reopen">Reopen</a>`;
   const titleHref = life === 'draft' ? `#new/${id}` : life === 'live' ? `#listing/${id}` : `#edit/${id}`;
   const more = [
@@ -171,7 +171,7 @@ function listingRow(item) {
 }
 
 function renderListings() {
-  const [title, eyebrow, blurb, empty] = VIEWS[listingsView];
+  const [title, eyebrow, blurb, empty, emptyHint] = VIEWS[listingsView];
   const byView = Object.fromEntries(Object.keys(VIEWS).map(view => [view, myListings.filter(item => lifecycleOf(item) === VIEW_OF[view])]));
   const shown = byView[listingsView];
   for (const view of Object.keys(VIEWS)) { const badge = $(`#nav-${view}`); if (badge) badge.textContent = byView[view].length; }
@@ -180,7 +180,7 @@ function renderListings() {
   $('#listings').innerHTML = `<div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>${eyebrow}</div><h1>${title} <em>listings.</em></h1><p>${blurb}</p></div>` +
     (listingsView === 'live' && loaded && !hideBanner() ? '<div class="banner accent"><span>🌐</span><div><b>Already list jobs on your careers page?</b><small>Bring those open positions in as drafts. No retyping.</small></div><a class="small-primary" href="#new" data-action="careers">Bring them in</a><button class="x" data-action="hide-banner" aria-label="Dismiss">×</button></div>' : '') +
     (shown.length ? `<div class="lst-table card" role="list"><div class="lst-head" aria-hidden="true"><span>Listing</span><span>Status</span><span>Hired</span><span>Activity</span><span></span></div>${rows.map(listingRow).join('')}</div>${shown.length > rows.length ? `<p class="lst-more-row"><button class="outline" data-action="show-more">Show ${Math.min(PAGE_SIZE, shown.length - rows.length)} more (${shown.length - rows.length} left)</button></p>` : ''}`
-      : `<div class="empty-state"><div class="empty-icon">▤</div><h3>${loaded ? empty : 'Loading your listings…'}</h3>${listingsView === 'live' && loaded ? '<p>Use Post a listing in the menu to add an opening.</p>' : ''}</div>`);
+      : `<div class="empty-state"><div class="empty-icon">▤</div><h3>${loaded ? empty : 'Loading your listings…'}</h3>${loaded ? `<p>${emptyHint}</p><p><a class="small-primary" href="#new">Post a listing</a></p>` : ''}</div>`);
 }
 
 function renderMessages() {
