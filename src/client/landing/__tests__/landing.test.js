@@ -13,9 +13,13 @@ test('every call to action leads into the existing sign-up or login page', () =>
   for (const tag of ctas) assert.match(tag, /href="\/(signup|login)"/);
 });
 
-test('it highlights profile and matching, interviews and messaging', () => {
-  for (const id of ['feature-profile', 'feature-interviews', 'feature-messages']) assert.match(html, new RegExp(`id="${id}"`));
-  assert.equal((html.match(/class="lp-card"/g) || []).length, 3);
+test('it explains the four real steps: profile, matches, one-tap apply, interviews and tracking', () => {
+  for (const id of ['feature-profile', 'feature-matches', 'feature-apply', 'feature-track']) assert.match(html, new RegExp(`id="${id}"`));
+  assert.equal((html.match(/class="lp-card"/g) || []).length, 4);
+});
+
+test('the old vague headline is gone', () => {
+  assert.doesNotMatch(html, /Everything between/);
 });
 
 test('it follows the typography and color system: tokens only, dark theme loaded', () => {
