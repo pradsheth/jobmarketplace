@@ -10,7 +10,7 @@ export const READY_WITHIN_DAYS = 3;
 // A worker who can cover this many of the listing's shifts counts as a full shift match.
 export const SHIFTS_FOR_FULL_FIT = 5;
 // Shown wherever a listing welcomes workers under 18. A reminder only: the app does not enforce hour limits.
-export const MINOR_HOURS_NOTE = 'Workers under 18 have legal limits on hours and tasks that vary by state. Check yours before you schedule them.';
+export const MINOR_HOURS_NOTE = 'Job seekers under 18 have legal limits on hours and tasks that vary by state. Check yours before you schedule them.';
 
 // A worker is suggested to an employer as a match when they meet every must-have and score above this. Anyone at or below it is kept behind a "lower matches" action.
 export const MIN_MATCH_SCORE = 50;

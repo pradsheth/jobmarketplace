@@ -35,6 +35,6 @@ export function apiAccess(pathname, user) {
   const role = API_ROLES[pathname];
   if (!role) return null;
   if (!user) return { status: 401, error: 'Sign in first.' };
-  if (user.role !== role) return { status: 403, error: role === 'worker' ? 'Job search is for worker accounts.' : 'This is for hiring accounts.' };
+  if (user.role !== role) return { status: 403, error: role === 'worker' ? 'Job search is for job seeker accounts.' : 'This is for hiring accounts.' };
   return null;
 }

@@ -12,7 +12,7 @@ The layout follows the conventions of Meta's open-source web projects (Docusauru
 src/
   client/            Browser code, served to the browser as /client/...
     worker/          Worker app: page, scripts, profile builder, applications inbox (floating nav from shared/app-nav.css)
-    employer/        Employer app: nav extras (employer-nav.css), attention dashboard, Job listings lifecycle views (drafts, live, closed, ended), create listing, candidate pipeline, matching candidates
+    employer/        Employer app: nav extras (employer-nav.css), attention dashboard, Job listings lifecycle views (drafts, live, closed, hired), create listing, candidate pipeline, matching candidates
     landing/         Public home page for job seekers (landing.html, landing.css); its CTAs go to /signup and /login
     auth/            Sign-in and sign-up pages
     shared/          Used by more than one app: ui, account, styles, app-nav.css (floating nav), hiring.css, dark.css, logo
