@@ -29,7 +29,7 @@ export function activityFeed({ applications = [], matches = [], today, limit = 4
   }
   items.sort((a, b) => a.sort.localeCompare(b.sort));
   for (const app of applications.filter(item => item.unread)) items.push({ id: `message:${app.id}`, icon: '✉️', tone: 'hot', text: `${app.employer} sent ${app.unread === 1 ? 'a message' : `${app.unread} messages`} about ${app.title}`, href: '#inbox' });
-  for (const app of applications.filter(item => item.stage === 'invited')) items.push({ id: `invite:${app.id}`, icon: '💌', tone: 'good', text: `${app.employer} invited you to apply for ${app.title}`, href: '#discover/saved' });
+  for (const app of applications.filter(item => item.stage === 'invited')) items.push({ id: `invite:${app.id}`, icon: '💌', tone: 'good', text: `${app.employer} invited you to apply for ${app.title}`, href: '#saved' });
   const yesterday = addDaysIso(today, -1);
   const fresh = matches.filter(({ job, match }) => match && (match.tier === 'great' || match.tier === 'good') && (job.datePosted || '') >= yesterday && !applications.some(app => app.listingId === job.id));
   if (fresh.length) items.push({ id: 'new-matches', icon: '⚡', tone: 'good', text: `${fresh.length} new ${fresh.length === 1 ? 'match' : 'matches'} since yesterday`, href: '#discover' });

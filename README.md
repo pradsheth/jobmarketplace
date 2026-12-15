@@ -11,7 +11,7 @@ The layout follows the conventions of Meta's open-source web projects (Docusauru
 ```
 src/
   client/            Browser code, served to the browser as /client/...
-    worker/          Job seeker app: page, scripts, profile page (profile-page.js, profile-fields.js, profile.css), applications inbox, first sign-in onboarding (worker-onboarding.js, onboarding.css). quick-match.js (card stack with swipe, save, skip and one-tap apply; choice between Quick match and See all matches is remembered) and an activity feed. job-views.js and jobs.css draw the Jobs page: sticky filter bar, Top matches row, and a split list and detail view with a match score per job. The Jobs menu has Saved and Applied views (#discover/saved, #discover/applied); floating nav from shared/app-nav.css
+    worker/          Job seeker app: page, scripts, profile page (profile-page.js, profile-fields.js, profile.css), applications inbox, first sign-in onboarding (worker-onboarding.js, onboarding.css). quick-match.js (card stack with swipe, save, skip and one-tap apply; choice between Quick match and See all matches is remembered) and an activity feed. job-views.js and jobs.css draw the Jobs page: sticky filter bar, Top matches row, and a split list and detail view with a match score per job. Left menu, same on desktop, tablet and phone: Jobs, Saved, Applications, My profile (one place per thing; see below); floating nav from shared/app-nav.css
     employer/        Employer app: nav extras (employer-nav.css), attention dashboard, Job listings lifecycle views (drafts, live, closed, hired), create listing, candidate pipeline, matching candidates
     landing/         Public home page for job seekers (landing.html, landing.css); its CTAs go to /signup and /login
     auth/            Sign-in and sign-up pages
@@ -45,6 +45,10 @@ Every profile question is meant to be finished in a tap or two, so nobody leaves
 - **Save and next** saves a card and opens the next unfinished one; saving tells you the points you just earned.
 
 The choices and the rules for own answers live in `src/shared/job-profile.js`, suggestions in `src/shared/profile-suggestions.js`, and the chip builders in `src/client/worker/profile-fields.js`.
+
+## Job seeker menu
+
+Four items, in the order a job seeker works: **Jobs** (find and match), **Saved** (jobs kept for later and jobs an employer invited you to, `#saved`), **Applications** (everything you applied to: status, messages, interviews, even after the listing closes, `#inbox`), **My profile**. A job lives in exactly one of Saved or Applications, so nothing appears twice, and there are no sub-menus, so phones and tablets show the same four. Old links still work: `#discover/saved` goes to `#saved` and `#discover/applied` goes to `#inbox`.
 
 ## Job seeker Jobs page extras
 
