@@ -111,10 +111,16 @@ function keepInputs() {
 /* ---------- edit ---------- */
 const field = (key, label, { rows = 0, max, hint = '', placeholder = '' } = {}) => `<label class="sty-field"><b>${escape(label)} <span data-count="${key}">${(state.story[key] || '').length}/${max}</span></b>${rows
   ? `<textarea data-key="${key}" rows="${rows}" maxlength="${max}" placeholder="${escape(placeholder)}">${escape(state.story[key])}</textarea>` : `<input data-key="${key}" maxlength="${max}" placeholder="${escape(placeholder)}" value="${escape(state.story[key])}">`}${hint ? `<small>${escape(hint)}</small>` : ''}</label>`;
-const chipPicker = (name, options, picked, max) => `<div class="chip-row" role="group">${[...new Set([...options, ...picked])].map(option => {
+const chipPicker = (name, options, picked, max) => `<div class="chip-row" role="group" data-slot="${name}">${chipsInner(name, options, picked, max)}</div>`;
+const chipsInner = (name, options, picked, max) => `${[...new Set([...options, ...picked])].map(option => {
   const on = picked.includes(option);
   return `<button type="button" class="chip${on ? ' on' : ''}" data-pick="${name}" data-value="${escape(option)}" aria-pressed="${on}"${!on && picked.length >= max ? ' disabled' : ''}>${on ? '✓ ' : ''}${escape(option)}</button>`;
-}).join('')}</div>`;
+}).join('')}`;
+const ALL = { vibes: VIBES, perks: PERKS };
+const replyInner = story => `${REPLIES.map(([id, label]) => `<button type="button" class="chip${story.reply === id ? ' on' : ''}" data-reply="${id}" aria-pressed="${story.reply === id}">${story.reply === id ? '✓ ' : ''}${label}</button>`).join('')}<button type="button" class="chip${story.reply ? '' : ' on'}" data-reply="" aria-pressed="${!story.reply}">Not yet</button>`;
+const photosInner = story => `${story.photos.map((photo, index) => `<div class="sty-photo"><img src="${escape(photo)}" alt="Photo ${index + 1}"><button type="button" data-remove-photo="${index}" aria-label="Remove photo ${index + 1}">×</button></div>`).join('')}${story.photos.length < LIMITS.photos ? '<label class="sty-add">+ Add photo<input type="file" id="photo" accept="image/*" multiple hidden></label>' : ''}`;
+const progressInner = story => storySteps(story).map(step => `<span class="${step.done ? 'done' : ''}">${step.done ? '✓ ' : ''}${escape(step.label)}</span>`).join('');
+const doneCount = story => storySteps(story).filter(step => step.done).length;
 
 function previewHtml() {
   const employer = { businessName: state.ctx.account.profile.businessName, location: state.ctx.account.profile.location, industry: state.ctx.account.profile.industry, website: state.ctx.account.profile.website };
@@ -129,9 +135,9 @@ function editHtml() {
   const done = steps.filter(step => step.done).length;
   const noteHtml = note ? `<div class="sty-draft-note"><span aria-hidden="true">✨</span><div><b>${note.ai ? 'Your draft, written with AI.' : 'Here is your draft.'}</b><small>It only uses what you told us${note.found?.length ? ` (${escape(note.found.join(', '))})` : ''}. Change anything, add a photo, then save.${note.siteNote ? ` ${escape(note.siteNote)}` : ''}</small></div></div>` : '';
   return `${head('Our <em>story.</em>', 'What job seekers read before they apply. Small places win people with a personal touch.')}
-    <div class="sty-view chip-row" role="group" aria-label="Edit or preview"><button type="button" class="chip${view === 'edit' ? ' on' : ''}" data-view="edit" aria-pressed="${view === 'edit'}">Edit</button><button type="button" class="chip${view === 'preview' ? ' on' : ''}" data-view="preview" aria-pressed="${view === 'preview'}">Preview</button></div>
+    <div class="sty-view chip-row" role="group" aria-label="Edit or preview"><button type="button" class="chip${view === 'edit' ? ' on' : ''}" data-show="edit" aria-pressed="${view === 'edit'}">Edit</button><button type="button" class="chip${view === 'preview' ? ' on' : ''}" data-show="preview" aria-pressed="${view === 'preview'}">Preview</button></div>
     <div class="sty-layout" data-view="${view}"><div class="sty-form">${noteHtml}
-      <div class="job-card"><div class="content-heading compact"><div><div class="eyebrow muted">${done} OF ${steps.length} DONE</div><h2>Your story</h2></div><button type="button" class="outline" id="rewrite">✨ Write it for me</button></div><div class="sty-progress">${steps.map(step => `<span class="${step.done ? 'done' : ''}">${step.done ? '✓ ' : ''}${escape(step.label)}</span>`).join('')}</div></div>
+      <div class="job-card"><div class="content-heading compact"><div><div class="eyebrow muted" data-slot="done">${done} OF ${steps.length} DONE</div><h2>Your story</h2></div><button type="button" class="outline" id="rewrite">✨ Write it for me</button></div><div class="sty-progress" data-slot="progress">${progressInner(story)}</div></div>
       <div class="job-card"><h3>The headline and the place</h3>
         ${field('tagline', 'One-line headline', { max: LIMITS.tagline, placeholder: 'Family-run bagel shop, serving the neighborhood since 1987' })}
         ${field('about', 'About us', { rows: 5, max: LIMITS.about, placeholder: 'Who you are, what you make or sell, and who comes in.' })}
@@ -143,9 +149,9 @@ function editHtml() {
         ${field('workLike', 'What it is like to work here', { rows: 4, max: LIMITS.workLike, placeholder: 'A typical shift, who they will work with, what the busy hour feels like.' })}
         <b class="field-name">What you offer (pick up to ${LIMITS.perks}, or add your own)</b>${chipPicker('perks', PERKS, story.perks, LIMITS.perks)}
         <div class="sty-row"><input id="own-perk" class="own-input" maxlength="${LIMITS.perk}" placeholder="Something else you offer" aria-label="Add your own perk"><button type="button" class="outline" id="add-perk">Add</button></div>
-        <b class="field-name">Our promise: nobody gets ghosted</b><div class="chip-row" role="group" aria-label="How fast you reply">${REPLIES.map(([id, label]) => `<button type="button" class="chip${story.reply === id ? ' on' : ''}" data-reply="${id}" aria-pressed="${story.reply === id}">${story.reply === id ? '✓ ' : ''}${label}</button>`).join('')}<button type="button" class="chip${story.reply ? '' : ' on'}" data-reply="" aria-pressed="${!story.reply}">Not yet</button></div></div>
+        <b class="field-name">Our promise: nobody gets ghosted</b><div class="chip-row" role="group" aria-label="How fast you reply" data-slot="reply">${replyInner(story)}</div></div>
       <div class="job-card"><h3>Photos <span class="muted-note">(up to ${LIMITS.photos})</span></h3><p class="muted-note">Your storefront, your team, your counter. Real photos beat stock ones.</p>
-        <div class="sty-photos">${story.photos.map((photo, index) => `<div class="sty-photo"><img src="${escape(photo)}" alt="Photo ${index + 1}"><button type="button" data-remove-photo="${index}" aria-label="Remove photo ${index + 1}">×</button></div>`).join('')}${story.photos.length < LIMITS.photos ? '<label class="sty-add">+ Add photo<input type="file" id="photo" accept="image/*" multiple hidden></label>' : ''}</div></div>
+        <div class="sty-photos" data-slot="photos">${photosInner(story)}</div></div>
       <div class="sty-bar"><span id="save-state" aria-live="polite">${dirty() ? 'You have unsaved changes' : hasStory(state.saved) ? '✓ Saved. Job seekers can see it.' : 'Not saved yet'}</span><button type="button" class="primary" id="save">Save my story →</button></div></div>
       <aside class="sty-preview" id="preview" aria-label="Preview">${previewHtml()}</aside></div>`;
 }
@@ -158,40 +164,63 @@ function bindEdit() {
     if (count) count.textContent = `${input.value.length}/${input.maxLength}`;
     refresh();
   }));
-  root.querySelectorAll('[data-pick]').forEach(button => button.addEventListener('click', () => {
-    const list = state.story[button.dataset.pick];
-    const value = button.dataset.value;
-    state.story[button.dataset.pick] = list.includes(value) ? list.filter(item => item !== value) : [...list, value];
-    paint();
-  }));
-  root.querySelectorAll('[data-reply]').forEach(button => button.addEventListener('click', () => { state.story.reply = button.dataset.reply; paint(); }));
-  root.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => { state.view = button.dataset.view; paint(); window.scrollTo(0, 0); }));
+  root.querySelectorAll('[data-show]').forEach(button => button.addEventListener('click', () => { state.view = button.dataset.show; paint(); window.scrollTo(0, 0); }));
+  // Taps change only the small group they belong to. The page is never redrawn, so scroll, focus and typing are kept.
+  root.onclick = event => {
+    const pick = event.target.closest('[data-pick]');
+    if (pick) {
+      const name = pick.dataset.pick, value = pick.dataset.value, max = LIMITS[name];
+      const list = state.story[name];
+      if (!list.includes(value) && list.length >= max) return;
+      state.story[name] = list.includes(value) ? list.filter(item => item !== value) : [...list, value];
+      redraw(name, () => chipsInner(name, ALL[name], state.story[name], max), `[data-pick="${name}"][data-value="${CSS.escape(value)}"]`);
+      return;
+    }
+    const reply = event.target.closest('[data-reply]');
+    if (reply) { state.story.reply = reply.dataset.reply; redraw('reply', () => replyInner(state.story), `[data-reply="${reply.dataset.reply}"]`); return; }
+    const remove = event.target.closest('[data-remove-photo]');
+    if (remove) { state.story.photos = state.story.photos.filter((_, index) => index !== Number(remove.dataset.removePhoto)); redraw('photos', () => photosInner(state.story), '.sty-add, .sty-photo button'); }
+  };
   const addPerk = () => {
     const input = $('#own-perk');
     const value = input.value.trim().replace(/\s+/g, ' ');
     if (!value) { input.focus(); return; }
     if (state.story.perks.length >= LIMITS.perks) { toast(`You can pick up to ${LIMITS.perks}. Remove one to add another.`); return; }
     if (!state.story.perks.includes(value)) state.story.perks = [...state.story.perks, value];
-    paint();
-    $('#own-perk').focus();
+    input.value = '';
+    redraw('perks', () => chipsInner('perks', PERKS, state.story.perks, LIMITS.perks));
+    input.focus();
   };
   $('#add-perk').addEventListener('click', addPerk);
   $('#own-perk').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); addPerk(); } });
-  root.querySelectorAll('[data-remove-photo]').forEach(button => button.addEventListener('click', () => { state.story.photos = state.story.photos.filter((_, index) => index !== Number(button.dataset.removePhoto)); paint(); }));
-  $('#photo')?.addEventListener('change', async event => {
+  root.onchange = async event => {
+    if (event.target.id !== 'photo') return;
     for (const file of [...event.target.files].slice(0, LIMITS.photos - state.story.photos.length)) {
       try { state.story.photos = [...state.story.photos, await shrink(file)]; } catch { toast('That photo could not be used. Try a JPG or PNG.'); }
     }
-    paint();
-  });
+    redraw('photos', () => photosInner(state.story));
+  };
   $('#rewrite').addEventListener('click', () => { state.mode = 'start'; state.error = ''; paint(); window.scrollTo(0, 0); });
   $('#save').addEventListener('click', save);
 }
 
 // Keeps the preview and the save line current while typing, without redrawing the form (which would lose the cursor).
 function refresh() {
-  $('#preview').innerHTML = previewHtml();
-  $('#save-state').textContent = dirty() ? 'You have unsaved changes' : '✓ Saved. Job seekers can see it.';
+  const preview = $('#preview');
+  const top = preview.scrollTop;
+  preview.innerHTML = previewHtml();
+  preview.scrollTop = top;
+  $('#save-state').textContent = dirty() ? 'You have unsaved changes' : hasStory(state.saved) ? '✓ Saved. Job seekers can see it.' : 'Not saved yet';
+  const progress = $('[data-slot=progress]');
+  if (progress) { progress.innerHTML = progressInner(state.story); $('[data-slot=done]').textContent = `${doneCount(state.story)} OF ${storySteps().length} DONE`; }
+}
+
+// Redraws one small group (the perk chips, the photos...) and keeps keyboard focus on the same control.
+function redraw(slot, html, focus) {
+  const box = state.root.querySelector(`[data-slot="${slot}"]`);
+  box.innerHTML = html();
+  if (focus) box.querySelector(focus)?.focus({ preventScroll: true });
+  refresh();
 }
 
 async function save() {
@@ -201,10 +230,12 @@ async function save() {
     const { story } = await api('PUT', '/api/story', { story: state.story });
     state.story = state.saved = story;
     state.note = null;
+    $('.sty-draft-note')?.remove();
     state.ctx.onChange?.(story);
     toast('Story saved. Job seekers can see it now.');
   } catch (error) { toast(error.message); }
-  paint();
+  button.disabled = false;
+  refresh();
 }
 
 /** Shrinks a photo in the browser to a JPEG that fits the server's limit, so phones can upload straight from the camera. */
