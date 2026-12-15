@@ -11,7 +11,7 @@ import { hasStory } from '../../shared/story.js';
 // The employer app: hiring dashboard, the business's listings, the ranked pipeline for each, messages and the profile.
 // Workers have their own app (worker.js); the server never serves this page to them.
 let account = await loadAccount('employer');
-const PAGES = { dashboard: 'Dashboard', listings: 'Job listings', messages: 'Messages', story: 'Our story', profile: 'Business profile', new: 'Post a listing', listing: 'Hiring pipeline', matches: 'Matching candidates' };
+const PAGES = { dashboard: 'Dashboard', listings: 'Job listings', messages: 'Messages', story: 'Our story', profile: 'Business profile', new: 'Post a listing', listing: 'Applicants', matches: 'Matching candidates' };
 // Live listings within this many days of being hidden are flagged on the dashboard.
 const EXPIRING_DAYS = 7;
 const HIDE_BANNER_KEY = 'nexthour-hide-careers-banner';
@@ -63,7 +63,7 @@ function renderChecklist(steps) {
   const done = steps.filter(step => step.done).length;
   const next = steps.findIndex(step => !step.done);
   return `<div class="card checklist"><div class="check-head"><div><h3>Get started</h3><p>Four steps to your first hire.</p></div><b>${done} of ${steps.length}</b></div><div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${done}" aria-label="Getting started progress"><i style="width:${done / steps.length * 100}%"></i></div>
-    <ol class="check-steps">${steps.map((step, index) => `<li class="${step.done ? 'done' : index === next ? 'current' : ''}"><span class="check-mark" aria-hidden="true">${step.done ? '✓' : index + 1}</span><span class="check-text"><b>${step.title}</b><small>${step.hint}</small></span>${index === next && step.href ? `<a class="${step.primary ? 'outline' : 'text-button'}" href="${step.href}">${step.cta}</a>` : ''}</li>`).join('')}</ol></div>`;
+    <ol class="check-steps">${steps.map((step, index) => `<li class="${step.done ? 'done' : index === next ? 'current' : ''}"><span class="check-mark" aria-hidden="true">${step.done ? '✓' : index + 1}</span><span class="check-text"><b>${step.title}</b><small>${step.hint}</small></span>${index === next && step.href ? `<a class="${step.primary ? 'small-primary' : 'text-button'}" href="${step.href}">${step.cta}</a>` : ''}</li>`).join('')}</ol></div>`;
 }
 
 function renderDashboard() {
@@ -92,7 +92,7 @@ function renderDashboard() {
   const hired = Object.values(summary.listings || {}).reduce((total, c) => total + (c.hired || 0), 0);
   const anyCandidates = Object.values(summary.listings || {}).some(c => (c.applied || 0) + (c.interested || 0) + (c.hired || 0) > 0);
   const steps = [
-    { title: 'Post your first listing', hint: 'Use the Post a listing button in the menu. It takes about a minute.', done: myListings.some(item => item.status !== 'draft') },
+    { title: 'Post your first listing', hint: 'It takes about a minute. Type it, or just say it out loud.', done: myListings.some(item => item.status !== 'draft'), href: '#new', cta: 'Post a listing', primary: true },
     { title: 'Review applicants and matches', hint: 'Job seekers near you apply, and NextHour suggests people who fit.', done: anyCandidates, href: '#listings/live', cta: 'Open listings' },
     { title: 'Reply or invite', hint: 'Message an applicant or invite a match. Nothing is sent until you press send.', done: conversations.length > 0, href: '#messages', cta: 'Open messages' },
     { title: 'Book an interview and hire', hint: 'Offer times, meet, then mark your hire.', done: interviews.length > 0 || hired > 0 }
@@ -101,7 +101,7 @@ function renderDashboard() {
   const link = (href, count, label) => `<a href="${href}"><b>${count}</b> ${label}</a>`;
   const checklist = onboarding ? renderChecklist(steps) : '';
   const board = anyAction || !onboarding ? `<div class="act-grid">${cards.map(actionCard).join('')}</div>` : '';
-  const storyNudge = loaded && hasWrittenStory === false ? '<div class="banner accent story-nudge"><span>✎</span><div><b>Tell job seekers your story</b><small>Say a few lines or answer four questions and we write the first draft. Job seekers read it before they apply.</small></div><a class="small-primary" href="#story">Write it in 2 minutes</a></div>' : '';
+  const storyNudge = loaded && hasWrittenStory === false && steps[0].done ? '<div class="banner accent story-nudge"><span>✎</span><div><b>Tell job seekers your story</b><small>Say a few lines or answer four questions and we write the first draft. Job seekers read it before they apply.</small></div><a class="small-primary" href="#story">Write it in 2 minutes</a></div>' : '';
   const confirm = expiring.length ? `<div class="banner"><span>◷</span><div><b>${plural(expiring.length, 'listing needs', 'listings need')} confirming</b><small>${titles(expiring)}. Job seekers stop seeing a listing that has not been confirmed for ${MAX_SAVED_AGE_DAYS} days.</small></div><a class="small-primary" href="#listings/live">Confirm</a></div>` : '';
 
   $('#dashboard').innerHTML = `<div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>YOUR HIRING DASHBOARD</div><h1>${name ? `${escape(name)} <em>hiring.</em>` : 'Your <em>hiring.</em>'}</h1><p>${onboarding && !anyAction ? 'Welcome. Here is how to make your first hire.' : anyAction ? 'Your next steps, most urgent first.' : 'You are all caught up.'}</p></div>

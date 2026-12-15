@@ -55,8 +55,10 @@ if (page === 'signup') {
   }
   let role = null;
   const headings = { employer: 'About your business', worker: 'About you' };
+  const leads = { employer: 'Create your account, then post your first listing. It takes about a minute.', worker: 'Create your account, then see jobs near you. You can finish your profile later.' };
   document.querySelectorAll('input[name="role"]').forEach(input => input.addEventListener('change', () => {
     role = input.value;
+    if (!pending) $('#signup-lead').textContent = leads[role];
     $('#signup-rest').hidden = false;
     $('#google-button').hidden = $('#google-divider').hidden = !config.google || Boolean(pending);
     $('#google-button').href = `/auth/google/start?role=${role}`;
@@ -70,7 +72,7 @@ if (page === 'signup') {
   $('#signup-form').addEventListener('submit', event => {
     event.preventDefault();
     const form = event.currentTarget;
-    if (!role) { showError('Choose whether you are hiring or looking for work.'); return; }
+    if (!role) { showError('Choose “I’m hiring” or “I’m a job seeker” first.'); return; }
     if (!form.reportValidity()) return;
     const profile = readProfile($('#profile-fields'));
     submitting(form, async () => {
