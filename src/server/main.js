@@ -18,10 +18,10 @@ const srcDir = join(root, 'src');
 if (existsSync(join(root, '.env')) && typeof process.loadEnvFile === 'function') process.loadEnvFile(join(root, '.env'));
 const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || '127.0.0.1';
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
 // Static files anyone may fetch: scripts, styles and images under client/ and shared/. The HTML pages are only served through routePage(), which checks the role.
 const staticDirs = ['client/', 'shared/'];
-const staticTypes = new Set(['.js', '.css', '.svg']);
+const staticTypes = new Set(['.js', '.css', '.svg', '.webp']);
 const geocoderUrl = (process.env.GEOCODER_URL ?? NOMINATIM_URL).trim();
 const geocode = geocoderUrl && geocoderUrl !== 'off' ? createGeocoder({ url: geocoderUrl, timeoutMs: Number(process.env.GEOCODER_TIMEOUT_MS || 8000) }) : null;
 
@@ -34,7 +34,8 @@ if (!process.env.ANTHROPIC_API_KEY) log('Story writer: no ANTHROPIC_API_KEY, so 
 if (!auth.google) log('Google sign-in is off: set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to turn it on (see README).');
 
 function send(res, status, body, type = 'application/json') {
-  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
+  // Photos never change under the same name, so browsers may keep them for a week.
+  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': type === 'image/webp' ? 'public, max-age=604800' : 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
   res.end(type === 'application/json' ? JSON.stringify(body) : body);
 }
 

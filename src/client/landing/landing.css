@@ -22,13 +22,14 @@ main{max-width:1120px;margin:0 auto;padding:0 var(--sp-5)}
 .lp-note{font-size:var(--fs-sm);color:var(--text-muted);margin:var(--sp-4) 0 0}
 .lp-note a{color:var(--accent-text);font-weight:var(--fw-semibold);text-decoration:underline}
 
-.lp-hero-art{position:relative;min-height:280px}
-.lp-sun{position:absolute;top:0;right:12%;width:150px;height:75px;border-radius:150px 150px 0 0;background:var(--accent);opacity:.9}
+/* Real photos of people at hourly jobs; credits live in docs/photo-credits.md. */
+.lp-hero-art{position:relative;padding:var(--sp-4) var(--sp-4) var(--sp-5) 0}
+.lp-hero-photo{border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-md);border:1px solid var(--accent-border);background:var(--tint)}
+.lp-hero-photo img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
 .lp-float{position:absolute;display:grid;gap:var(--sp-1);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--sp-3) var(--sp-4);box-shadow:var(--shadow-md);font-size:var(--fs-sm)}
 .lp-float small{font-size:var(--fs-xs);color:var(--text-muted)}
-.lp-float-match{top:70px;left:0}
-.lp-float-interview{top:150px;right:0}
-.lp-float-reply{bottom:0;left:12%}
+.lp-float-match{bottom:0;left:calc(-1*var(--sp-4))}
+.lp-float-interview{top:0;right:0}
 
 .lp-pill{display:inline-block;justify-self:start;border-radius:var(--radius-pill);padding:2px var(--sp-2);font-size:var(--fs-xs);font-weight:var(--fw-semibold)}
 .lp-pill{background:var(--tint);color:var(--text-2)}
@@ -41,7 +42,11 @@ main{max-width:1120px;margin:0 auto;padding:0 var(--sp-5)}
 .lp-card h3{font:var(--fw-bold) var(--fs-lg)/var(--lh-heading) var(--font);margin:var(--sp-3) 0 var(--sp-2)}
 .lp-card p{margin:0;color:var(--text-muted);font-size:var(--fs-base);line-height:var(--lh-loose)}
 .lp-step{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--primary);color:var(--on-primary);font-size:var(--fs-sm);font-weight:var(--fw-bold);margin-top:var(--sp-4)}
-.lp-visual{display:grid;gap:var(--sp-2);background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);padding:var(--sp-4);min-height:212px;align-content:center;font-size:var(--fs-sm)}
+.lp-visual{position:relative;overflow:hidden;background:var(--tint);border:1px solid var(--border);border-radius:var(--radius);aspect-ratio:4/3;font-size:var(--fs-sm)}
+.lp-photo{display:block;width:100%;height:100%;object-fit:cover}
+.lp-chip{position:absolute;left:var(--sp-3);bottom:var(--sp-3);display:grid;gap:2px;justify-items:start;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);padding:var(--sp-2) var(--sp-3);box-shadow:var(--shadow-md);font-size:var(--fs-sm)}
+.lp-chip small{font-size:var(--fs-xs);color:var(--text-muted)}
+.lp-chip .lp-apply-btn{padding:var(--sp-1) var(--sp-3)}
 .lp-meter{display:flex;align-items:center;gap:var(--sp-2);color:var(--text-2)}
 .lp-bar{flex:1;height:8px;border-radius:var(--radius-pill);background:var(--tint-strong);overflow:hidden}
 .lp-bar i{display:block;height:100%;background:var(--primary)}
@@ -71,15 +76,20 @@ main{max-width:1120px;margin:0 auto;padding:0 var(--sp-5)}
 
 @media(max-width:900px){
   .lp-hero{grid-template-columns:1fr;padding:var(--sp-6) var(--sp-5)}
-  .lp-hero-art{min-height:240px}
+  .lp-hero-art{padding:var(--sp-4) var(--sp-3) var(--sp-5)}
   .lp-grid{grid-template-columns:1fr}
   .lp-card-wide{grid-template-columns:1fr;gap:0}
+}
+@media(min-width:481px) and (max-width:900px){
+  .lp-visual{aspect-ratio:2/1}
+  .lp-photo{object-position:50% 30%}
+  .lp-hero-photo img{aspect-ratio:2/1;object-position:50% 12%}
 }
 @media(max-width:480px){
   .lp-header,main{padding-left:var(--sp-4);padding-right:var(--sp-4)}
   .lp-nav .lp-btn{padding:var(--sp-2) var(--sp-3)}
   .lp-actions .lp-btn{width:100%}
-  .lp-hero-art{display:grid;gap:var(--sp-3);min-height:0}
-  .lp-sun{position:static;justify-self:center;width:120px;height:60px;border-radius:120px 120px 0 0}
-  .lp-float{position:static}
+  .lp-hero-art{padding:0 0 var(--sp-5)}
+  .lp-float-match{left:var(--sp-2)}
+  .lp-float-interview{display:none}
 }
