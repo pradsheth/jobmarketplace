@@ -3,7 +3,9 @@ import { displayName, loadAccount, renderAccountPage, saveProfile, signOut } fro
 import { $, escape, showPage, toast, today } from '../shared/ui.js';
 import { defaultSearchRadius, emptyJobProfile, levelFor, nextSection, reach, score as profileScore } from '../../shared/job-profile.js';
 import { mountProfileBuilder } from './profile-builder.js';
+import { appliedApplications } from '../../shared/hiring.js';
 import { cardActions, mountHiring, myApplications, savedFrom, setAccount, setListings, stageLabel } from './worker-hiring.js';
+import { bindOnboarding, checklistHtml, maybeShowWelcome } from './worker-onboarding.js';
 
 // The worker app: dashboard, job search, applications and profile. Every job comes from a listing an
 // employer posted on NextHour, and applications live on the server (see worker-hiring.js).
@@ -43,8 +45,19 @@ function postedCard(job) {
 }
 
 let shownJobs = [];
-// 'all' shows every nearby job; 'saved' shows only the ones the worker marked Interested, wherever they are.
+// The Jobs view, taken from the URL (#discover, #discover/saved, #discover/applied) so the left menu, the chips and
+// the back button agree. 'saved' is the existing Interested state; 'applied' is every application past Saved.
 let jobFilter = 'all';
+const VIEWS = { all: '#discover', saved: '#discover/saved', applied: '#discover/applied' };
+const viewFromHash = () => { const [page, view] = location.hash.slice(1).split('/'); return page === 'discover' && view in VIEWS ? view : 'all'; };
+
+// An application whose listing is no longer on the board (a hire closes it), shown from the application itself.
+const appliedCard = app => `<article class="job-card inactive"><div class="job-top"><div class="company-logo">${escape(app.employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><div class="company-name">${escape(app.employer)}</div><h3>${escape(app.title)}</h3></div><span class="source-tag posted">${escape(stageLabel(app.stage))}</span></div>
+  <div class="job-bottom"><span>${app.listingStatus === 'live' ? 'Listing is open' : 'Listing is no longer open'}</span><div><button class="small-primary" data-hire="open" data-app="${escape(app.id)}">View${app.unread ? ` (${app.unread} new)` : ''} →</button></div></div></article>`;
+const EMPTY = {
+  saved: ['♡', 'Nothing saved yet', 'Tap Interested on a job to keep it here. Employers can then invite you to apply.'],
+  applied: ['✓', 'No applications yet', 'Jobs you apply to show up here with their status, even after the listing closes.']
+};
 function renderJobs() {
   const location = $('#location').value.trim();
   // Typing a new location filters by its text until the next search looks it up.
@@ -53,19 +66,25 @@ function renderJobs() {
   const query = location.toLocaleLowerCase();
   const here = posted.filter(job => !query || (origin && Number.isFinite(job.lat)) || job.location.toLocaleLowerCase().includes(query));
   const saved = savedFrom(posted);
+  const applied = appliedApplications(myApplications());
   // A saved job stays in Saved even when it is outside the distance or area typed above.
-  if (jobFilter === 'saved' && !saved.length) jobFilter = 'all';
-  shownJobs = jobFilter === 'saved' ? rankJobs(saved, { origin }) : rankJobs(here, { origin, radiusMiles: selectedRadius() });
+  if (jobFilter === 'applied') shownJobs = applied.map(app => posted.find(job => job.id === app.listingId) || { app });
+  else shownJobs = jobFilter === 'saved' ? rankJobs(saved, { origin }) : rankJobs(here, { origin, radiusMiles: selectedRadius() });
   $('#saved-chip').textContent = `♥ Saved (${saved.length})`;
-  $('#filter-row').hidden = !saved.length;
+  $('#applied-chip').textContent = `✓ Applied (${applied.length})`;
+  $('#nav-saved').textContent = saved.length;
+  $('#nav-applied').textContent = applied.length;
   $('#filter-row').querySelectorAll('[data-filter]').forEach(chip => { const on = chip.dataset.filter === jobFilter; chip.classList.toggle('on', on); chip.setAttribute('aria-pressed', String(on)); });
-  $('#jobs-heading').textContent = jobFilter === 'saved' ? 'Saved for later' : 'Available opportunities';
+  document.querySelectorAll('.nav-sublink').forEach(link => link.classList.toggle('active', link.dataset.view === jobFilter));
+  $('#search-panel').hidden = jobFilter !== 'all';
+  $('#jobs-heading').textContent = { all: 'Available opportunities', saved: 'Saved for later', applied: 'Your applications' }[jobFilter];
   $('#job-count').textContent = `${shownJobs.length} ${shownJobs.length === 1 ? 'job' : 'jobs'}`;
-  $('#jobs-order').textContent = origin ? 'Nearest first' : 'Most recent first';
-  $('#search-status').hidden = !(location && searchStatus);
+  $('#jobs-order').textContent = jobFilter === 'applied' ? 'Newest first' : origin ? 'Nearest first' : 'Most recent first';
+  $('#search-status').hidden = !(jobFilter === 'all' && location && searchStatus);
   $('#search-status').textContent = location ? searchStatus : '';
-  $('#jobs').innerHTML = shownJobs.length ? shownJobs.map(postedCard).join('')
-    : `<div class="empty-state"><div class="empty-icon">⌕</div><h3>No jobs here yet</h3><p>${location ? 'Try another location or a larger distance.' : 'Employers post new jobs here every day. Enter your location to see the ones near you.'}</p></div>`;
+  const [icon, heading, text] = EMPTY[jobFilter] || ['⌕', 'No jobs here yet', location ? 'Try another location or a larger distance.' : 'Employers post new jobs here every day. Enter your location to see the ones near you.'];
+  $('#jobs').innerHTML = shownJobs.length ? shownJobs.map(job => job.app ? appliedCard(job.app) : postedCard(job)).join('')
+    : `<div class="empty-state"><div class="empty-icon">${icon}</div><h3>${heading}</h3><p>${text}</p>${jobFilter === 'all' ? '' : '<a class="outline button-link" href="#discover">Find jobs →</a>'}</div>`;
 }
 
 // Resolves to { lat, lon, displayName }, or null if the place was not found. Rejects if lookup is unavailable.
@@ -122,7 +141,8 @@ function renderDashboard() {
   $('#next-up').innerHTML = waiting.length
     ? `<div class="dash-list next-up">${waiting.slice(0, 3).map(app => `<a class="dash-row" href="#inbox"><div class="job-title"><div class="company-name">${escape(app.employer)}</div><h3>${escape(app.title)}</h3></div><span class="status-tag">${app.unread ? `${app.unread} new ${app.unread === 1 ? 'message' : 'messages'}` : escape(stageLabel(app.stage))}</span></a>`).join('')}</div>`
     : '';
-  $('#profile-strip').innerHTML = account ? profileCard() : '';
+  // New job seekers see the getting-started card until their profile is match-ready or they hide it; then the usual profile card.
+  $('#profile-strip').innerHTML = account ? checklistHtml(account, myApplications()) || profileCard() : '';
 }
 
 // The dashboard's profile strength card: score, level and the next step.
@@ -151,7 +171,9 @@ function render() {
 }
 
 function navigate() {
-  showPage(PAGES);
+  const view = viewFromHash();
+  if (view !== jobFilter) { jobFilter = view; renderJobs(); }
+  showPage(PAGES, location.hash.slice(1).split('/')[0]);
 }
 
 document.addEventListener('click', event => {
@@ -178,8 +200,7 @@ if (profileRadius !== undefined) $('#radius').value = Number.isFinite(profileRad
 $('#filter-row').addEventListener('click', event => {
   const chip = event.target.closest('[data-filter]');
   if (!chip) return;
-  jobFilter = chip.dataset.filter;
-  renderJobs();
+  location.hash = VIEWS[chip.dataset.filter];
 });
 $('#location').addEventListener('input', renderJobs);
 $('#radius').addEventListener('change', () => { if ($('#location').value.trim()) search(); else renderJobs(); });
@@ -188,8 +209,11 @@ $('#location').addEventListener('keydown', event => { if (event.key === 'Enter')
 window.addEventListener('hashchange', navigate);
 // Start from the worker's own area so the list is already there, with no search to run first.
 if (account?.profile?.location) $('#location').value = account.profile.location;
+jobFilter = viewFromHash();
 render();
 navigate();
+bindOnboarding(account, renderDashboard);
+maybeShowWelcome(account);
 loadPosted();
 if ($('#location').value.trim()) searchJobs();
 if (account) mountHiring(account, () => { renderJobs(); renderDashboard(); });

@@ -187,6 +187,11 @@ export function savedJobs(jobs, applications) {
   return jobs.filter(job => saved.has(job.id));
 }
 
+/** A worker has applied once their application moved past Saved: waiting, interview, hired or not selected. */
+export const isApplied = stage => ['applied', 'interview', 'hired', 'declined'].includes(stage);
+/** The applications a worker has sent, newest first. Unlike saved jobs these stay even after the listing closes (a hire closes it). */
+export const appliedApplications = applications => applications.filter(item => isApplied(item.stage)).sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+
 /** A one-line summary of the shifts, like "Weekdays and weekends · evenings". */
 export function shiftSummary(keys) {
   if (!keys.length) return 'No shifts picked';

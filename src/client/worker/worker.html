@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/client/shared/styles.css">
   <link rel="stylesheet" href="/client/worker/profile.css">
   <link rel="stylesheet" href="/client/shared/hiring.css">
+  <link rel="stylesheet" href="/client/worker/onboarding.css">
   <link rel="stylesheet" href="/client/shared/app-nav.css">
   <link rel="stylesheet" href="/client/shared/dark.css" media="(prefers-color-scheme: dark)">
 </head>
@@ -20,7 +21,13 @@
     <aside class="sidebar">
       <a class="brand" href="#discover" aria-label="NextHour home"><img class="brand-logo" src="/client/shared/logo.svg" alt=""><span>Next<span class="brand-hour">Hour</span></span></a>
       <nav aria-label="Main navigation">
-        <a class="nav-link active" href="#discover" data-page="discover"><span>⌕</span> <span class="nav-label">Jobs</span></a>
+        <div class="nav-group">
+          <a class="nav-link active" href="#discover" data-page="discover"><span>⌕</span> <span class="nav-label">Jobs</span></a>
+          <div class="nav-sub" aria-label="Jobs by what you did">
+            <a class="nav-sublink" href="#discover/saved" data-view="saved">Saved <b id="nav-saved">0</b></a>
+            <a class="nav-sublink" href="#discover/applied" data-view="applied">Applied <b id="nav-applied">0</b></a>
+          </div>
+        </div>
         <a class="nav-link" href="#inbox" data-page="inbox"><span>✉</span> <span class="nav-label">Applications</span> <b id="nav-inbox" hidden>0</b></a>
         <a class="nav-link" href="#profile" data-page="profile"><span>◉</span> <span class="nav-label">My profile</span></a>
       </nav>
@@ -39,7 +46,7 @@
         <div id="next-up"></div>
         <div id="profile-strip"></div>
 
-        <div class="search-panel">
+        <div class="search-panel" id="search-panel">
           <div class="search-field"><label for="location">⌖ &nbsp; Your area</label><input id="location" type="search" placeholder="City, state, or ZIP code"></div>
           <div class="search-field radius-field"><label for="radius">◎ &nbsp; Distance</label><select id="radius"><option value="1">Within 1 mile</option><option value="3">Within 3 miles</option><option value="5">Within 5 miles</option><option value="10" selected>Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option><option value="">Any distance</option></select></div>
           <button class="primary" id="search-button">Update <span>→</span></button>
@@ -47,7 +54,7 @@
 
         <div class="content-heading"><div><div class="eyebrow muted">EXPLORE OPPORTUNITIES</div><h2>Jobs near you <span class="count-pill" id="job-count">0 jobs</span></h2><p>Find a place where you can do your best work.</p></div></div>
         <div class="board-layout">
-          <div><div class="section-row"><strong id="jobs-heading">Available opportunities</strong><span id="jobs-order">Most recent first</span></div><div id="filter-row" class="chip-row filter-row" role="group" aria-label="Show jobs" hidden><button type="button" class="chip on" data-filter="all" aria-pressed="true">All jobs</button><button type="button" class="chip" id="saved-chip" data-filter="saved" aria-pressed="false">♥ Saved (0)</button></div><p id="search-status" class="search-status" aria-live="polite" hidden></p><div id="jobs" class="jobs"></div></div>
+          <div><div class="section-row"><strong id="jobs-heading">Available opportunities</strong><span id="jobs-order">Most recent first</span></div><div id="filter-row" class="chip-row filter-row" role="group" aria-label="Show jobs"><button type="button" class="chip on" data-filter="all" aria-pressed="true">All jobs</button><button type="button" class="chip" id="saved-chip" data-filter="saved" aria-pressed="false">♥ Saved (0)</button><button type="button" class="chip" id="applied-chip" data-filter="applied" aria-pressed="false">✓ Applied (0)</button></div><p id="search-status" class="search-status" aria-live="polite" hidden></p><div id="jobs" class="jobs"></div></div>
           <aside class="right-column">
             <div class="trust-card"><span>◈</span><div><strong>Posted by employers on NextHour</strong><p>Employers confirm their listings are still open. Closed jobs disappear from this list.</p></div></div>
           </aside>
@@ -64,6 +71,7 @@
 
 
   <dialog id="hire-dialog" aria-label="Application"></dialog>
+  <dialog id="welcome-dialog" aria-label="Welcome to NextHour"></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="/client/worker/worker.js"></script>
 </body>
