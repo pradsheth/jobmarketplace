@@ -1,0 +1,94 @@
+/* Job seeker Jobs page (worker.html #discover): compact hero, sticky filter bar, Top matches row, and a split list and detail view.
+   Colors, type and spacing come from tokens.css (dark values included), so there are no dark rules here. */
+.jobs-hero{display:grid;gap:var(--sp-4);align-items:start}
+.jobs-page .page-heading{padding:0}
+.jobs-page .page-heading h1{font-size:var(--fs-2xl);margin:var(--sp-2) 0}
+.jobs-page .page-heading p{max-width:none}
+.jobs-top{display:grid;gap:var(--sp-3);align-content:start}
+.jobs-top:empty,#next-up:empty,#profile-strip:empty{display:none}
+.jobs-top .dash-list{margin:0}.jobs-top .trust-card{margin:0}
+@media(min-width:1100px){.jobs-hero{grid-template-columns:minmax(0,.7fr) minmax(0,1.5fr);gap:var(--sp-5);align-items:center}.jobs-top{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}.jobs-top>div:only-child{grid-column:1/-1}.jobs-hero:has(.gs-card){grid-template-columns:1fr}.jobs-top .profile-score{height:100%}}
+
+/* Sticky filter bar */
+.jobs-bar{position:sticky;top:var(--sp-3);z-index:8;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:var(--sp-3) var(--sp-5);margin:var(--sp-4) 0;padding:var(--sp-3) var(--sp-4);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-md)}
+.bar-fields{display:flex;gap:var(--sp-3);align-items:end;flex:1 1 560px;order:2}
+.bar-field{display:grid;gap:var(--sp-1);flex:1;min-width:0;font-size:var(--fs-xs);font-weight:var(--fw-semibold);color:var(--text-muted)}
+.bar-field input,.bar-field select{width:100%;padding:9px 10px;border:1px solid var(--border-input);border-radius:var(--radius);background:var(--surface);color:var(--text);font-size:var(--fs-sm)}
+.radius-field{flex:0 0 180px}.sort-field{flex:0 0 160px;grid-auto-flow:column;align-items:center;gap:var(--sp-2)}
+.bar-fields .primary{padding:10px 16px}
+.bar-row{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap;order:1}
+.jobs-bar .chip-row{display:flex;gap:var(--sp-2);flex-wrap:wrap}
+.jobs-bar .chip{padding:7px 14px}
+
+.section-row .list-title{font:var(--fw-bold) var(--fs-lg)/var(--lh-heading) var(--font);margin:0;display:flex;align-items:center;gap:var(--sp-2)}
+.list-note{font-size:var(--fs-xs);color:var(--text-muted)}
+
+/* Top matches */
+.top-matches{margin:var(--sp-4) 0 0;padding:var(--sp-3) var(--sp-4);border-radius:var(--radius-lg);background:linear-gradient(135deg,var(--accent-soft),var(--surface) 70%);border:1px solid var(--accent-border)}
+.tm-head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--sp-3);flex-wrap:wrap;margin-bottom:var(--sp-2)}
+.tm-head h2{margin:0;font-size:var(--fs-md)}.tm-head span{font-size:var(--fs-xs);color:var(--text-muted)}
+.tm-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:var(--sp-3)}
+.tm-card{display:grid;gap:2px;text-align:left;padding:var(--sp-2) var(--sp-3);border-radius:var(--radius);background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-sm);color:var(--text)}
+.tm-card:hover{border-color:var(--accent)}.tm-card b{font-size:var(--fs-md)}.tm-card small{font-size:var(--fs-xs);color:var(--text-muted)}
+.tm-card .match{justify-self:start}
+
+/* Match strength: the number and the word, never color alone */
+.match{display:inline-flex;gap:var(--sp-1);align-items:baseline;padding:3px 9px;border-radius:var(--radius-pill);font-size:var(--fs-xs);font-weight:var(--fw-semibold);white-space:nowrap;border:1px solid transparent}
+.match b{font-size:var(--fs-sm)}
+.m-great.match{background:var(--success-soft);color:var(--success);border-color:var(--success)}
+.m-good.match{background:var(--tint);color:var(--link);border-color:var(--border-strong)}
+.m-possible.match{background:var(--warning-soft);color:var(--warning)}
+.m-nofit.match{background:var(--surface-2);color:var(--text-muted);border-color:var(--border-strong)}
+
+/* Split view */
+.jobs-split{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-4);align-items:start}
+.job-list{display:grid;gap:var(--sp-2)}
+.job-list .empty-state{grid-column:1/-1}
+.job-detail{display:none}
+.jobs-split.is-empty{grid-template-columns:1fr}.jobs-split.is-empty .job-detail{display:none}
+.job-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:var(--sp-3);align-items:center;text-align:left;width:100%;padding:var(--sp-3) var(--sp-4);background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--border);border-radius:var(--radius);color:var(--text)}
+.job-row:hover{border-color:var(--border-strong);border-left-color:var(--accent);box-shadow:var(--shadow-sm)}
+.job-row.selected{background:var(--tint);border-color:var(--primary);border-left-color:var(--accent);box-shadow:var(--shadow-sm)}
+.job-row.dim .jr-title{color:var(--text-2)}
+.jr-logo{display:grid;place-items:center;width:40px;height:40px;border-radius:var(--radius);background:var(--tint);color:var(--link);font-weight:var(--fw-bold)}
+.jr-logo.lg{width:52px;height:52px;font-size:var(--fs-lg);background:var(--accent-soft);color:var(--accent-text)}
+.jr-body{display:grid;gap:2px;min-width:0}
+.jr-title{font-size:var(--fs-md);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jr-body small{font-size:var(--fs-xs);color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jr-meta{font-size:var(--fs-xs);color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jr-side{display:grid;gap:var(--sp-1);justify-items:end}
+.saved-dot{font-size:var(--fs-xs);font-weight:var(--fw-semibold);color:var(--accent-text)}
+
+/* Detail panel and sheet */
+.jd{display:grid;gap:var(--sp-4)}
+.jd-head{display:flex;gap:var(--sp-3);align-items:center}
+.jd-head h2{margin:2px 0 0;font:var(--fw-bold) var(--fs-xl)/var(--lh-heading) var(--font);letter-spacing:var(--ls-heading);overflow-wrap:anywhere}
+.jd-tags{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-4);font-size:var(--fs-sm);color:var(--text-2)}
+.jd-why{padding:var(--sp-4);border-radius:var(--radius-lg);background:var(--surface-2);border:1px solid var(--border);display:grid;gap:var(--sp-3)}
+.jd-why-head{display:flex;gap:var(--sp-3);align-items:center}.jd-why-head .progress{flex:1}
+.jd-why ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-2);font-size:var(--fs-sm)}
+.jd-why li span{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;margin-right:var(--sp-2);font-size:var(--fs-xs);font-weight:var(--fw-bold)}
+.jd-why .r-true span{background:var(--success-soft);color:var(--success)}.jd-why .r-null span{background:var(--warning-soft);color:var(--warning)}.jd-why .r-false span{background:var(--danger-soft);color:var(--danger)}
+.jd-note{margin:0;font-size:var(--fs-sm);color:var(--danger)}
+.jd-why.nudge{background:var(--accent-soft);border-color:var(--accent-border)}.jd-why.nudge p{margin:0;font-size:var(--fs-sm);color:var(--text-2)}.jd-why.nudge .button-link{justify-self:start}
+.jd-actions{display:flex;flex-wrap:wrap;gap:var(--sp-3);align-items:center;justify-content:flex-end}
+.jd-actions .small-primary,.jd-actions .outline{padding:11px 16px;font-size:var(--fs-sm)}
+.jd-empty{display:grid;place-items:center;gap:var(--sp-2);padding:var(--sp-7) var(--sp-5);color:var(--text-muted);text-align:center;font-size:var(--fs-sm)}
+.jd-empty span{font-size:var(--fs-3xl)}
+#job-dialog{position:relative}#job-dialog-body{padding:var(--sp-5)}
+.sheet-close{position:absolute;right:var(--sp-4);top:var(--sp-3);z-index:1}
+
+@media(min-width:1000px){
+  .jobs-split{grid-template-columns:minmax(340px,430px) minmax(0,1fr)}
+  .job-list{max-height:calc(100vh - 220px);overflow-y:auto;padding:2px 6px 2px 2px}
+  .job-detail{display:block;position:sticky;top:calc(var(--sp-3) + 130px);max-height:calc(100vh - 200px);overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--sp-5);box-shadow:var(--shadow-sm)}
+}
+@media(max-width:700px){
+  .jobs-bar{position:static;box-shadow:var(--shadow-sm)}.bar-fields{order:1}.bar-row{order:2}
+  .bar-fields{flex-wrap:wrap}.bar-fields .bar-field{flex:1 1 100%}.bar-fields .primary{flex:1}
+  .jobs-page .page-heading h1{font-size:var(--fs-xl)}
+  .tm-row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 calc(-1 * var(--sp-2));padding:0 var(--sp-2) var(--sp-2)}
+  .tm-card{flex:0 0 72%;scroll-snap-align:start}
+  .job-row{grid-template-columns:36px minmax(0,1fr);}.jr-side{grid-column:2;justify-items:start;grid-auto-flow:column;gap:var(--sp-2)}
+  .list-note,.tm-head span{display:none}
+}
