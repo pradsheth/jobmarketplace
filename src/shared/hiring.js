@@ -33,19 +33,38 @@ export const MAX_MESSAGE_LENGTH = 1000;
 
 // Yes/no questions. 'profile' ones are answered from the worker's saved profile, so the worker types nothing.
 // 'custom' ones are asked with one tap when the worker applies.
+// Each also has a `group`, which is how the employer finds it. Only things that can really rule someone out are
+// here: "Can you communicate well?" or "Are you passionate?" would be answered yes by everyone, so they belong in
+// the job description, not in a screening question.
+export const QUESTION_GROUPS = [['physical', 'Physical'], ['skills', 'Skills and certificates'], ['schedule', 'Schedule and travel'], ['environment', 'Work environment']];
 export const QUESTION_BANK = {
-  evenings: { text: 'Can you work evenings?', kind: 'profile' },
-  weekends: { text: 'Can you work weekends?', kind: 'profile' },
-  'food-card': { text: 'Do you have a food handler card?', kind: 'profile' },
-  'drivers-license': { text: 'Do you have a driver license?', kind: 'profile' },
-  forklift: { text: 'Are you forklift certified?', kind: 'profile' },
-  transport: { text: 'Do you have a reliable way to get to work?', kind: 'profile' },
-  'start-soon': { text: 'Can you start right away?', kind: 'profile' },
-  lift: { text: 'Can you lift 25 lb?', kind: 'custom' },
-  rush: { text: 'Are you okay in a fast, loud rush?', kind: 'custom' },
-  cash: { text: 'Are you comfortable handling cash?', kind: 'custom' },
-  stand: { text: 'Can you stand for a full shift?', kind: 'custom' }
+  evenings: { text: 'Can you work evenings?', kind: 'profile', group: 'schedule' },
+  weekends: { text: 'Can you work weekends?', kind: 'profile', group: 'schedule' },
+  'food-card': { text: 'Do you have a food handler card?', kind: 'profile', group: 'skills' },
+  'drivers-license': { text: 'Do you have a driver license?', kind: 'profile', group: 'skills' },
+  forklift: { text: 'Are you forklift certified?', kind: 'profile', group: 'skills' },
+  cpr: { text: 'Do you have CPR or first aid training?', kind: 'profile', group: 'skills' },
+  pos: { text: 'Can you use a register or POS system?', kind: 'profile', group: 'skills' },
+  coffee: { text: 'Do you have barista or coffee experience?', kind: 'profile', group: 'skills' },
+  transport: { text: 'Do you have a reliable way to get to work?', kind: 'profile', group: 'schedule' },
+  'start-soon': { text: 'Can you start right away?', kind: 'profile', group: 'schedule' },
+  'min-hours': { text: 'Can you work at least 15 hours a week?', kind: 'profile', group: 'schedule' },
+  'full-time': { text: 'Can you work 30 or more hours a week?', kind: 'profile', group: 'schedule' },
+  holidays: { text: 'Can you work holidays?', kind: 'custom', group: 'schedule' },
+  stand: { text: 'Can you stand for a full shift?', kind: 'custom', group: 'physical' },
+  lift: { text: 'Can you lift 25 lb?', kind: 'custom', group: 'physical' },
+  'lift-50': { text: 'Can you lift 50 lb?', kind: 'custom', group: 'physical' },
+  ladder: { text: 'Are you comfortable on a ladder?', kind: 'custom', group: 'physical' },
+  rush: { text: 'Are you okay in a fast, loud rush?', kind: 'custom', group: 'environment' },
+  heat: { text: 'Are you okay working near hot equipment and steam?', kind: 'custom', group: 'environment' },
+  allergens: { text: 'Are you okay around food allergens like milk, nuts and wheat?', kind: 'custom', group: 'environment' },
+  cash: { text: 'Are you comfortable handling cash?', kind: 'custom', group: 'skills' }
 };
+// Asking one of these makes the others in its row pointless (lifting 50 lb already covers 25 lb).
+const OVERLAPS = [['lift', 'lift-50'], ['cash', 'pos'], ['min-hours', 'full-time']];
+// Most listings need three to five questions; past that, each extra one costs applicants. Custom questions are the ones a job seeker must tap through on every application.
+export const SOFT_QUESTION_LIMIT = 5;
+export const SOFT_CUSTOM_LIMIT = 3;
 
 const shifts = (days, blocks) => days.flatMap(day => blocks.map(block => `${day}.${block}`));
 const WEEKDAYS = DAYS.slice(0, 5), WEEKEND = DAYS.slice(5);
@@ -62,27 +81,41 @@ const SHIFT_KEYS = new Set(DAYS.flatMap(day => BLOCKS.map(([block]) => `${day}.$
 
 // Built-in starting points: title, pay, shifts, who is welcome and the questions to ask.
 export const TEMPLATES = [
-  { id: 'crew', emoji: '🍔', title: 'Crew member', pay: '$16-19/hour', shifts: ['weekday-evenings', 'weekends'], experience: 'either', highSchool: true, college: true, questions: [['evenings', true], ['food-card', false], ['rush', false], ['lift', true]] },
-  { id: 'cashier', emoji: '🛒', title: 'Cashier', pay: '$16-18/hour', shifts: ['weekday-afternoons', 'weekends'], experience: 'fresh', highSchool: true, college: true, questions: [['cash', true], ['weekends', false], ['stand', false]] },
-  { id: 'barista', emoji: '☕', title: 'Barista', pay: '$17-20/hour', shifts: ['weekday-mornings', 'weekends'], experience: 'either', highSchool: true, college: true, questions: [['rush', false], ['food-card', false], ['evenings', false]] },
-  { id: 'stocker', emoji: '📦', title: 'Stocker', pay: '$17-20/hour', shifts: ['weekday-evenings'], experience: 'fresh', highSchool: false, college: true, questions: [['lift', true], ['stand', false], ['evenings', true]] },
-  { id: 'warehouse', emoji: '🏭', title: 'Warehouse picker', pay: '$20-24/hour', shifts: ['weekday-afternoons', 'overnights'], experience: 'experienced', highSchool: false, college: true, questions: [['lift', true], ['forklift', false], ['start-soon', true]] },
-  { id: 'driver', emoji: '🛵', title: 'Delivery driver', pay: '$18-24/hour', shifts: ['weekday-evenings', 'weekends'], experience: 'either', highSchool: false, college: true, questions: [['drivers-license', true], ['transport', true]] }
+  { id: 'crew', emoji: '🍔', title: 'Crew member', pay: '$16-19/hour', shifts: ['weekday-evenings', 'weekends'], experience: 'either', highSchool: true, college: true, questions: [['evenings', true], ['food-card', false], ['rush', false], ['lift', true]], suggest: ['stand', 'heat', 'min-hours', 'holidays'] },
+  { id: 'cashier', emoji: '🛒', title: 'Cashier', pay: '$16-18/hour', shifts: ['weekday-afternoons', 'weekends'], experience: 'fresh', highSchool: true, college: true, questions: [['cash', true], ['weekends', false], ['stand', false]], suggest: ['pos', 'holidays', 'min-hours', 'lift'] },
+  { id: 'barista', emoji: '☕', title: 'Barista', pay: '$17-20/hour', shifts: ['weekday-mornings', 'weekends'], experience: 'either', highSchool: true, college: true, questions: [['coffee', false], ['rush', false], ['food-card', false], ['evenings', false]], suggest: ['heat', 'allergens', 'stand', 'holidays', 'min-hours'] },
+  { id: 'stocker', emoji: '📦', title: 'Stocker', pay: '$17-20/hour', shifts: ['weekday-evenings'], experience: 'fresh', highSchool: false, college: true, questions: [['lift', true], ['stand', false], ['evenings', true]], suggest: ['ladder', 'lift-50', 'min-hours'] },
+  { id: 'warehouse', emoji: '🏭', title: 'Warehouse picker', pay: '$20-24/hour', shifts: ['weekday-afternoons', 'overnights'], experience: 'experienced', highSchool: false, college: true, questions: [['lift', true], ['forklift', false], ['start-soon', true]], suggest: ['lift-50', 'ladder', 'stand', 'full-time'] },
+  { id: 'driver', emoji: '🛵', title: 'Delivery driver', pay: '$18-24/hour', shifts: ['weekday-evenings', 'weekends'], experience: 'either', highSchool: false, college: true, questions: [['drivers-license', true], ['transport', true]], suggest: ['holidays', 'min-hours', 'start-soon'] }
 ];
 
-// Questions the shifts already answer. A job seeker's availability is matched against the shifts the employer
-// picked, so asking "Can you work evenings?" on a listing with evening shifts only repeats it.
-const COVERED_BY_SHIFTS = {
-  evenings: { label: 'evenings', test: shiftKeys => shiftKeys.some(key => key.endsWith('.evening')) },
-  weekends: { label: 'weekends', test: shiftKeys => shiftKeys.some(key => key.startsWith('Sat.') || key.startsWith('Sun.')) }
+// Questions the listing already answers. A job seeker's availability is matched against the shifts the employer
+// picked, so asking "Can you work evenings?" on a listing with evening shifts only repeats it. Asking for
+// barista experience while welcoming freshers would contradict itself.
+const COVERED = {
+  evenings: ({ shifts }) => shifts.some(key => key.endsWith('.evening')),
+  weekends: ({ shifts }) => shifts.some(key => key.startsWith('Sat.') || key.startsWith('Sun.')),
+  coffee: ({ experience }) => experience === 'fresh'
 };
+/** Why a question would repeat the listing, or '' when it would not. */
+export const coveredReason = (key, { shifts = [], experience = 'either' } = {}) => COVERED[key]?.({ shifts, experience })
+  ? (key === 'coffee' ? 'you welcome people with no experience' : 'your shifts already say it') : '';
 /** True when the shifts already say what this question would ask. */
-export const coveredByShifts = (key, shiftKeys) => Boolean(COVERED_BY_SHIFTS[key]?.test(shiftKeys));
-/** Splits questions into the ones still worth asking and the ones the shifts already cover. */
-export function dedupeQuestions(questions, shiftKeys) {
-  const kept = questions.filter(question => !coveredByShifts(question.key, shiftKeys));
+export const coveredByShifts = (key, shiftKeys) => Boolean(COVERED[key]?.({ shifts: shiftKeys, experience: 'either' }));
+/** Splits questions into the ones still worth asking and the ones the listing already covers. `settings` is { shifts, experience } (or just the shifts array). */
+export function dedupeQuestions(questions, settings) {
+  const given = Array.isArray(settings) ? { shifts: settings } : settings;
+  const kept = questions.filter(question => !coveredReason(question.key, given));
   return { questions: kept, removed: questions.filter(question => !kept.includes(question)) };
 }
+/** The bank questions still worth offering: not asked, not repeating the listing, not overlapping one already asked. */
+export function offerableQuestions(hiring) {
+  const asked = new Set(hiring.questions.map(question => question.key));
+  const blocked = new Set(OVERLAPS.filter(row => row.some(key => asked.has(key))).flat());
+  return Object.keys(QUESTION_BANK).filter(key => !asked.has(key) && !blocked.has(key) && !coveredReason(key, hiring));
+}
+/** The offerable questions that fit a role best, from its template. */
+export const suggestedQuestions = (hiring, template) => offerableQuestions(hiring).filter(key => template?.suggest?.includes(key));
 
 export const questionFor = (key, must = false) => ({ key, text: QUESTION_BANK[key].text, kind: QUESTION_BANK[key].kind, must });
 /** The hiring settings a template starts with. */
@@ -90,7 +123,7 @@ export function hiringFromTemplate(template) {
   const shiftKeys = [...new Set(template.shifts.flatMap(id => SHIFT_PRESETS[id]))];
   return {
     shifts: shiftKeys, experience: template.experience, highSchool: template.highSchool, college: template.college,
-    radius: 10, travelers: true, questions: dedupeQuestions(template.questions.map(([key, must]) => questionFor(key, must)), shiftKeys).questions
+    radius: 10, travelers: true, questions: dedupeQuestions(template.questions.map(([key, must]) => questionFor(key, must)), { shifts: shiftKeys, experience: template.experience }).questions
   };
 }
 export const defaultHiring = () => hiringFromTemplate(TEMPLATES[0]);
@@ -133,6 +166,11 @@ export function answerFor(question, jobProfile, answers = {}, today) {
     case 'forklift': return (p.certs || []).includes('forklift');
     case 'transport': return Boolean(p.transport);
     case 'start-soon': return readyNow(p, today);
+    case 'cpr': return (p.certs || []).some(id => id === 'cpr' || id === 'first-aid');
+    case 'pos': return (p.skills || []).length ? (p.skills || []).some(id => id === 'pos' || id === 'cash') : null;
+    case 'coffee': return (p.roles || []).includes('barista');
+    case 'min-hours': return p.hoursPerWeek ? p.hoursPerWeek !== 'under-15' : null;
+    case 'full-time': return p.hoursPerWeek ? ['30-plus', 'flexible'].includes(p.hoursPerWeek) : null;
     default: return null;
   }
 }
@@ -264,7 +302,7 @@ export function parseDescription(text) {
     ...base, shifts: shiftIds.length ? [...new Set(shiftIds.flatMap(id => SHIFT_PRESETS[id]))] : base.shifts, experience, highSchool, college: true,
     questions: []
   };
-  hiring.questions = dedupeQuestions(questions.map(([key, must]) => questionFor(key, must)), hiring.shifts).questions.slice(0, MAX_QUESTIONS);
+  hiring.questions = dedupeQuestions(questions.map(([key, must]) => questionFor(key, must)), hiring).questions.slice(0, MAX_QUESTIONS);
   const found = [title && 'title', pay && 'pay', shiftIds.length && 'shifts', hiring.questions.length && `${hiring.questions.length} requirement${hiring.questions.length === 1 ? '' : 's'}`].filter(Boolean);
   return { title, pay, hiring, found };
 }
@@ -294,7 +332,7 @@ export function parseSpoken(text) {
   const asked = read.hiring.questions;
   const hiring = {
     ...base, experience, shifts: shiftsFound ? read.hiring.shifts : base.shifts,
-    questions: dedupeQuestions([...asked, ...base.questions.filter(question => !asked.some(item => item.key === question.key))], shiftsFound ? read.hiring.shifts : base.shifts).questions.slice(0, MAX_QUESTIONS)
+    questions: dedupeQuestions([...asked, ...base.questions.filter(question => !asked.some(item => item.key === question.key))], { shifts: shiftsFound ? read.hiring.shifts : base.shifts, experience }).questions.slice(0, MAX_QUESTIONS)
   };
   const found = [title && 'role', match && openings > 1 && 'openings', pay && 'pay', shiftsFound && 'shifts', asked.length && `${asked.length} requirement${asked.length === 1 ? '' : 's'}`].filter(Boolean);
   return { title, pay, openings, hiring, found };
