@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MINOR_HOURS_NOTE, QUESTION_BANK, SHIFT_PRESETS, TEMPLATES, WEIGHTS, defaultHiring, firstNameAndInitial, funnel, hiringFromTemplate, isSaved, savedJobs, questionFor, rank, readyNow, shiftSummary, validateHiring } from '../hiring.js';
+import { MINOR_HOURS_NOTE, QUESTION_BANK, SHIFT_PRESETS, TEMPLATES, WEIGHTS, defaultHiring, firstNameAndInitial, funnel, hiringFromTemplate, appliedApplications, isApplied, isSaved, savedJobs, questionFor, rank, readyNow, shiftSummary, validateHiring } from '../hiring.js';
 import { emptyJobProfile } from '../job-profile.js';
 
 const today = '2026-12-14';
@@ -138,4 +138,12 @@ test('matches need every must-have and a fair score, best first, and employers o
   const shown = publicProfile({ ...worker(), reference: 'Call my old boss at 555-0100' });
   assert.equal(shown.reference, undefined);
   assert.ok(!JSON.stringify(shown).includes('555'));
+});
+
+test('applied covers every stage past Saved, newest first, and never overlaps Saved', () => {
+  for (const stage of ['applied', 'interview', 'hired', 'declined']) assert.equal(isApplied(stage), true, stage);
+  for (const stage of ['interested', 'invited']) assert.equal(isApplied(stage), false, stage);
+  for (const stage of ['interested', 'invited', 'applied', 'interview', 'hired', 'declined']) assert.notEqual(isApplied(stage), isSaved(stage), stage);
+  const apps = [{ id: 1, stage: 'applied', updatedAt: '2026-12-01' }, { id: 2, stage: 'interested', updatedAt: '2026-12-09' }, { id: 3, stage: 'hired', updatedAt: '2026-12-05' }];
+  assert.deepEqual(appliedApplications(apps).map(item => item.id), [3, 1]);
 });

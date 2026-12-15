@@ -93,3 +93,16 @@ dialog.sheet{width:min(560px,calc(100% - 24px));max-height:92vh;padding:0;overfl
 /* matching candidates */
 .match-pct{font-size:var(--fs-sm);font-weight:var(--fw-semibold);color:var(--hf-ok)}.cand.match{cursor:default}.match .cand-actions .button-link{text-align:center}
 .filter-note{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px;font-size:var(--fs-base);color:var(--hf-muted)}.job-title h3 a{color:inherit;text-decoration:none}.job-title h3 a:hover{text-decoration:underline}
+/* Getting-started checklist, used by the employer dashboard and the job seeker Jobs page */
+.checklist{padding:var(--sp-5)}
+.check-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--sp-3);margin-bottom:var(--sp-3)}
+.check-head h3{font-size:var(--fs-lg);margin:0}.check-head p{margin:2px 0 0}.check-head b{font-size:var(--fs-sm);color:var(--text-muted)}
+.check-steps{list-style:none;margin:var(--sp-4) 0 0;padding:0;display:grid;gap:var(--sp-1)}
+.check-steps li{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3);border-radius:var(--radius)}
+.check-steps li.current{background:var(--tint)}
+.check-mark{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--border-strong);font-size:var(--fs-sm);font-weight:var(--fw-bold);color:var(--text-muted)}
+.check-steps li.current .check-mark{border-color:var(--primary);color:var(--primary)}
+.check-steps li.done .check-mark{background:var(--success);border-color:var(--success);color:var(--on-primary)}
+.check-text{flex:1;min-width:0;display:grid;gap:2px}.check-text b{font-size:var(--fs-base)}.check-text small{font-size:var(--fs-sm);color:var(--text-muted)}
+.check-steps li.done .check-text b{color:var(--text-muted);text-decoration:line-through}
+.check-steps li:not(.done):not(.current) .check-text b{color:var(--text-2)}

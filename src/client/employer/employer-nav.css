@@ -43,7 +43,7 @@
 .lst-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"main actions" "status hired" "activity activity";gap:var(--sp-2) var(--sp-3)}
 .lst-main{grid-area:main}.lst-actions{grid-area:actions}.lst-status{grid-area:status}.lst-hired{grid-area:hired}.lst-activity{grid-area:activity}
 }
-/* Dashboard: four action cards and a getting-started checklist */
+/* Dashboard: four action cards (the getting-started checklist is in shared/hiring.css) */
 .act-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:var(--sp-4);margin-bottom:var(--sp-4)}
 .act-card{display:flex;flex-direction:column;gap:var(--sp-2);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--sp-4)}
 .act-card.has{border-color:var(--accent-border);box-shadow:var(--shadow-sm)}
@@ -56,15 +56,3 @@
 .act-card .act-done{color:var(--success);font-weight:var(--fw-semibold)}
 .act-preview{font-size:var(--fs-xs);color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .act-card .small-primary{margin-top:auto;text-align:center;font-size:var(--fs-sm);padding:var(--sp-3) var(--sp-4)}
-.checklist{padding:var(--sp-5)}
-.check-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--sp-3);margin-bottom:var(--sp-3)}
-.check-head h3{font-size:var(--fs-lg);margin:0}.check-head p{margin:2px 0 0}.check-head b{font-size:var(--fs-sm);color:var(--text-muted)}
-.check-steps{list-style:none;margin:var(--sp-4) 0 0;padding:0;display:grid;gap:var(--sp-1)}
-.check-steps li{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3);border-radius:var(--radius)}
-.check-steps li.current{background:var(--tint)}
-.check-mark{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--border-strong);font-size:var(--fs-sm);font-weight:var(--fw-bold);color:var(--text-muted)}
-.check-steps li.current .check-mark{border-color:var(--primary);color:var(--primary)}
-.check-steps li.done .check-mark{background:var(--success);border-color:var(--success);color:var(--on-primary)}
-.check-text{flex:1;min-width:0;display:grid;gap:2px}.check-text b{font-size:var(--fs-base)}.check-text small{font-size:var(--fs-sm);color:var(--text-muted)}
-.check-steps li.done .check-text b{color:var(--text-muted);text-decoration:line-through}
-.check-steps li:not(.done):not(.current) .check-text b{color:var(--text-2)}

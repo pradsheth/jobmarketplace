@@ -12,6 +12,9 @@
   <link rel="stylesheet" href="/client/shared/styles.css">
   <link rel="stylesheet" href="/client/worker/profile.css">
   <link rel="stylesheet" href="/client/shared/hiring.css">
+  <link rel="stylesheet" href="/client/worker/onboarding.css">
+  <link rel="stylesheet" href="/client/worker/jobs.css">
+  <link rel="stylesheet" href="/client/worker/quick-match.css">
   <link rel="stylesheet" href="/client/shared/app-nav.css">
   <link rel="stylesheet" href="/client/shared/dark.css" media="(prefers-color-scheme: dark)">
 </head>
@@ -20,7 +23,13 @@
     <aside class="sidebar">
       <a class="brand" href="#discover" aria-label="NextHour home"><img class="brand-logo" src="/client/shared/logo.svg" alt=""><span>Next<span class="brand-hour">Hour</span></span></a>
       <nav aria-label="Main navigation">
-        <a class="nav-link active" href="#discover" data-page="discover"><span>⌕</span> <span class="nav-label">Jobs</span></a>
+        <div class="nav-group">
+          <a class="nav-link active" href="#discover" data-page="discover"><span>⌕</span> <span class="nav-label">Jobs</span></a>
+          <div class="nav-sub" aria-label="Jobs by what you did">
+            <a class="nav-sublink" href="#discover/saved" data-view="saved">Saved <b id="nav-saved">0</b></a>
+            <a class="nav-sublink" href="#discover/applied" data-view="applied">Applied <b id="nav-applied">0</b></a>
+          </div>
+        </div>
         <a class="nav-link" href="#inbox" data-page="inbox"><span>✉</span> <span class="nav-label">Applications</span> <b id="nav-inbox" hidden>0</b></a>
         <a class="nav-link" href="#profile" data-page="profile"><span>◉</span> <span class="nav-label">My profile</span></a>
       </nav>
@@ -34,23 +43,29 @@
       </header>
 
 
-      <section id="discover" class="page" hidden>
-        <div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>HOURLY WORK, CLOSE TO HOME</div><h1 id="home-greeting">Find work that <em>works this week.</em></h1><p>Every job here was posted by an employer on NextHour. Apply, hear back and book interviews without leaving.</p></div>
-        <div id="next-up"></div>
-        <div id="profile-strip"></div>
+      <section id="discover" class="page jobs-page" hidden>
+        <div class="jobs-hero">
+          <div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>HOURLY WORK, CLOSE TO HOME</div><h1 id="home-greeting">Find work that <em>works this week.</em></h1><p id="home-sub">Every job here was posted by an employer on NextHour.</p></div>
+          <div class="jobs-top"><div id="next-up"></div><div id="profile-strip"></div></div>
+        </div>
+        <div id="top-matches"></div>
 
-        <div class="search-panel">
-          <div class="search-field"><label for="location">⌖ &nbsp; Your area</label><input id="location" type="search" placeholder="City, state, or ZIP code"></div>
-          <div class="search-field radius-field"><label for="radius">◎ &nbsp; Distance</label><select id="radius"><option value="1">Within 1 mile</option><option value="3">Within 3 miles</option><option value="5">Within 5 miles</option><option value="10" selected>Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option><option value="">Any distance</option></select></div>
-          <button class="primary" id="search-button">Update <span>→</span></button>
+        <div class="jobs-bar" role="search">
+          <div class="bar-fields" id="area-fields">
+            <label class="bar-field" for="location"><span>⌖ Your area</span><input id="location" type="search" placeholder="City, state, or ZIP code"></label>
+            <label class="bar-field radius-field" for="radius"><span>◎ Distance</span><select id="radius"><option value="1">Within 1 mile</option><option value="3">Within 3 miles</option><option value="5">Within 5 miles</option><option value="10" selected>Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option><option value="">Any distance</option></select></label>
+            <button class="primary" id="search-button">Update <span>→</span></button>
+          </div>
+          <div class="bar-row"><div id="filter-row" class="chip-row filter-row" role="group" aria-label="Show jobs"><button type="button" class="chip on" data-filter="all" aria-pressed="true">All jobs</button><button type="button" class="chip" id="saved-chip" data-filter="saved" aria-pressed="false">♥ Saved (0)</button><button type="button" class="chip" id="applied-chip" data-filter="applied" aria-pressed="false">✓ Applied (0)</button></div>
+            <label class="bar-field sort-field" id="sort-field" for="sort" hidden><span>Sort</span><select id="sort"><option value="match">Best match</option><option value="near">Nearest</option><option value="new">Newest</option></select></label></div>
         </div>
 
-        <div class="content-heading"><div><div class="eyebrow muted">EXPLORE OPPORTUNITIES</div><h2>Jobs near you <span class="count-pill" id="job-count">0 jobs</span></h2><p>Find a place where you can do your best work.</p></div></div>
-        <div class="board-layout">
-          <div><div class="section-row"><strong id="jobs-heading">Available opportunities</strong><span id="jobs-order">Most recent first</span></div><div id="filter-row" class="chip-row filter-row" role="group" aria-label="Show jobs" hidden><button type="button" class="chip on" data-filter="all" aria-pressed="true">All jobs</button><button type="button" class="chip" id="saved-chip" data-filter="saved" aria-pressed="false">♥ Saved (0)</button></div><p id="search-status" class="search-status" aria-live="polite" hidden></p><div id="jobs" class="jobs"></div></div>
-          <aside class="right-column">
-            <div class="trust-card"><span>◈</span><div><strong>Posted by employers on NextHour</strong><p>Employers confirm their listings are still open. Closed jobs disappear from this list.</p></div></div>
-          </aside>
+        <div class="section-row"><h2 class="list-title"><span id="jobs-heading">Jobs near you</span> <span class="count-pill" id="job-count">0 jobs</span></h2><span class="list-note">Posted by employers on NextHour. Closed jobs leave this list.</span><div class="mode-toggle" id="mode-toggle" role="group" aria-label="How to browse matches" hidden><button type="button" data-mode="quick" aria-pressed="true">⚡ Quick match</button><button type="button" data-mode="list" aria-pressed="false">☰ See all matches</button></div></div>
+        <p id="search-status" class="search-status" aria-live="polite" hidden></p>
+        <div id="quick-match" hidden></div>
+        <div class="jobs-split" id="jobs-split">
+          <div id="jobs" class="job-list"></div>
+          <aside id="job-detail" class="job-detail" aria-live="polite" aria-label="Job details"></aside>
         </div>
       </section>
 
@@ -64,6 +79,8 @@
 
 
   <dialog id="hire-dialog" aria-label="Application"></dialog>
+  <dialog id="job-dialog" class="sheet" aria-label="Job details"><button type="button" class="close sheet-close" data-sheet="close" aria-label="Close">×</button><div id="job-dialog-body"></div></dialog>
+  <dialog id="welcome-dialog" aria-label="Welcome to NextHour"></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="/client/worker/worker.js"></script>
 </body>
