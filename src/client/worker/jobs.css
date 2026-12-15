@@ -107,4 +107,4 @@
 .feed a.hot{background:var(--accent-soft)}.feed a.hot:hover{background:var(--tint)}
 
 /* Saved (#saved) reuses the Jobs list without the greeting, area search and Top matches: it is a shortlist, not a search. */
-.jobs-page.is-saved .jobs-hero,.jobs-page.is-saved .jobs-bar{display:none}
+.jobs-page.is-saved .jobs-hero,.jobs-page.is-saved .jobs-bar,.jobs-page.is-saved #open-week{display:none}

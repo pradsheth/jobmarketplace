@@ -304,7 +304,7 @@ export function parseSpoken(text) {
 export const publicProfile = jobProfile => ({
   level: jobProfile.level, education: jobProfile.education, age: jobProfile.age, startDate: jobProfile.startDate, availability: jobProfile.availability, hoursPerWeek: jobProfile.hoursPerWeek,
   near: jobProfile.near, farOn: jobProfile.farOn, maxMiles: jobProfile.maxMiles, anyDistance: jobProfile.anyDistance, farIf: jobProfile.farIf, certs: jobProfile.certs, roles: jobProfile.roles,
-  customRoles: jobProfile.customRoles || [], skills: jobProfile.skills || [], customSkills: jobProfile.customSkills || [], customCerts: jobProfile.customCerts || []
+  customRoles: jobProfile.customRoles || [], skills: jobProfile.skills || [], customSkills: jobProfile.customSkills || [], customCerts: jobProfile.customCerts || [], openUntil: jobProfile.openUntil || ''
 });
 
 /** True when a ranking is good enough to suggest: every must-have is met and the score is above MIN_MATCH_SCORE. */

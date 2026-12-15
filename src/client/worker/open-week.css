@@ -1,0 +1,7 @@
+/* "I'm free this week" banner (open-week.js) under the Jobs greeting. */
+.open-week{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--sp-3);align-items:center;margin:var(--sp-5) 0;padding:var(--sp-3) var(--sp-4);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface);box-shadow:var(--shadow-sm)}
+.open-week.on{border-color:var(--success);background:var(--success-soft)}
+.ow-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:var(--radius);background:var(--accent-soft);font-size:var(--fs-xl)}
+.ow-text h2{margin:0 0 2px;font-size:var(--fs-md)}.ow-text p{margin:0;font-size:var(--fs-sm);color:var(--text-2)}
+.jobs-page.is-saved #open-week{display:none}
+@media(max-width:700px){.open-week{grid-template-columns:auto minmax(0,1fr);padding:var(--sp-3)}.open-week>.small-primary,.open-week>.outline,.open-week>.button-link{grid-column:1/-1;text-align:center}}

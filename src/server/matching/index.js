@@ -55,6 +55,7 @@ export function createMatcher({ auth, store, geocode = null, log = () => {}, tod
       matches.push({
         candidateId: worker.id, applicationId: existing?.id || null, stage: existing?.stage || null, name: firstNameAndInitial(worker.profile?.fullName),
         strong: isMatch(ranking), score: ranking.score, reasons: ranking.reasons, ready: ranking.ready, travels: ranking.travels, miles: miles == null ? null : Math.round(miles * 10) / 10, readiness,
+        openNow: Boolean(jobProfile.openUntil) && jobProfile.openUntil >= today(),
         profile: publicProfile(jobProfile)
       });
     }

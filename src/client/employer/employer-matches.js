@@ -47,7 +47,7 @@ function row(c, lower = false) {
     : c.applicationId ? `<a class="outline button-link" href="#listing/${escape(ctx.listing().id)}/${escape(c.applicationId)}">${c.stage === 'invited' ? 'Message' : 'Open'}</a>` : '';
   return `<div class="cand match" data-id="${escape(c.candidateId)}"><div class="ring" style="--s:${c.score}" role="img" aria-label="${c.score} percent match"><span>${c.score}</span></div>
     <div class="cand-main"><b>${escape(c.name)}</b><span class="match-pct">${c.score}% match</span><small>${c.profile.level === 'first-job' ? 'First job' : `${escape(LEVEL_NAME[c.profile.level] || 'Experience not set')} experience`}${c.miles != null ? ` · ${c.miles} mi away` : ' · Distance unknown'}</small>
-    <div>${tag ? `<span class="tag ${tag[1]}">${tag[0]}</span>` : '<span class="tag orange">Hasn\'t applied</span>'}${c.ready ? '<span class="tag">Ready now</span>' : ''}${c.profile.level === 'first-job' ? '<span class="tag orange">Fresher</span>' : ''}${schooling}${c.travels ? '<span class="tag orange">✈ Will travel</span>' : ''}</div>
+    <div>${tag ? `<span class="tag ${tag[1]}">${tag[0]}</span>` : '<span class="tag orange">Hasn\'t applied</span>'}${c.openNow ? '<span class="tag">🟢 Open this week</span>' : ''}${c.ready ? '<span class="tag">Ready now</span>' : ''}${c.profile.level === 'first-job' ? '<span class="tag orange">Fresher</span>' : ''}${schooling}${c.travels ? '<span class="tag orange">✈ Will travel</span>' : ''}</div>
     <div class="whys">${chips(c)}</div></div><div class="cand-actions">${action}</div></div>`;
 }
 
