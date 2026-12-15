@@ -62,7 +62,7 @@ export function createApplications({ dataDir, auth, listings, geocode = null, lo
   }
   async function asRole(req, role) {
     const user = await signedIn(req);
-    if (user.role !== role) throw new HttpError(403, role === 'worker' ? 'This is for worker accounts.' : 'This is for hiring accounts.');
+    if (user.role !== role) throw new HttpError(403, role === 'worker' ? 'This is for job seeker accounts.' : 'This is for hiring accounts.');
     return user;
   }
   const listingById = async id => (await listings.store.list(item => item.id === id))[0] || null;
@@ -177,11 +177,11 @@ export function createApplications({ dataDir, auth, listings, geocode = null, lo
   async function inviteMatch(req, res, id) {
     const user = await asRole(req, 'employer');
     const listing = await ownListing(id, user);
-    if (listings.statusOf(listing) !== 'live') throw new HttpError(409, 'Only live listings can invite workers.');
+    if (listings.statusOf(listing) !== 'live') throw new HttpError(409, 'Only live listings can invite job seekers.');
     const body = await auth.readJson(req);
     const match = matcher.forListing(listing, await matcher.load()).find(item => item.candidateId === body?.candidateId);
-    if (!match) throw new HttpError(404, 'That worker is not a match for this listing.');
-    if (!canInvite(match)) throw new HttpError(409, 'This worker was already invited or has applied.');
+    if (!match) throw new HttpError(404, 'That job seeker is not a match for this listing.');
+    if (!canInvite(match)) throw new HttpError(409, 'This job seeker was already invited or has applied.');
     const text = messageText(body, DEFAULT_MESSAGES.invite(listing.title, listing.employer));
     let application = match.applicationId ? await store.find(match.applicationId) : null;
     if (!application) {
@@ -205,7 +205,7 @@ export function createApplications({ dataDir, auth, listings, geocode = null, lo
     const result = await store.update(id, (item, all) => {
       const stage = item.stage;
       if (action === 'invite') {
-        if (stage !== 'interested') throw new HttpError(409, 'Only interested workers can be invited.');
+        if (stage !== 'interested') throw new HttpError(409, 'Only interested job seekers can be invited.');
         item.stage = 'invited';
         addMessage(item, 'employer', messageText(body, DEFAULT_MESSAGES.invite(label, listing.employer)));
       } else if (action === 'schedule') {

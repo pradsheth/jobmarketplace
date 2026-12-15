@@ -25,6 +25,7 @@ export function mountCreate(element, context) {
     const l = ctx.listing;
     S.step = 'review';
     S.editing = l.status === 'draft' ? 'draft' : 'edit';
+    S.reopen = !!ctx.reopen;
     S.d = { id: l.id, title: l.title, location: l.location, details: l.details, contact: l.contact, url: l.url || '', openings: l.openings, hiring: structuredClone(l.hiring) };
     S.source = S.editing === 'draft' ? 'your careers page' : 'your listing';
   }
@@ -67,7 +68,7 @@ const sectionBody = {
     <label>Location<input data-field="location" maxlength="160" value="${escape(d.location)}" placeholder="Street, city, state or ZIP"></label>
     <label>Openings<span class="stepper"><button type="button" class="outline" data-act="openings" data-value="-1" aria-label="Fewer openings">−</button><b>${d.openings}</b><button type="button" class="outline" data-act="openings" data-value="1" aria-label="More openings">+</button></span></label>
     <label class="wide">Job link <span>(optional)</span><input data-field="url" type="url" maxlength="300" value="${escape(d.url)}" placeholder="https://..."></label>
-    <label class="wide">How workers reach you<input data-field="contact" maxlength="160" value="${escape(d.contact)}"></label></div>`,
+    <label class="wide">How job seekers reach you<input data-field="contact" maxlength="160" value="${escape(d.contact)}"></label></div>`,
   1: d => {
     const chosen = new Set(d.hiring.shifts);
     return `<div class="chip-row">${Object.entries(SHIFT_PRESET_LABELS).map(([id, label]) => `<button type="button" class="chip" data-act="preset" data-value="${id}">+ ${escape(label)}</button>`).join('')}<button type="button" class="chip" data-act="preset" data-value="clear">Clear</button></div>
@@ -79,16 +80,16 @@ const sectionBody = {
     ${d.hiring.highSchool ? `<p class="hint">${escape(MINOR_HOURS_NOTE)}</p>` : ''}
     ${setRow('College students and grads', 'Flexible around class schedules', toggle('flip', 'college', d.hiring.college, 'College students and grads'))}
     <label class="field-label">Distance</label>${seg('set', 'radius', RADII.map(r => [r, `${r} mi`]), d.hiring.radius)}
-    ${setRow('Include people who will travel farther', 'Counts workers whose maximum travel reaches you, with their conditions shown', toggle('flip', 'travelers', d.hiring.travelers, 'Include travelers'))}`,
+    ${setRow('Include people who will travel farther', 'Counts job seekers whose maximum travel reaches you, with their conditions shown', toggle('flip', 'travelers', d.hiring.travelers, 'Include travelers'))}`,
   3: d => {
     const asked = new Set(d.hiring.questions.map(q => q.key));
     const suggestions = Object.keys(QUESTION_BANK).filter(key => !asked.has(key));
-    return `<p>Yes or no only, so workers answer in one tap. Questions marked <b>From profile</b> are free: workers already answered them once.</p>
+    return `<p>Yes or no only, so job seekers answer in one tap. Questions marked <b>From profile</b> are free: job seekers already answered them once.</p>
     ${d.hiring.questions.map((q, i) => `<div class="q-row"><div><b>${escape(q.text)}</b><span class="tag ${q.kind === 'profile' ? '' : 'violet'}">${q.kind === 'profile' ? 'From profile' : 'Asked on apply'}</span></div>
       <div class="seg small"><button type="button" class="${q.must ? 'on' : ''}" data-act="must" data-name="${i}" data-value="1">Must have</button><button type="button" class="${q.must ? '' : 'on'}" data-act="must" data-name="${i}" data-value="0">Nice to have</button></div><button type="button" class="x" data-act="removeq" data-name="${i}" aria-label="Remove question">×</button></div>`).join('') || '<p class="reminder">No questions. Everyone who fits your shifts is shown.</p>'}
     ${d.hiring.questions.length < MAX_QUESTIONS ? `<label class="field-label">Add a question</label><div class="chip-row">${suggestions.map(key => `<button type="button" class="chip" data-act="addq" data-value="${key}">+ ${escape(QUESTION_BANK[key].text.replace(/\?$/, ''))}</button>`).join('')}</div>
       <div class="row-actions"><input id="own-question" maxlength="140" placeholder="Write your own yes/no question"><button type="button" class="outline" data-act="addown">Add</button></div>` : `<p class="hint">That is the most questions a listing can ask (${MAX_QUESTIONS}).</p>`}
-    <p class="hint"><b>Must have</b> moves workers who answer no out of your ranked list. <b>Nice to have</b> only lowers their rank.</p>`;
+    <p class="hint"><b>Must have</b> moves job seekers who answer no out of your ranked list. <b>Nice to have</b> only lowers their rank.</p>`;
   }
 };
 
@@ -101,20 +102,21 @@ const summaries = d => [
 
 function preview(d) {
   const custom = d.hiring.questions.filter(q => q.kind === 'custom').length;
-  return `<div class="card preview"><h3>What workers see</h3><div class="preview-job"><b>${escape(d.title || 'Job title')}</b><small>${escape(profile().businessName || '')} · ${escape(d.location || 'Add a location')}</small>
+  return `<div class="card preview"><h3>What job seekers see</h3><div class="preview-job"><b>${escape(d.title || 'Job title')}</b><small>${escape(profile().businessName || '')} · ${escape(d.location || 'Add a location')}</small>
     <div>${d.details ? `<span class="tag">${escape(d.details)}</span>` : ''}<span class="tag gray">${escape(shiftSummary(d.hiring.shifts).split(' · ')[0])}</span>${d.hiring.experience !== 'experienced' ? '<span class="tag violet">Fresher welcome</span>' : ''}${d.hiring.highSchool ? '<span class="tag violet">High school ok</span>' : ''}${d.hiring.college ? '<span class="tag violet">College ok</span>' : ''}</div>
-    <p>${custom} one-tap question${custom === 1 ? '' : 's'}. The rest come from the worker's profile.</p></div></div>`;
+    <p>${custom} one-tap question${custom === 1 ? '' : 's'}. The rest come from the job seeker's profile.</p></div></div>`;
 }
 
 function review() {
   const d = S.d;
   const sums = summaries(d);
   const editing = S.editing === 'edit';
+  const reopening = editing && S.reopen;
   return `<div class="steps"><i class="on"></i><i class="on"></i></div>
-    <div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>${editing ? 'EDIT LISTING' : 'REVIEW AND POST'}</div><h1>${editing ? 'Edit your <em>listing.</em>' : 'Review, then <em>post.</em>'}</h1><p>Prefilled from ${escape(S.source)}. Open a section only if you want to change it.</p></div>
+    <div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>${reopening ? 'REOPEN LISTING' : editing ? 'EDIT LISTING' : 'REVIEW AND POST'}</div><h1>${reopening ? 'Review, then <em>reopen.</em>' : editing ? 'Edit your <em>listing.</em>' : 'Review, then <em>post.</em>'}</h1><p>${reopening ? `${ctx.filled ? 'Every opening was filled, so we added one. ' : ''}Check the details and openings. Nothing goes live until you press Reopen.` : `Prefilled from ${escape(S.source)}. Open a section only if you want to change it.`}</p></div>${editing && ctx.offBoard && !reopening ? '<div class="banner"><span>🔒</span><div><b>This listing is closed</b><small>Job seekers cannot see it. Save your changes, or reopen it to put it back on the job board.</small></div></div>' : ''}
     <div class="create-layout"><div>${SECTIONS.map((name, i) => `<details class="card acc" data-section="${i}" ${S.open.has(i) ? 'open' : ''}><summary><span class="num">${i + 1}</span><span><b>${name}</b><small id="sum-${i}">${escape(sums[i])}</small></span></summary><div class="acc-body">${sectionBody[i](d)}</div></details>`).join('')}</div>
     <aside><div id="preview">${preview(d)}</div></aside></div>
-    <div class="post-bar"><div class="post-bar-inner"><div><b>⏱ <span id="timer">0:00</span></b><small>since you started</small></div><div class="post-actions">${S.editing ? '' : '<button class="outline" data-act="draft">Save as draft</button>'}<button class="outline" data-act="cancel">Cancel</button><button class="primary" data-act="post" ${S.saving ? 'disabled' : ''}>${editing ? 'Save changes' : 'Post listing →'}</button></div></div></div>`;
+    <div class="post-bar"><div class="post-bar-inner"><div><b>⏱ <span id="timer">0:00</span></b><small>since you started</small></div><div class="post-actions">${S.editing ? '' : '<button class="outline" data-act="draft">Save as draft</button>'}<button class="outline" data-act="cancel">Cancel</button>${reopening ? '' : `<button class="${editing && ctx.offBoard ? 'outline' : 'primary'}" data-act="post" ${S.saving ? 'disabled' : ''}>${editing ? 'Save changes' : 'Post listing →'}</button>`}${editing && ctx.offBoard ? `<button class="primary" data-act="reopen" ${S.saving ? 'disabled' : ''}>Reopen listing →</button>` : ''}</div></div></div>`;
 }
 
 function draw() {
@@ -135,7 +137,7 @@ function refreshSummaries() {
 
 async function savedListing() {
   const d = S.d;
-  if (!d.title.trim() || !d.location.trim() || !d.contact.trim()) throw new Error('Add a title, a location and how workers reach you.');
+  if (!d.title.trim() || !d.location.trim() || !d.contact.trim()) throw new Error('Add a title, a location and how job seekers reach you.');
   if (d.url.trim() && !safeUrl(d.url.trim())) throw new Error('Use an http or https job link.');
   return { title: d.title, location: d.location, details: d.details, url: d.url, contact: d.contact, openings: d.openings, hiring: d.hiring };
 }
@@ -147,13 +149,13 @@ async function post(status) {
   S.saving = true;
   const done = await attempt(async () => {
     const wanted = status === 'draft' ? 'draft' : 'live';
-    if (S.d.id) return (await api('PUT', `/api/listings/${S.d.id}`, S.editing === 'edit' ? fields : { ...fields, status: wanted })).listing;
+    if (S.d.id) return (await api('PUT', `/api/listings/${S.d.id}`, status === 'reopen' ? { ...fields, status: 'live' } : S.editing === 'edit' ? fields : { ...fields, status: wanted })).listing;
     return (await api('POST', '/api/listings', { ...fields, status: wanted })).listing;
   });
   S.saving = false;
   if (!done) { draw(); return; }
   const seconds = Math.floor((Date.now() - S.t0) / 1000);
-  ctx.onSaved(done, { seconds, draft: status === 'draft', edited: S.editing === 'edit' });
+  ctx.onSaved(done, { seconds, draft: status === 'draft', edited: S.editing === 'edit', reopened: status === 'reopen' });
 }
 
 async function importDrafts() {
@@ -238,6 +240,7 @@ function bind() {
       case 'import': importDrafts(); return;
       case 'post': post('live'); return;
       case 'draft': post('draft'); return;
+      case 'reopen': post('reopen'); return;
       case 'openings': S.d.openings = Math.max(1, Math.min(50, S.d.openings + Number(value))); break;
       case 'preset': h.shifts = value === 'clear' ? [] : [...new Set([...h.shifts, ...SHIFT_PRESETS[value]])]; break;
       case 'cell': h.shifts = h.shifts.includes(value) ? h.shifts.filter(key => key !== value) : [...h.shifts, value]; break;

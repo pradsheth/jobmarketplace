@@ -138,7 +138,7 @@ function renderAccount() {
   if (!account) return;
   const name = displayName(account) || account.username || account.email;
   $('#avatar').textContent = name.slice(0, 1).toUpperCase();
-  $('#avatar').title = `${name} (worker)`;
+  $('#avatar').title = `${name} (job seeker)`;
   $('#top-sign-out').hidden = false;
   $('#profile').innerHTML = `<div class="page-heading"><div class="eyebrow"><span>✳</span> YOUR PROFILE</div><h1>My <em>profile.</em></h1><p>Fill it in once. Most hourly employers ask the same questions, so it answers them for you and lets employers find you faster.</p></div><div id="job-profile-builder"></div><div id="your-details" class="account-anchor">${renderAccountPage(account, { heading: false })}</div>`;
   mountProfileBuilder($('#job-profile-builder'), account, jobProfile => { account = { ...account, jobProfile }; setAccount(account); renderDashboard(); renderJobs(); });

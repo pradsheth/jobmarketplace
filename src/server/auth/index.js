@@ -170,7 +170,7 @@ export function createAuth({ dataDir, env = process.env, fetchImpl = fetch, log 
     'PUT /api/auth/job-profile': async (req, res) => {
       const user = await currentUser(req);
       if (!user) throw new HttpError(401, 'Not signed in.');
-      if (user.role !== 'worker') throw new HttpError(403, 'Job profiles are for worker accounts.');
+      if (user.role !== 'worker') throw new HttpError(403, 'Job profiles are for job seeker accounts.');
       const body = await readJson(req);
       const { jobProfile, error } = validateJobProfile(body.jobProfile);
       if (error) throw new HttpError(400, error);

@@ -112,7 +112,7 @@ export function createListings({ dataDir, auth, geocode = null, log = () => {}, 
 
   async function worker(req) {
     const user = await signedIn(req);
-    if (user.role !== 'worker') throw new HttpError(403, 'The job board is for worker accounts. Manage your own listings from your dashboard.');
+    if (user.role !== 'worker') throw new HttpError(403, 'The job board is for job seeker accounts. Manage your own listings from your dashboard.');
     return user;
   }
 
