@@ -40,7 +40,7 @@ const AVAILABILITY_KEYS = new Set(DAYS.flatMap(day => BLOCKS.map(([block]) => `$
 export const emptyJobProfile = () => ({
   availability: [], hoursPerWeek: '', near: null, farOn: false, maxMiles: 40, anyDistance: false, farIf: [],
   age: '', education: '', workAuth: '', roles: [], level: '', startDate: '', payFloor: '', certs: [], transport: '', reference: '',
-  customRoles: [], skills: [], customSkills: [], customCerts: [], otherExperience: [], availabilityNotes: [], transportOther: '', certsNone: false, referenceNone: false
+  customRoles: [], skills: [], customSkills: [], customCerts: [], otherExperience: [], availabilityNotes: [], transportOther: '', certsNone: false, referenceNone: false, openUntil: ''
 });
 
 const oneOf = (value, list, label) => {
@@ -120,6 +120,11 @@ export function validateJobProfile(input = {}) {
   if (input.startDate) {
     if (typeof input.startDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.startDate) || Number.isNaN(Date.parse(input.startDate))) return { error: 'Start date must be a valid date.' };
     profile.startDate = input.startDate;
+  }
+  // "I'm free this week": the last day the job seeker says they can start. Only a date; the app offers one week at a time.
+  if (input.openUntil) {
+    if (typeof input.openUntil !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.openUntil) || Number.isNaN(Date.parse(input.openUntil))) return { error: 'The open-until date must be a valid date.' };
+    profile.openUntil = input.openUntil;
   }
   if (input.reference != null) {
     if (typeof input.reference !== 'string') return { error: 'Reference must be text.' };

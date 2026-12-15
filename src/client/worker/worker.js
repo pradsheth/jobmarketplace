@@ -11,6 +11,7 @@ import { matchFor, topMatches } from '../../shared/job-match.js';
 import { jobDetail, jobRow, topMatchesRow } from './job-views.js';
 import { storyCard, storyPage } from '../shared/story-view.js';
 import { hasStory } from '../../shared/story.js';
+import { bindOpenWeek, openWeekHtml } from './open-week.js';
 import { bindOnboarding, checklistHtml, maybeShowWelcome } from './worker-onboarding.js';
 
 // The worker app: dashboard, job search, applications and profile. Every job comes from a listing an
@@ -197,6 +198,7 @@ function renderDashboard() {
     ? `<section class="feed" aria-label="Latest activity"><h2>Latest for you</h2>${feed.map(item => `<a class="${item.tone}" href="${item.href}"><span aria-hidden="true">${item.icon}</span>${escape(item.text)}</a>`).join('')}</section>`
     : '';
   // New job seekers see the getting-started card until their profile is match-ready or they hide it; then the usual profile card.
+  $('#open-week').innerHTML = openWeekHtml(account);
   $('#profile-strip').innerHTML = account ? checklistHtml(account, myApplications()) || profileCard() : '';
 }
 
@@ -298,6 +300,7 @@ jobFilter = viewFromHash();
 render();
 navigate();
 bindOnboarding(account, renderDashboard);
+bindOpenWeek(() => account, jobProfile => { account = { ...account, jobProfile }; setAccount(account); renderAccount(); renderDashboard(); });
 bindSwipe($('#quick-match'), action => { const id = $('#quick-match .qm-card [data-id]')?.dataset.id; if (!id) return; if (action === 'skip') { skip(account, id); renderJobs(); renderDashboard(); } else $('#quick-match [data-hire="interest"]').click(); });
 maybeShowWelcome(account);
 loadPosted();

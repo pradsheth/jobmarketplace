@@ -54,6 +54,7 @@ Four items, in the order a job seeker works: **Jobs** (find and match), **Saved*
 ## Job seeker Jobs page extras
 
 - **Quick match**: a stack of the best-fitting jobs. Save, skip or apply with one tap, or drag the card right to save and left to skip (arrow keys work too). **See all matches** switches to the list; the choice is kept in the browser (`nexthour.jobsMode`). Skipped jobs are kept per account (`nexthour.skipped.<id>`) and can be shown again.
+- **I'm free this week** (`open-week.js`, `shared/open-week.js`): a one-tap banner under the greeting. It sets `openUntil` (a week from today) on the job profile and employers see an **Open this week** tag in Matching candidates (`openNow`, worked out on the server). It lapses by itself, and only job seekers with a complete profile can switch it on, since employers only see complete profiles. Others see a **Finish my profile** link instead.
 - **Latest for you**: interview reminders, new messages, invitations, new matches since yesterday and hires, built from the job seeker's applications and match scores (`src/shared/activity.js`). Items that would need backend support, such as "an employer viewed your profile", are not shown.
 
 ## Employer story ("Our story")
