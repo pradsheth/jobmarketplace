@@ -249,7 +249,8 @@ export function parseDescription(text) {
 /** The parts of a worker's profile an employer may see. Never contact details or an address. */
 export const publicProfile = jobProfile => ({
   level: jobProfile.level, education: jobProfile.education, age: jobProfile.age, startDate: jobProfile.startDate, availability: jobProfile.availability, hoursPerWeek: jobProfile.hoursPerWeek,
-  near: jobProfile.near, farOn: jobProfile.farOn, maxMiles: jobProfile.maxMiles, anyDistance: jobProfile.anyDistance, farIf: jobProfile.farIf, certs: jobProfile.certs, roles: jobProfile.roles
+  near: jobProfile.near, farOn: jobProfile.farOn, maxMiles: jobProfile.maxMiles, anyDistance: jobProfile.anyDistance, farIf: jobProfile.farIf, certs: jobProfile.certs, roles: jobProfile.roles,
+  customRoles: jobProfile.customRoles || [], skills: jobProfile.skills || [], customSkills: jobProfile.customSkills || [], customCerts: jobProfile.customCerts || []
 });
 
 /** True when a ranking is good enough to suggest: every must-have is met and the score is above MIN_MATCH_SCORE. */
