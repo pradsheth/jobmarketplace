@@ -133,9 +133,19 @@ function review() {
     <div class="post-bar"><div class="post-bar-inner"><div><b>⏱ <span id="timer">0:00</span></b><small>since you started</small></div><div class="post-actions">${S.editing ? '' : '<button class="outline" data-act="draft">Save as draft</button>'}<button class="outline" data-act="cancel">Cancel</button>${reopening ? '' : `<button class="${editing && ctx.offBoard ? 'outline' : 'primary'}" data-act="post" ${S.saving ? 'disabled' : ''}>${editing ? 'Save changes' : 'Post listing →'}</button>`}${editing && ctx.offBoard ? `<button class="primary" data-act="reopen" ${S.saving ? 'disabled' : ''}>Reopen listing →</button>` : ''}</div></div></div>`;
 }
 
+// The page is redrawn on every tap, so keyboard focus is put back on the same control (same data-* attributes), without scrolling.
+function focusSelector(element) {
+  if (!element || element === document.body || !root.contains(element)) return null;
+  const attrs = Object.entries(element.dataset).map(([key, value]) => `[data-${key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}="${CSS.escape(value)}"]`).join('');
+  return element.id ? `#${CSS.escape(element.id)}` : attrs ? `${element.tagName.toLowerCase()}${attrs}` : null;
+}
 function draw() {
+  const active = document.activeElement;
+  const selector = focusSelector(active);
+  const looser = active?.dataset?.value !== undefined && selector ? selector.replace(/\[data-value="[^"]*"\]/, '') : null; // a toggle's value flips when it is tapped
   root.innerHTML = `<div class="back-row"><button class="text-button" data-act="cancel">← Back</button></div>${S.step === 'start' ? startScreen() : review()}`;
   tick();
+  (selector && (root.querySelector(selector) || root.querySelector(looser)))?.focus({ preventScroll: true });
 }
 function tick() {
   const element = root.querySelector('#timer');
