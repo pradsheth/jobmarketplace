@@ -54,6 +54,11 @@ main{max-width:1120px;margin:0 auto;padding:0 var(--sp-5)}
 .lp-apply-btn{background:var(--primary);color:var(--on-primary);border-radius:var(--radius);padding:var(--sp-2) var(--sp-3);text-align:center;font-weight:var(--fw-semibold)}
 .lp-visual-note{text-align:center;color:var(--text-muted);font-size:var(--fs-xs)}
 .lp-slot .lp-pill{margin-right:var(--sp-1)}
+.lp-inapp{justify-self:start;font-size:var(--fs-xs);font-weight:var(--fw-semibold);color:var(--accent-text);text-transform:uppercase;letter-spacing:var(--ls-caps)}
+.lp-card-wide{grid-column:1/-1;display:grid;grid-template-columns:1fr 1.2fr;gap:var(--sp-5);align-items:center}
+.lp-wide-copy .lp-step{margin-top:0}
+.lp-status{list-style:none;margin:var(--sp-3) 0 0;padding:0;display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.lp-status li{background:var(--tint);color:var(--text-2);border-radius:var(--radius-pill);padding:2px var(--sp-3);font-size:var(--fs-sm);font-weight:var(--fw-semibold)}
 .lp-bubble{max-width:80%;border-radius:var(--radius-lg);padding:var(--sp-2) var(--sp-3);font-size:var(--fs-sm)}
 .lp-bubble-in{background:var(--surface);border:1px solid var(--border);color:var(--text-2);justify-self:start}
 .lp-bubble-out{background:var(--primary);color:var(--on-primary);justify-self:end}
@@ -68,6 +73,7 @@ main{max-width:1120px;margin:0 auto;padding:0 var(--sp-5)}
   .lp-hero{grid-template-columns:1fr;padding:var(--sp-6) var(--sp-5)}
   .lp-hero-art{min-height:240px}
   .lp-grid{grid-template-columns:1fr}
+  .lp-card-wide{grid-template-columns:1fr;gap:0}
 }
 @media(max-width:480px){
   .lp-header,main{padding-left:var(--sp-4);padding-right:var(--sp-4)}
