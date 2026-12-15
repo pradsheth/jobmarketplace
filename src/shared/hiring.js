@@ -94,7 +94,7 @@ export function validateHiring(input) {
   return { hiring: { shifts: [...new Set(input.shifts)], experience: input.experience, highSchool: input.highSchool === true, college: input.college === true, radius: input.radius, travelers: input.travelers === true, questions } };
 }
 
-const addDaysIso = (day, days) => new Date(Date.parse(`${day}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+export const addDaysIso = (day, days) => new Date(Date.parse(`${day}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
 /** True when the worker's earliest start date is within READY_WITHIN_DAYS of today. */
 export const readyNow = (jobProfile, today) => Boolean(jobProfile?.startDate) && jobProfile.startDate <= addDaysIso(today, READY_WITHIN_DAYS);
 

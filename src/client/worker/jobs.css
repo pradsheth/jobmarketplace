@@ -85,10 +85,23 @@
 }
 @media(max-width:700px){
   .jobs-bar{position:static;box-shadow:var(--shadow-sm)}.bar-fields{order:1}.bar-row{order:2}
-  .bar-fields{flex-wrap:wrap}.bar-fields .bar-field{flex:1 1 100%}.bar-fields .primary{flex:1}
+  .bar-fields{flex-wrap:wrap}.bar-fields .bar-field{flex:1 1 100%}.bar-fields .radius-field{flex:1 1 55%}.bar-fields .primary{flex:1 1 30%;padding:10px}
   .jobs-page .page-heading h1{font-size:var(--fs-xl)}
   .tm-row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 calc(-1 * var(--sp-2));padding:0 var(--sp-2) var(--sp-2)}
   .tm-card{flex:0 0 72%;scroll-snap-align:start}
   .job-row{grid-template-columns:36px minmax(0,1fr);}.jr-side{grid-column:2;justify-items:start;grid-auto-flow:column;gap:var(--sp-2)}
   .list-note,.tm-head span{display:none}
+  /* Keep the cards close to the top on phones: two feed items, and no card for a finished profile */
+  .feed a:nth-child(n+4),.profile-score.complete{display:none}
 }
+
+/* Mode switch and activity feed */
+.mode-toggle{display:inline-flex;padding:3px;border:1px solid var(--border);border-radius:var(--radius-pill);background:var(--surface)}
+.mode-toggle button{padding:7px 14px;border-radius:var(--radius-pill);background:none;color:var(--text-2);font-size:var(--fs-sm);font-weight:var(--fw-semibold)}
+.mode-toggle button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary)}
+.section-row{gap:var(--sp-3);flex-wrap:wrap}
+.feed{display:grid;gap:var(--sp-1);padding:var(--sp-3) var(--sp-4);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
+.feed h2{margin:0 0 var(--sp-1);font-size:var(--fs-xs);letter-spacing:var(--ls-caps);text-transform:uppercase;color:var(--text-muted)}
+.feed a{display:flex;gap:var(--sp-3);align-items:center;padding:var(--sp-2);border-radius:var(--radius);font-size:var(--fs-sm);color:var(--text)}
+.feed a:hover{background:var(--tint)}.feed a>span{font-size:var(--fs-lg)}
+.feed a.hot{background:var(--accent-soft)}.feed a.hot:hover{background:var(--tint)}

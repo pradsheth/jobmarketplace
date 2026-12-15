@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/client/shared/hiring.css">
   <link rel="stylesheet" href="/client/worker/onboarding.css">
   <link rel="stylesheet" href="/client/worker/jobs.css">
+  <link rel="stylesheet" href="/client/worker/quick-match.css">
   <link rel="stylesheet" href="/client/shared/app-nav.css">
   <link rel="stylesheet" href="/client/shared/dark.css" media="(prefers-color-scheme: dark)">
 </head>
@@ -59,8 +60,9 @@
             <label class="bar-field sort-field" id="sort-field" for="sort" hidden><span>Sort</span><select id="sort"><option value="match">Best match</option><option value="near">Nearest</option><option value="new">Newest</option></select></label></div>
         </div>
 
-        <div class="section-row"><h2 class="list-title"><span id="jobs-heading">Jobs near you</span> <span class="count-pill" id="job-count">0 jobs</span></h2><span class="list-note">Posted by employers on NextHour. Closed jobs leave this list.</span></div>
+        <div class="section-row"><h2 class="list-title"><span id="jobs-heading">Jobs near you</span> <span class="count-pill" id="job-count">0 jobs</span></h2><span class="list-note">Posted by employers on NextHour. Closed jobs leave this list.</span><div class="mode-toggle" id="mode-toggle" role="group" aria-label="How to browse matches" hidden><button type="button" data-mode="quick" aria-pressed="true">⚡ Quick match</button><button type="button" data-mode="list" aria-pressed="false">☰ See all matches</button></div></div>
         <p id="search-status" class="search-status" aria-live="polite" hidden></p>
+        <div id="quick-match" hidden></div>
         <div class="jobs-split" id="jobs-split">
           <div id="jobs" class="job-list"></div>
           <aside id="job-detail" class="job-detail" aria-live="polite" aria-label="Job details"></aside>
