@@ -68,7 +68,7 @@ const viewFromHash = () => location.hash.slice(1).split('/')[0] === 'saved' ? 's
 const LEGACY = { '#discover/saved': '#saved', '#discover/applied': '#inbox' };
 
 const EMPTY = {
-  saved: ['♡', 'Nothing saved yet', 'Tap Interested on a job to keep it here. Employers can then invite you to apply.']
+  saved: ['♡', 'Nothing saved yet', 'Tap Save on a job to keep it here. Saving also tells the employer you are interested, so they can invite you to apply.']
 };
 // Which job is open in the detail panel (desktop) or sheet (phones). Defaults to the first in the list on desktop.
 let selectedId = null;
@@ -176,7 +176,7 @@ async function searchJobs() {
   } catch {
     if (!current()) return;
     searchOrigin = null;
-    searchStatus = 'Distance search is unavailable right now (it needs the NextHour server and a network connection), so these are jobs whose location mentions what you typed.';
+    searchStatus = 'We could not look up that place just now, so you see jobs whose location contains what you typed. Check your connection and press Update to try again.';
   }
   renderJobs();
 }
