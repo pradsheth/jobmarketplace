@@ -23,11 +23,12 @@
       <nav aria-label="Main navigation">
         <a class="nav-link active" href="#dashboard" data-page="dashboard"><span>⌂</span> <span class="nav-label">Dashboard</span></a>
         <div class="nav-group">
-          <a class="nav-link" href="#listings/open" data-page="listings"><span>▤</span> <span class="nav-label">Job listings</span></a>
-          <div class="nav-sub" aria-label="Job listings">
-            <a class="nav-sublink" href="#listings/open" data-view="open">Open positions <b id="nav-count">0</b></a>
-            <a class="nav-sublink" href="#listings/drafts" data-view="drafts" id="nav-drafts-link" hidden>Drafts <b id="nav-drafts">0</b></a>
-            <a class="nav-sublink" href="#listings/closed" data-view="closed">Filled &amp; closed</a>
+          <a class="nav-link" href="#listings/live" data-page="listings"><span>▤</span> <span class="nav-label">Job listings</span></a>
+          <div class="nav-sub" aria-label="Job listings by stage">
+            <a class="nav-sublink" href="#listings/drafts" data-view="drafts">Drafts <b id="nav-drafts">0</b></a>
+            <a class="nav-sublink" href="#listings/live" data-view="live">Live <b id="nav-live">0</b></a>
+            <a class="nav-sublink" href="#listings/closed" data-view="closed">Closed <b id="nav-closed">0</b></a>
+            <a class="nav-sublink" href="#listings/ended" data-view="ended">Ended <b id="nav-ended">0</b></a>
           </div>
         </div>
         <a class="nav-link" href="#messages" data-page="messages"><span>✉</span> <span class="nav-label">Messages</span> <b id="nav-unread" hidden>0</b></a>

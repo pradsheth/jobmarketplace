@@ -174,18 +174,19 @@ test('invite, schedule, book, message, hire: filling the last opening closes the
   assert.equal(summary.listings[listing.id].hired, 1);
 });
 
-test('pausing and reopening hide and show a listing on the job board; hiring the same listing twice is refused', async t => {
+test('closing and reopening hide and show a listing on the job board; hiring the same listing twice is refused; paused is no longer a status', async t => {
   const app = await startServer(t);
   const joes = await app.employer('Joes');
   const sam = await app.worker('Sam');
   const { body: { listing } } = await post(joes, { openings: 2 });
   const listed = async () => (await sam('GET', '/api/listings')).body.listings.length;
   assert.equal(await listed(), 1);
-  await joes('PUT', `/api/listings/${listing.id}`, { status: 'paused' });
+  await joes('PUT', `/api/listings/${listing.id}`, { status: 'closed' });
   assert.equal(await listed(), 0);
   assert.equal((await sam('POST', `/api/listings/${listing.id}/interest`)).status, 404);
   await joes('PUT', `/api/listings/${listing.id}`, { status: 'live' });
   assert.equal(await listed(), 1);
+  assert.equal((await joes('PUT', `/api/listings/${listing.id}`, { status: 'paused' })).status, 400);
   const a = (await sam('POST', `/api/listings/${listing.id}/apply`, { answers: { lift: true, rush: true } })).body.application;
   assert.equal((await joes('PUT', `/api/applications/${a.id}`, { action: 'hire' })).body.listingClosed, false);
   assert.equal((await joes('PUT', `/api/applications/${a.id}`, { action: 'hire' })).status, 409);

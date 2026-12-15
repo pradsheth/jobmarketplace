@@ -3,14 +3,14 @@
 //   GET    /api/listings          Open listings updated in the last 30 days (workers only).
 //   GET    /api/listings/mine     The signed-in employer's own listings, including closed and older ones.
 //   POST   /api/listings          Post a listing (employers only).
-//   PUT    /api/listings/:id      Edit, confirm still open (refreshes its date), set its status (live, paused,
+//   PUT    /api/listings/:id      Edit, confirm still open (refreshes its date), set its status (live,
 //                                 closed or draft), openings, hiring settings and interview times (owner only).
 //   DELETE /api/listings/:id      Delete (owner only).
 //   POST   /api/listings/import-preview  { url } The open positions found on the employer's careers page (employers only).
 //
 // A listing's age is its last update: employers confirm a listing is still open to keep it
 // visible, and listings not updated for 30 days are no longer shown to workers. Only live listings
-// are shown: paused, closed and draft ones stay on the employer's dashboard and off the job board.
+// are shown: closed and draft ones stay on the employer's dashboard and off the job board.
 import { HttpError } from '../auth/index.js';
 import { MAX_OPENINGS, MAX_SLOTS, STATUSES, defaultHiring, validateHiring } from '../../shared/hiring.js';
 import { findPositions as readCareersPage, refuseUrl } from '../careers-import.js';
@@ -19,8 +19,12 @@ import { ListingStore } from './store.js';
 export const MAX_AGE_DAYS = 30;
 const FIELDS = [['title', 100, true], ['location', 160, true], ['details', 100, false], ['url', 300, false], ['contact', 160, true]];
 
-/** A listing's status. Listings saved before statuses existed are live, or closed when they were closed. */
-export const statusOf = listing => listing.status || (listing.closed ? 'closed' : 'live');
+/** A listing's status: draft, live or closed. Listings saved before statuses existed are live, or closed when they were closed.
+ *  Listings saved as 'paused' (a state employers can no longer choose) count as closed. */
+export const statusOf = listing => {
+  const status = listing.status || (listing.closed ? 'closed' : 'live');
+  return status === 'paused' ? 'closed' : status;
+};
 const SLOT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
 const safeUrl = value => {

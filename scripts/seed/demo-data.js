@@ -50,10 +50,10 @@ export function buildDemo(now = new Date()) {
         listing('a4', 'Delivery driver', 'east', '$21-27/hour plus tips', 2, 'live', { shifts: ['weekday-evenings', 'weekends'], radius: 15, questions: [['drivers-license', true], ['transport', true]] }),
         listing('a5', 'Weekend line cook', 'downtown', '$24-27/hour', 1, 'live', { shifts: ['weekends'], experience: 'experienced', questions: [['food-card', true], ['lift', true], ['rush', false]] }, { slots: open(3) }),
         listing('a6', 'Closing host', 'roundrock', '$19-21/hour', 2, 'live', { shifts: ['weekday-evenings'], radius: 25, travelers: true, questions: [['evenings', true]] }),
-        listing('a7', 'Dishwasher', 'downtown', '$18-20/hour', 2, 'paused', { shifts: ['weekday-evenings', 'weekends'], experience: 'fresh', highSchool: true, questions: [['stand', true]] }),
-        listing('a8', 'Catering server', 'congress', '$21-25/hour', 4, 'paused', { shifts: ['weekends'], questions: [['weekends', true], ['lift', false]] }),
+        listing('a7', 'Dishwasher', 'downtown', '$18-20/hour', 2, 'closed', { shifts: ['weekday-evenings', 'weekends'], experience: 'fresh', highSchool: true, questions: [['stand', true]] }),
+        listing('a8', 'Catering server', 'congress', '$21-25/hour', 4, 'closed', { shifts: ['weekends'], questions: [['weekends', true], ['lift', false]] }),
         listing('a9', 'Morning barista (filled)', 'congress', '$20-22/hour', 1, 'closed', { shifts: ['weekday-mornings'], highSchool: true, questions: [['rush', false]] }),
-        listing('a10', 'Holiday crew (ended)', 'lamar', '$19-21/hour', 5, 'closed', { shifts: ['open'], experience: 'fresh', highSchool: true, questions: [['evenings', false]] })
+        listing('a10', 'Holiday crew (closed)', 'lamar', '$19-21/hour', 5, 'closed', { shifts: ['open'], experience: 'fresh', highSchool: true, questions: [['evenings', false]] })
       ]
     },
     {
@@ -66,7 +66,7 @@ export function buildDemo(now = new Date()) {
         listing('b4', 'Cashier', 'georgetown', '$19-21/hour', 2, 'live', { shifts: ['weekday-afternoons', 'weekends'], highSchool: true, radius: 25, questions: [['cash', true], ['weekends', false]] }),
         listing('b5', 'Delivery driver', 'north', '$22-28/hour', 3, 'live', { shifts: ['weekday-afternoons', 'weekday-evenings'], experience: 'experienced', radius: 15, questions: [['drivers-license', true], ['transport', true]] }, { slots: open(2) }),
         listing('b6', 'Cafe barista', 'campus', '$20-22/hour', 1, 'live', { shifts: ['weekday-mornings'], highSchool: true, questions: [['rush', false], ['food-card', false]] }),
-        listing('b7', 'Forklift operator', 'pflugerville', '$26-31/hour', 2, 'paused', { shifts: ['weekday-mornings', 'weekday-afternoons'], experience: 'experienced', highSchool: false, college: false, questions: [['forklift', true], ['lift', true]] }),
+        listing('b7', 'Forklift operator', 'pflugerville', '$26-31/hour', 2, 'closed', { shifts: ['weekday-mornings', 'weekday-afternoons'], experience: 'experienced', highSchool: false, college: false, questions: [['forklift', true], ['lift', true]] }),
         listing('b8', 'Seasonal gift wrap', 'kyle', '$18-19/hour', 4, 'live', { shifts: ['weekends', 'weekday-evenings'], experience: 'fresh', highSchool: true, radius: 25, questions: [['stand', false]] }),
         listing('b9', 'Returns desk (draft)', 'roundrock', '$19-21/hour', 1, 'draft', { shifts: ['weekday-afternoons'], questions: [['cash', false]] }),
         listing('b10', 'Night picker (filled)', 'pflugerville', '$25-28/hour', 1, 'closed', { shifts: ['overnights'], experience: 'experienced', highSchool: false, questions: [['lift', true]] })

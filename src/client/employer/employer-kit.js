@@ -15,7 +15,7 @@ export async function attempt(action) {
   try { return await action(); } catch (error) { toast(error.message); return undefined; }
 }
 
-// One shared dialog for candidate details, hiring decisions, pausing and closing.
+// One shared dialog for candidate details, hiring decisions and closing.
 export const sheet = {
   open(html) {
     const dialog = $('#sheet');

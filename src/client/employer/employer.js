@@ -22,7 +22,7 @@ let loaded = false;
 const age = item => daysAgo(item.updatedAt.slice(0, 10), today());
 // 'live' listings that were not confirmed for 30 days are hidden from workers until confirmed again.
 const stateOf = item => item.status !== 'live' ? item.status : age(item) > MAX_SAVED_AGE_DAYS ? 'hidden' : age(item) > MAX_SAVED_AGE_DAYS - EXPIRING_DAYS ? 'expiring' : 'live';
-const STATE = { live: ['Live', 'posted'], expiring: ['Confirm soon', 'web'], hidden: ['Hidden: confirm it', 'web'], paused: ['Paused', 'web'], closed: ['Closed', 'saved'], draft: ['Draft', 'live'] };
+const STATE = { live: ['Live', 'posted'], expiring: ['Confirm soon', 'web'], hidden: ['Hidden: confirm it', 'web'], closed: ['Closed', 'saved'], draft: ['Draft', 'live'] };
 const EMPTY = { matches: 0, interested: 0, applied: 0, ready: 0, interviews: 0, hired: 0, waiting: 0, doesNotFit: 0 };
 const countsOf = item => summary.listings[item.id] || EMPTY;
 const byId = id => myListings.find(item => item.id === id);
@@ -57,10 +57,11 @@ function attnGroup(title, total, rows, seeAll) {
 
 function renderDashboard() {
   const name = account ? displayName(account) : '';
-  const live = myListings.filter(item => item.status === 'live');
-  const open = myListings.filter(item => ['live', 'paused'].includes(item.status));
+  const live = myListings.filter(item => lifecycleOf(item) === 'live');
+  const open = myListings.filter(item => item.status === 'live');
   const drafts = myListings.filter(item => item.status === 'draft');
-  const closed = myListings.filter(item => item.status === 'closed');
+  const closed = myListings.filter(item => lifecycleOf(item) === 'closed');
+  const ended = myListings.filter(item => lifecycleOf(item) === 'ended');
   const waitingLists = live.filter(item => countsOf(item).waiting);
   const waiting = waitingLists.reduce((total, item) => total + countsOf(item).waiting, 0);
   const expiring = live.filter(item => ['expiring', 'hidden'].includes(stateOf(item)));
@@ -68,7 +69,7 @@ function renderDashboard() {
   const matchTotal = live.reduce((total, item) => total + countsOf(item).matches, 0);
   const interviews = summary.interviews || [];
   const groups = [
-    attnGroup('Applicants waiting for a reply', waiting, waitingLists.slice(0, SHOWN).map(item => { const n = countsOf(item).waiting; return need('⏳', `<b>${n} applicant${n === 1 ? '' : 's'}</b> on ${escape(item.title)}`, [`#listing/${escape(item.id)}`, 'Reply']); }), waitingLists.length > SHOWN ? '#listings/open' : ''),
+    attnGroup('Applicants waiting for a reply', waiting, waitingLists.slice(0, SHOWN).map(item => { const n = countsOf(item).waiting; return need('⏳', `<b>${n} applicant${n === 1 ? '' : 's'}</b> on ${escape(item.title)}`, [`#listing/${escape(item.id)}`, 'Reply']); }), waitingLists.length > SHOWN ? '#listings/live' : ''),
     attnGroup('Unread messages', summary.unread, [need('💬', `<b>${summary.unread} unread message${summary.unread === 1 ? '' : 's'}</b> from candidates`, ['#messages', 'Read'])]),
     attnGroup('Interviews coming up', interviews.length, interviews.slice(0, SHOWN).map(interview => need('🗓️', `<b>${escape(interview.name)}</b> for ${escape(interview.title)}, ${escape(slotText(interview.slot))}`, [`#listing/${escape(interview.listingId)}/${escape(interview.applicationId)}`, 'Open']))),
     attnGroup('Strong matches to review', matchTotal, best.slice(0, SHOWN).map(item => need(`<span class="match-pct">${item.score}%</span>`, `<b>${escape(item.name)}</b> fits ${escape(item.title)}${item.miles != null ? `, ${item.miles} mi away` : ''}`, [`#matches/${escape(item.listingId)}`, 'Review']))),
@@ -80,47 +81,79 @@ function renderDashboard() {
     ${!loaded ? '<div class="card"><p>Loading…</p></div>'
       : groups.length ? `<div class="card"><h3>Needs your attention</h3>${groups.join('')}</div>`
       : `<div class="card caught-up"><div class="empty-icon">✓</div><h3>You are all caught up</h3><p>${open.length ? 'No applicants, messages or matches are waiting on you.' : 'Use Post a listing in the menu to add your first opening. Workers near you will see it on NextHour.'}</p></div>`}
-    ${loaded ? `<div class="mini-summary">${link('#listings/open', live.length, `open position${live.length === 1 ? '' : 's'}`)}${drafts.length ? link('#listings/drafts', drafts.length, `draft${drafts.length === 1 ? '' : 's'}`) : ''}${link('#listings/closed', closed.length, 'filled &amp; closed')}</div>` : ''}`;
+    ${loaded ? `<div class="mini-summary">${link('#listings/live', live.length, 'live')}${drafts.length ? link('#listings/drafts', drafts.length, `draft${drafts.length === 1 ? '' : 's'}`) : ''}${closed.length ? link('#listings/closed', closed.length, 'closed') : ''}${ended.length ? link('#listings/ended', ended.length, 'ended') : ''}</div>` : ''}`;
 }
 
 /* ---------- listings ---------- */
-function listingCard(item) {
-  const state = stateOf(item);
-  const [label, tone] = STATE[state];
-  const days = age(item);
-  const id = escape(item.id);
-  const counts = countsOf(item);
-  return `<article class="job-card my-listing${['closed', 'hidden', 'paused'].includes(state) ? ' inactive' : ''}"><div class="job-top"><div class="job-title"><div class="company-name">${escape(item.location)}</div><h3><a href="${item.status === 'draft' ? `#new/${id}` : `#listing/${id}`}">${escape(item.title)}</a></h3></div><span class="source-tag ${tone}">${label}</span></div>
-    <div class="job-meta">${item.details ? `<span>◷ &nbsp;${escape(item.details)}</span>` : ''}<span>${item.openings} opening${item.openings === 1 ? '' : 's'}</span>${item.status === 'draft' ? '' : `<a class="text-button" href="#listing/${id}">${counts.applied} applied · ${counts.interested} interested</a>`}<span>Updated ${escape(ageText(days))}</span>${item.lat == null ? '<span>Location not found on the map, so it only matches searches that mention it</span>' : ''}</div>
-    ${state === 'hidden' ? `<p class="reminder">Not confirmed for over ${MAX_SAVED_AGE_DAYS} days, so workers no longer see it. Confirm it is still open to show it again.</p>` : ''}
-    ${state === 'expiring' ? `<p class="reminder">Workers stop seeing this in ${MAX_SAVED_AGE_DAYS - days} ${MAX_SAVED_AGE_DAYS - days === 1 ? 'day' : 'days'} unless you confirm it is still open.</p>` : ''}
-    <div class="job-bottom"><span>Posted ${escape(ageText(daysAgo(item.postedAt.slice(0, 10), today())))}</span><div>
-      ${item.status === 'draft' ? `<a class="text-button" href="#new/${id}">Review and post</a>` : `<a class="text-button" href="#listing/${id}">Pipeline</a>${item.status === 'live' ? `<a class="text-button" href="#matches/${id}">Matches${counts.matches ? ` (${counts.matches})` : ''}</a>` : ''}`}${['live'].includes(item.status) ? `<button class="text-button" data-action="post-confirm" data-id="${id}">Still open</button>` : ''}${item.status === 'draft' ? '' : `<a class="text-button" href="#edit/${id}">Edit</a>`}<button class="text-button danger" data-action="post-delete" data-id="${id}">Delete</button></div></div></article>`;
+// Every listing is in one of four lifecycle states, and each has its own Job listings view and nav item.
+//   draft:  saved but not posted.
+//   live:   workers can see it.
+//   closed: stopped by the employer with openings left. Can be reopened.
+//   ended:  ran its course: every opening filled, or not confirmed for 30 days so it expired. Can be reopened.
+const lifecycleOf = item => {
+  if (item.status === 'draft') return 'draft';
+  if (item.status === 'closed') return countsOf(item).hired >= item.openings ? 'ended' : 'closed';
+  return stateOf(item) === 'hidden' ? 'ended' : 'live';
+};
+const VIEWS = {
+  live: ['Live', 'WORKERS CAN SEE THESE', 'Workers search these on NextHour. A live listing stays visible for ' + MAX_SAVED_AGE_DAYS + ' days after you last confirmed it.', 'No live listings yet'],
+  drafts: ['Drafts', 'READY TO REVIEW', 'Saved but not posted. Review each one and post it.', 'No drafts'],
+  closed: ['Closed', 'OFF THE JOB BOARD', 'You closed these. Reopen one when you are hiring again.', 'No closed listings'],
+  ended: ['Ended', 'RAN ITS COURSE', 'Every opening filled, or not confirmed for ' + MAX_SAVED_AGE_DAYS + ' days. Reopen one to hire again.', 'Nothing has ended yet']
+};
+const VIEW_OF = { live: 'live', drafts: 'draft', closed: 'closed', ended: 'ended' };
+const VIEW_ALIAS = { open: 'live' };
+const PAGE_SIZE = 12;
+let listingsView = 'live';
+let listingsShown = PAGE_SIZE;
+
+function listingLabel(item) {
+  const life = lifecycleOf(item);
+  if (life === 'draft') return ['Draft', 'live'];
+  if (life === 'live') return stateOf(item) === 'expiring' ? ['Confirm soon', 'web'] : ['Live', 'posted'];
+  if (life === 'closed') return ['Closed', 'web'];
+  return item.status === 'closed' ? ['Filled', 'saved'] : ['Expired', 'web'];
 }
 
-// The Job listings nav group has one page per view: #listings/open, #listings/drafts, #listings/closed.
-const VIEWS = {
-  open: ['Open positions', 'YOUR OPEN ROLES', item => ['live', 'paused'].includes(item.status)],
-  drafts: ['Drafts', 'READY TO REVIEW', item => item.status === 'draft'],
-  closed: ['Filled & closed', 'KEPT FOR YOUR RECORDS', item => item.status === 'closed']
-};
-let listingsView = 'open';
+// One compact row per listing: what it is, where it stands, what needs a look, and one clear next action.
+function listingRow(item) {
+  const life = lifecycleOf(item);
+  const [label, tone] = listingLabel(item);
+  const id = escape(item.id);
+  const counts = countsOf(item);
+  const percent = Math.min(100, Math.round(counts.hired / item.openings * 100));
+  const open = life === 'live';
+  const activity = life === 'draft' ? '<span class="lst-dim">Not posted yet</span>'
+    : [counts.waiting && open ? `<b class="lst-alert">${counts.waiting}</b> waiting` : '', `<b>${counts.applied}</b> applied`, counts.matches && open ? `<b>${counts.matches}</b> match${counts.matches === 1 ? "" : "es"}` : ''].filter(Boolean).join('<i>·</i>');
+  const primary = life === 'draft' ? `<a class="small-primary" href="#new/${id}">Review and post</a>`
+    : life === 'live' ? `<a class="small-primary" href="#listing/${id}">Open</a>`
+    : item.status === 'live' ? `<button class="small-primary" data-action="post-confirm" data-id="${id}">Reopen</button>`
+    : `<button class="small-primary" data-action="post-reopen" data-id="${id}">Reopen</button>`;
+  const more = [
+    life !== 'draft' ? `<a href="#listing/${id}">Pipeline</a>` : '',
+    open ? `<a href="#matches/${id}">Matches${counts.matches ? ` (${counts.matches})` : ''}</a>` : '',
+    life !== 'draft' ? `<a href="#edit/${id}">Edit</a>` : '',
+    open ? `<button data-action="post-confirm" data-id="${id}">Still open</button>` : '',
+    `<button class="danger" data-action="post-delete" data-id="${id}">Delete</button>`
+  ].filter(Boolean).join('');
+  return `<div class="lst-row" role="listitem"><div class="lst-main"><a class="lst-title" href="${life === 'draft' ? `#new/${id}` : `#listing/${id}`}">${escape(item.title)}</a><small>${escape([item.details, item.location].filter(Boolean).join(' · '))}</small></div>
+    <div class="lst-status"><span class="source-tag ${tone}">${label}</span><small>Updated ${escape(ageText(age(item)))}</small></div>
+    <div class="lst-hired">${life === 'draft' ? `<small>${item.openings} opening${item.openings === 1 ? '' : 's'}</small>` : `<small><b>${counts.hired} of ${item.openings}</b> hired</small><div class="progress"><i style="width:${percent}%"></i></div>`}</div>
+    <div class="lst-activity">${activity}</div>
+    <div class="lst-actions">${primary}<details class="lst-more"><summary aria-label="More actions for ${escape(item.title)}">⋯</summary><div class="lst-menu">${more}</div></details></div></div>`;
+}
 
 function renderListings() {
-  const [title, eyebrow, test] = VIEWS[listingsView];
-  const shown = myListings.filter(test);
-  const open = myListings.filter(item => item.status === 'live').length;
-  const drafts = myListings.filter(item => item.status === 'draft').length;
-  $('#nav-count').textContent = open;
-  $('#nav-drafts').textContent = drafts;
-  $('#nav-drafts-link').hidden = !drafts && listingsView !== 'drafts';
+  const [title, eyebrow, blurb, empty] = VIEWS[listingsView];
+  const byView = Object.fromEntries(Object.keys(VIEWS).map(view => [view, myListings.filter(item => lifecycleOf(item) === VIEW_OF[view])]));
+  const shown = byView[listingsView];
+  for (const view of Object.keys(VIEWS)) { const badge = $(`#nav-${view}`); if (badge) badge.textContent = byView[view].length; }
   document.querySelectorAll('.nav-sublink').forEach(element => element.classList.toggle('active', location.hash.startsWith('#listings') && element.dataset.view === listingsView));
-  const blurb = { open: `Workers search these on NextHour. Live listings stay visible for ${MAX_SAVED_AGE_DAYS} days after you last confirmed them.`, drafts: 'Prefilled from your careers page. Review each one and post it.', closed: 'Filled and closed listings leave the worker job board and stay here.' }[listingsView];
-  const empty = { open: 'No open positions yet', drafts: 'No drafts', closed: 'Nothing filled or closed yet' }[listingsView];
-  $('#listings').innerHTML = `<div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>${eyebrow}</div><h1>${title.replace(/(\S+)$/, '<em>$1.</em>')}</h1><p>${blurb}</p></div>` +
-    (listingsView === 'open' && loaded && !hideBanner() ? '<div class="banner accent"><span>🌐</span><div><b>Already list jobs on your careers page?</b><small>Bring those open positions in as drafts. No retyping.</small></div><a class="small-primary" href="#new" data-action="careers">Bring them in</a><button class="x" data-action="hide-banner" aria-label="Dismiss">×</button></div>' : '') +
-    (shown.length ? `<div class="jobs">${shown.map(listingCard).join('')}</div>`
-      : `<div class="empty-state"><div class="empty-icon">▤</div><h3>${loaded ? empty : 'Loading your listings…'}</h3>${listingsView === 'open' && loaded ? '<p>Use Post a listing in the menu to add an opening.</p>' : ''}</div>`);
+  const rows = shown.slice(0, listingsShown);
+  $('#listings').innerHTML = `<div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>${eyebrow}</div><h1>${title} <em>listings.</em></h1><p>${blurb}</p></div>` +
+    (listingsView === 'live' && loaded && !hideBanner() ? '<div class="banner accent"><span>🌐</span><div><b>Already list jobs on your careers page?</b><small>Bring those open positions in as drafts. No retyping.</small></div><a class="small-primary" href="#new" data-action="careers">Bring them in</a><button class="x" data-action="hide-banner" aria-label="Dismiss">×</button></div>' : '') +
+    (shown.length ? `<div class="lst-table card" role="list"><div class="lst-head" aria-hidden="true"><span>Listing</span><span>Status</span><span>Hired</span><span>Activity</span><span></span></div>${rows.map(listingRow).join('')}</div>${shown.length > rows.length ? `<p class="lst-more-row"><button class="outline" data-action="show-more">Show ${Math.min(PAGE_SIZE, shown.length - rows.length)} more (${shown.length - rows.length} left)</button></p>` : ''}`
+      : `<div class="empty-state"><div class="empty-icon">▤</div><h3>${loaded ? empty : 'Loading your listings…'}</h3>${listingsView === 'live' && loaded ? '<p>Use Post a listing in the menu to add an opening.</p>' : ''}</div>`);
 }
 
 function renderMessages() {
@@ -142,7 +175,6 @@ function renderAccount() {
 }
 
 function render() {
-  $('#nav-count').textContent = myListings.filter(item => item.status === 'live').length;
   renderDashboard();
   renderListings();
   renderMessages();
@@ -155,26 +187,26 @@ async function route() {
   const needsData = ['listing', 'matches', 'edit'].includes(name) || (name === 'new' && first);
   if (needsData && !loaded) { showPage(PAGES, 'dashboard'); return; }
   unmountCreate();
-  if (name === 'listings') listingsView = first in VIEWS ? first : 'open';
+  if (name === 'listings') { const view = VIEW_ALIAS[first] || first; const next = view in VIEWS ? view : 'live'; if (next !== listingsView) listingsShown = PAGE_SIZE; listingsView = next; }
   if (name === 'new') {
     showPage(PAGES, 'new', 'listings');
     const draft = first ? byId(first) : null;
     mountCreate($('#new'), createContext(draft && draft.status === 'draft' ? draft : null));
   } else if (name === 'edit') {
     const item = byId(first);
-    if (!item) { location.hash = '#listings/open'; return; }
+    if (!item) { location.hash = '#listings/live'; return; }
     showPage(PAGES, 'new', 'listings');
     mountCreate($('#new'), createContext(item));
   } else if (name === 'matches') {
     const item = byId(first);
-    if (!item) { location.hash = '#listings/open'; return; }
+    if (!item) { location.hash = '#listings/live'; return; }
     showPage(PAGES, 'matches', 'listings');
     if (routedKey !== `matches/${first}`) await mountMatches($('#matches'), { listing: () => byId(first), refreshSummary });
     routedKey = `matches/${first}`;
     return;
   } else if (name === 'listing') {
     const item = byId(first);
-    if (!item) { location.hash = '#listings/open'; return; }
+    if (!item) { location.hash = '#listings/live'; return; }
     showPage(PAGES, 'listing', 'listings');
     if (routedKey !== `listing/${first}`) await mountPipeline($('#listing'), { listing: () => byId(first), matchCount: () => countsOf(byId(first)).matches, account, reload: loadAll, refreshSummary, edit: listing => { location.hash = `#edit/${listing.id}`; } });
     if (second) await openCandidate(second);
@@ -211,13 +243,17 @@ document.addEventListener('click', async event => {
   if (!button) return;
   const { action, id } = button.dataset;
   if (action === 'hide-banner') { try { localStorage.setItem(HIDE_BANNER_KEY, '1'); } catch { /* Shown again next visit. */ } renderListings(); return; }
+  if (action === 'show-more') { listingsShown += PAGE_SIZE; renderListings(); return; }
   if (action === 'careers') { setTimeout(() => document.querySelector('#import')?.scrollIntoView({ behavior: 'smooth' }), 80); return; }
   if (action === 'post-delete' && !confirm('Delete this listing? Workers will no longer see it, and its candidates and messages are removed from your dashboard.')) return;
-  if (!['post-confirm', 'post-delete'].includes(action)) return;
-  const done = await attempt(() => action === 'post-delete' ? api('DELETE', `/api/listings/${id}`) : api('PUT', `/api/listings/${id}`, {}));
+  if (!['post-confirm', 'post-delete', 'post-reopen'].includes(action)) return;
+  // Reopening is always the employer's click. A listing that was filled gets one more opening so it can take a new hire.
+  const item = byId(id);
+  const reopen = () => ({ status: 'live', ...(item && countsOf(item).hired >= item.openings ? { openings: countsOf(item).hired + 1 } : {}) });
+  const done = await attempt(() => action === 'post-delete' ? api('DELETE', `/api/listings/${id}`) : api('PUT', `/api/listings/${id}`, action === 'post-reopen' ? reopen() : {}));
   if (!done) return;
   await loadAll();
-  toast(action === 'post-delete' ? 'Listing deleted.' : 'Thanks. The listing shows for another 30 days.');
+  toast(action === 'post-delete' ? 'Listing deleted.' : action === 'post-reopen' ? 'Listing reopened. Workers can see it again.' : 'Thanks. The listing shows for another 30 days.');
 });
 
 document.addEventListener('submit', async event => {
