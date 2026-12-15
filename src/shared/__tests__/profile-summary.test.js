@@ -77,3 +77,8 @@ test('the availability headline counts days and shows hours', () => {
   assert.equal(availabilityHeadline({ ...emptyJobProfile(), availability: ['Sat.morning', 'Sat.evening'] }), 'Open 1 day a week');
   assert.equal(availabilityHeadline(emptyJobProfile()), '');
 });
+
+test('the headline includes roles a job seeker added themselves', () => {
+  assert.equal(profileHeadline({ roles: ['food'], customRoles: ['Dog walker'], level: '1-3' }), 'Food service, Dog walker · 1-3 years experience');
+  assert.equal(profileHeadline({ roles: [], customRoles: ['Dog walker'] }), 'Dog walker');
+});

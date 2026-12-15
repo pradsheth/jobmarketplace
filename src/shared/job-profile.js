@@ -1,18 +1,21 @@
 // The universal worker profile: one structured set of answers that most hourly employers ask for
 // (availability, how far you will go, age and work eligibility, roles, experience, start date).
 // Shared by the browser (profile builder, dashboard) and the server (validation on save).
-// Every field is a choice, a number or a grid cell, never free text, so employers can filter on it later.
+// Every question has ready-made choices employers can filter on. Where the list may miss someone, the question
+// also takes a few short answers of the job seeker's own (the custom lists, notes and a custom pay), so nobody has to
+// stop and come back later. Those extras are shown to employers as they are but never decide a match.
 
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const BLOCKS = [['morning', 'AM'], ['afternoon', 'PM'], ['evening', 'Eve'], ['overnight', 'Night']];
-export const HOURS = [['under-15', 'Under 15'], ['15-29', '15-29'], ['30-plus', '30+']];
+export const HOURS = [['under-15', 'Under 15'], ['15-29', '15-29'], ['30-plus', '30+'], ['flexible', 'Flexible']];
 export const AGES = [['under-16', 'Under 16'], ['16-17', '16-17'], ['18-plus', '18 or older']];
-export const EDUCATION = [['high-school', '🎒 High school'], ['college', '🎓 College'], ['other', 'Not in school']];
-export const ROLES = [['food', '🍔 Food service'], ['cashier', '🛒 Cashier'], ['stocking', '📦 Stocking'], ['warehouse', '🏭 Warehouse'], ['delivery', '🛵 Delivery'], ['cleaning', '🧽 Cleaning'], ['hospitality', '🏨 Hospitality'], ['caregiving', '🧡 Caregiving']];
+export const EDUCATION = [['high-school', '🎒 High school'], ['college', '🎓 College'], ['trade', '🔧 Trade or training'], ['other', 'Not in school']];
+export const ROLES = [['food', '🍔 Food service'], ['cashier', '🛒 Cashier'], ['stocking', '📦 Stocking'], ['warehouse', '🏭 Warehouse'], ['delivery', '🛵 Delivery'], ['cleaning', '🧽 Cleaning'], ['hospitality', '🏨 Hospitality'], ['caregiving', '🧡 Caregiving'], ['barista', '☕ Barista'], ['retail', '🛍️ Retail floor'], ['events', '🎪 Events'], ['outdoors', '🌿 Outdoors'], ['security', '🛡️ Security'], ['open', '🙌 Open to anything']];
 export const LEVELS = [['first-job', '🌱 First job'], ['under-1', 'Under 1 year'], ['1-3', '1-3 years'], ['3-plus', '3+ years']];
-export const PAY_FLOORS = [['15', '$15'], ['17', '$17'], ['19', '$19'], ['21-plus', '$21+']];
-export const CERTS = [['food-handler', 'Food handler card'], ['servsafe', 'ServSafe'], ['forklift', 'Forklift'], ['cpr', 'CPR'], ['drivers-license', 'Driver license']];
-export const TRANSPORT = [['car', '🚗 Own car'], ['transit', '🚇 Transit'], ['bike-walk', '🚲 Bike or walk']];
+export const PAY_FLOORS = [['15', '$15'], ['17', '$17'], ['19', '$19'], ['21-plus', '$21+'], ['flexible', 'Flexible']];
+export const CERTS = [['food-handler', 'Food handler card'], ['servsafe', 'ServSafe'], ['forklift', 'Forklift'], ['cpr', 'CPR'], ['drivers-license', 'Driver license'], ['alcohol', 'Alcohol server'], ['first-aid', 'First aid'], ['osha', 'OSHA safety'], ['pallet-jack', 'Pallet jack']];
+export const SKILLS = [['customer-service', '💬 Customer service'], ['cash', '💵 Cash handling'], ['cooking', '🍳 Cooking and prep'], ['lifting', '💪 Lifting 25+ lbs'], ['fast-paced', '⚡ Fast-paced work'], ['inventory', '📋 Inventory'], ['pos', '💻 Computers and POS'], ['bilingual', '🗣️ Bilingual']];
+export const TRANSPORT = [['car', '🚗 Own car'], ['transit', '🚇 Transit'], ['bike-walk', '🚲 Bike or walk'], ['lift', '👥 Ride from someone'], ['other', '✨ Something else']];
 export const FAR_IF = [['higher-pay', '💰 Pay is higher'], ['more-hours', '⏱️ 30+ hours a week'], ['transit', '🚇 Transit reaches it'], ['carpool', '🚗 I can carpool'], ['housing-shuttle', '🏠 Housing or shuttle helps']];
 
 export const NEAR_MIN = 1;
@@ -20,13 +23,24 @@ export const NEAR_MAX = 25;
 export const FAR_MIN = 25;
 export const FAR_MAX = 100;
 export const MAX_REFERENCE_LENGTH = 160;
+export const MAX_CUSTOM_ITEMS = 8;
+export const MAX_CUSTOM_LENGTH = 40;
+export const PAY_MIN = 8;
+export const PAY_MAX = 99;
+/** Short things to tap when the experience list is not enough; the job seeker can type their own as well. */
+export const OTHER_EXPERIENCE = ['Volunteering', 'Family business', 'School job', 'Gig or freelance', 'Helping at home', 'Military'];
+/** Quick notes for the availability card. */
+export const AVAILABILITY_NOTES = ['Can work holidays', 'Not free during exams', 'Last-minute shifts are fine', 'Need a set schedule'];
+/** Who could vouch for you: a tap fills the start of the reference line. */
+export const REFERENCE_KINDS = ['Past manager', 'Teacher or coach', 'Volunteer lead', 'Family friend'];
 
 const ids = list => list.map(([id]) => id);
 const AVAILABILITY_KEYS = new Set(DAYS.flatMap(day => BLOCKS.map(([block]) => `${day}.${block}`)));
 
 export const emptyJobProfile = () => ({
   availability: [], hoursPerWeek: '', near: null, farOn: false, maxMiles: 40, anyDistance: false, farIf: [],
-  age: '', education: '', workAuth: '', roles: [], level: '', startDate: '', payFloor: '', certs: [], transport: '', reference: ''
+  age: '', education: '', workAuth: '', roles: [], level: '', startDate: '', payFloor: '', certs: [], transport: '', reference: '',
+  customRoles: [], skills: [], customSkills: [], customCerts: [], otherExperience: [], availabilityNotes: [], transportOther: '', certsNone: false, referenceNone: false
 });
 
 const oneOf = (value, list, label) => {
@@ -37,6 +51,25 @@ const manyOf = (value, list, label) => {
   if (value == null) return { value: [] };
   if (!Array.isArray(value) || value.some(item => !ids(list).includes(item))) return { error: `Choose valid ${label}.` };
   return { value: [...new Set(value)] };
+};
+/** A list of the job seeker's own short answers: trimmed, de-duplicated without regard to case, capped. */
+const ownList = (value, label) => {
+  if (value == null) return { value: [] };
+  if (!Array.isArray(value) || value.some(item => typeof item !== 'string')) return { error: `${label} must be a list of short answers.` };
+  const seen = new Set();
+  const list = [];
+  for (const item of value) {
+    const text = item.trim().replace(/\s+/g, ' ').slice(0, MAX_CUSTOM_LENGTH);
+    if (text && !seen.has(text.toLowerCase())) { seen.add(text.toLowerCase()); list.push(text); }
+  }
+  return list.length > MAX_CUSTOM_ITEMS ? { error: `Add up to ${MAX_CUSTOM_ITEMS} answers for ${label.toLowerCase()}.` } : { value: list };
+};
+/** A pay floor is one of the ready-made choices or the job seeker's own whole dollar amount. */
+const payChoice = value => {
+  if (value === '' || value == null) return { value: '' };
+  if (ids(PAY_FLOORS).includes(value)) return { value };
+  const number = typeof value === 'string' && /^\d{1,2}$/.test(value) ? Number(value) : value;
+  return Number.isInteger(number) && number >= PAY_MIN && number <= PAY_MAX ? { value: String(number) } : { error: `Pay must be a choice or a whole dollar amount from $${PAY_MIN} to $${PAY_MAX}.` };
 };
 const whole = (value, min, max, label) => {
   const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
@@ -57,13 +90,19 @@ export function validateJobProfile(input = {}) {
     take('hoursPerWeek', oneOf(input.hoursPerWeek, HOURS, 'hours per week')),
     take('age', oneOf(input.age, AGES, 'age')),
     take('education', oneOf(input.education, EDUCATION, 'education')),
-    take('workAuth', oneOf(input.workAuth, [['yes', ''], ['no', '']], 'work eligibility answer')),
+    take('workAuth', oneOf(input.workAuth, [['yes', ''], ['no', ''], ['unsure', '']], 'work eligibility answer')),
     take('roles', manyOf(input.roles, ROLES, 'roles')),
     take('level', oneOf(input.level, LEVELS, 'experience level')),
-    take('payFloor', oneOf(input.payFloor, PAY_FLOORS, 'pay')),
+    take('payFloor', payChoice(input.payFloor)),
     take('certs', manyOf(input.certs, CERTS, 'certifications')),
     take('transport', oneOf(input.transport, TRANSPORT, 'transportation')),
-    take('farIf', manyOf(input.farIf, FAR_IF, 'travel conditions'))
+    take('farIf', manyOf(input.farIf, FAR_IF, 'travel conditions')),
+    take('skills', manyOf(input.skills, SKILLS, 'skills')),
+    take('customRoles', ownList(input.customRoles, 'Other roles')),
+    take('customSkills', ownList(input.customSkills, 'Other skills')),
+    take('customCerts', ownList(input.customCerts, 'Other certifications')),
+    take('otherExperience', ownList(input.otherExperience, 'Other experience')),
+    take('availabilityNotes', ownList(input.availabilityNotes, 'Availability notes'))
   ];
   if (input.near != null) errors.push(take('near', whole(input.near, NEAR_MIN, NEAR_MAX, 'Everyday distance')));
   if (input.maxMiles != null) errors.push(take('maxMiles', whole(input.maxMiles, FAR_MIN, FAR_MAX, 'Maximum distance')));
@@ -71,6 +110,12 @@ export function validateJobProfile(input = {}) {
   if (firstError) return { error: firstError };
 
   profile.farOn = input.farOn === true;
+  profile.certsNone = input.certsNone === true;
+  profile.referenceNone = input.referenceNone === true;
+  if (input.transportOther != null) {
+    if (typeof input.transportOther !== 'string') return { error: 'Your way of getting to work must be text.' };
+    profile.transportOther = input.transportOther.trim().slice(0, MAX_CUSTOM_LENGTH);
+  }
   profile.anyDistance = input.anyDistance === true;
   if (input.startDate) {
     if (typeof input.startDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.startDate) || Number.isNaN(Date.parse(input.startDate))) return { error: 'Start date must be a valid date.' };
@@ -91,12 +136,12 @@ export const SECTIONS = [
   { id: 'location', label: 'Distance', weight: 10, required: true, emoji: '📍', title: 'How far will you go?', tip: 'Say how far you will go. Open to longer trips? You see more jobs and employers can reach you.', done: (p, a = {}) => has(a.location) && p.near != null },
   { id: 'availability', label: 'Availability', weight: 20, required: true, emoji: '🗓️', title: 'When can you work?', tip: 'Managers can book you without back-and-forth. Usually the biggest time saver.', done: p => p.availability.length >= 3 && has(p.hoursPerWeek) },
   { id: 'eligibility', label: 'Eligibility', weight: 10, required: true, emoji: '✅', title: 'Quick checks', tip: 'Answer once and skip these questions on every application.', done: p => has(p.age) && has(p.workAuth) },
-  { id: 'roles', label: 'Roles', weight: 10, required: true, emoji: '🍔', title: 'What are you into?', tip: 'Pick roles and we match you to the right openings.', done: p => p.roles.length > 0 },
+  { id: 'roles', label: 'Roles', weight: 10, required: true, emoji: '🍔', title: 'What are you into?', tip: 'Pick roles and we match you to the right openings.', done: p => p.roles.length > 0 || p.customRoles.length > 0 },
   { id: 'experience', label: 'Experience', weight: 15, required: true, emoji: '⚡', title: 'Your experience', tip: 'First job or seasoned, both get matched to the right openings.', done: p => has(p.level) },
   { id: 'start', label: 'Start and pay', weight: 10, required: false, emoji: '💸', title: 'Start date and pay', tip: 'Skip surprises at the offer stage.', done: p => has(p.startDate) && has(p.payFloor) },
-  { id: 'certs', label: 'Badges', weight: 5, required: false, emoji: '🏅', title: 'Any certs?', tip: 'A food handler card or license helps you stand out for those roles.', done: p => p.certs.length > 0 },
+  { id: 'certs', label: 'Badges', weight: 5, required: false, emoji: '🏅', title: 'Any certs or skills?', tip: 'A food handler card or license helps you stand out. "None yet" is a fine answer.', done: p => p.certs.length > 0 || p.customCerts.length > 0 || p.skills.length > 0 || p.customSkills.length > 0 || p.certsNone },
   { id: 'ride', label: 'Ride', weight: 5, required: false, emoji: '🛵', title: 'How do you get to work?', tip: 'Delivery and early shifts ask.', done: p => has(p.transport) },
-  { id: 'reference', label: 'Reference', weight: 5, required: false, emoji: '🤝', title: 'A reference?', tip: 'A reference lets an employer skip a call and move faster.', done: p => has(p.reference) }
+  { id: 'reference', label: 'Reference', weight: 5, required: false, emoji: '🤝', title: 'A reference?', tip: 'A reference lets an employer skip a call. No one yet? Say so and move on.', done: p => has(p.reference) || p.referenceNone }
 ];
 
 export const score = (profile, account) => SECTIONS.reduce((total, section) => total + (section.done(profile, account) ? section.weight : 0), 0);

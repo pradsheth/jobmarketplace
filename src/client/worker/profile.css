@@ -135,3 +135,25 @@ button.pp-cell{height:36px;border-color:var(--border-strong)}
   .pp-section-head{flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:reduce){.pp *{transition:none!important}}
+
+/* Quick answers: tap-to-add suggestions and "Not listed? Add your own" (profile-fields.js) */
+.pp-ownbox{margin-top:var(--sp-3);padding:var(--sp-3);border:1px dashed var(--border-strong);border-radius:var(--radius);background:var(--surface-2);display:grid;gap:var(--sp-2)}
+.pp-own-label{font-size:var(--fs-sm);font-weight:var(--fw-semibold);color:var(--text-2)}
+.pp-own{display:flex;gap:var(--sp-2);align-items:center}
+.pp-own .pp-input{flex:1;min-width:0;max-width:none;padding:var(--sp-2) var(--sp-3);font-size:var(--fs-base)}
+.pp-opt.add{flex:none;background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.pp-opt.dashed{border-style:dashed;color:var(--link);background:transparent}
+.pp-opt.dashed:hover{background:var(--tint)}
+.pp-opt.own{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-text)}
+.pp-opt.own span{margin-left:var(--sp-1);opacity:.7}
+.pp-tags li.own{background:var(--accent-soft);color:var(--accent-text)}
+.pp-more,.pp-after{margin-top:var(--sp-2)}
+.pp-after{display:block}
+.pp-label.small{margin-top:var(--sp-3);font-size:var(--fs-sm);font-weight:400;color:var(--text-muted)}
+.pp-hint.plain{padding:0;background:none;color:var(--text-muted);margin-top:var(--sp-2)}
+.pp-money{display:flex;align-items:center;gap:var(--sp-2);color:var(--text-2)}
+.pp-money b{font-size:var(--fs-lg)}
+.pp-money .pp-input{width:7rem}
+.pp-actions{flex-wrap:wrap}
+@media (max-width:520px){.pp-actions .primary,.pp-actions .outline{flex:1 1 auto}}
+.pp-input+.pp-suggest{margin-top:var(--sp-2)}

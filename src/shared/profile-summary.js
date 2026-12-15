@@ -51,7 +51,7 @@ export function profileCompleteness(jobProfile, account = {}) {
 /** "Food service, Cashier · 1-3 years", or '' when neither roles nor experience are answered. */
 export function profileHeadline(jobProfile) {
   const profile = jobProfile || {};
-  const roles = (profile.roles || []).map(id => labelOf(ROLES, id)).filter(Boolean);
+  const roles = [...(profile.roles || []).map(id => labelOf(ROLES, id)), ...(profile.customRoles || [])].filter(Boolean);
   const level = labelOf(LEVELS, profile.level);
   const shown = roles.length > 2 ? `${roles.slice(0, 2).join(', ')} +${roles.length - 2}` : roles.join(', ');
   return [shown, level ? (profile.level === 'first-job' ? level : `${level} experience`) : ''].filter(Boolean).join(' · ');

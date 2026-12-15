@@ -11,12 +11,12 @@ The layout follows the conventions of Meta's open-source web projects (Docusauru
 ```
 src/
   client/            Browser code, served to the browser as /client/...
-    worker/          Job seeker app: page, scripts, profile page (profile-page.js, profile.css), applications inbox, first sign-in onboarding (worker-onboarding.js, onboarding.css). quick-match.js (card stack with swipe, save, skip and one-tap apply; choice between Quick match and See all matches is remembered) and an activity feed. job-views.js and jobs.css draw the Jobs page: sticky filter bar, Top matches row, and a split list and detail view with a match score per job. The Jobs menu has Saved and Applied views (#discover/saved, #discover/applied); floating nav from shared/app-nav.css
+    worker/          Job seeker app: page, scripts, profile page (profile-page.js, profile-fields.js, profile.css), applications inbox, first sign-in onboarding (worker-onboarding.js, onboarding.css). quick-match.js (card stack with swipe, save, skip and one-tap apply; choice between Quick match and See all matches is remembered) and an activity feed. job-views.js and jobs.css draw the Jobs page: sticky filter bar, Top matches row, and a split list and detail view with a match score per job. The Jobs menu has Saved and Applied views (#discover/saved, #discover/applied); floating nav from shared/app-nav.css
     employer/        Employer app: nav extras (employer-nav.css), attention dashboard, Job listings lifecycle views (drafts, live, closed, hired), create listing, candidate pipeline, matching candidates
     landing/         Public home page for job seekers (landing.html, landing.css); its CTAs go to /signup and /login
     auth/            Sign-in and sign-up pages
     shared/          Used by more than one app: ui, account, styles, app-nav.css (floating nav), hiring.css (also the getting-started checklist), dark.css, logo
-  shared/            Logic used by both browser and server (core, job-profile, profile-summary, hiring, job-match, activity, onboarding), served as /shared/...
+  shared/            Logic used by both browser and server (core, job-profile, profile-suggestions, profile-summary, hiring, job-match, activity, onboarding), served as /shared/...
   server/            Node server
     main.js          Entry point (npm start)
     pages.js         Role routing for the app pages
@@ -33,6 +33,18 @@ Each folder's tests live in its `__tests__/` folder and run with `npm test`. Pag
 ## Job seeker first sign-in
 
 A new job seeker sees a three-step welcome once (how instant matching works, why a complete profile matters, how long it takes), then a **Get started** card on Jobs with a profile-completeness meter and five steps. Employers only see job seekers whose required profile sections are done, so the card stays until that is true or the job seeker hides it. The welcome never shows for a job seeker whose profile is already complete. What "complete" means lives in `src/shared/job-profile.js`; `src/shared/onboarding.js` groups it into the checklist. Hiding and the one-time welcome are remembered per account in the browser (`nexthour.onboarding.<id>` in localStorage). To see it again, sign up a new job seeker or clear that key.
+
+## Quick answers on the job seeker profile
+
+Every profile question is meant to be finished in a tap or two, so nobody leaves it for later. Each card offers ready-made choices, and where the list may miss someone there is a **Not listed? Add your own** box (type and press Enter, or tap a dashed suggestion). Own answers are short (40 characters, up to 8 per list) and are shown to employers as written but never decide a match.
+
+- **Experience**: roles plus your own role, and "Other experience" (volunteering, family business, a bake sale).
+- **Skills and badges**: certifications and skills suggested from the roles picked, your own, and **None yet** as an answer.
+- **Preferences**: one-tap start dates (right away, next week...), ready-made pay or your own dollar amount.
+- **Availability, eligibility, reference**: Flexible hours, a note box, "Not sure" for work eligibility, and "I don't have one yet" for a reference.
+- **Save and next** saves a card and opens the next unfinished one; saving tells you the points you just earned.
+
+The choices and the rules for own answers live in `src/shared/job-profile.js`, suggestions in `src/shared/profile-suggestions.js`, and the chip builders in `src/client/worker/profile-fields.js`.
 
 ## Job seeker Jobs page extras
 
