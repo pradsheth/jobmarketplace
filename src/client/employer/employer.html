@@ -11,32 +11,34 @@
   <link rel="stylesheet" href="/client/shared/tokens.css">
   <link rel="stylesheet" href="/client/shared/styles.css">
   <link rel="stylesheet" href="/client/shared/hiring.css">
+  <link rel="stylesheet" href="/client/employer/employer-nav.css">
   <link rel="stylesheet" href="/client/shared/dark.css" media="(prefers-color-scheme: dark)">
 </head>
-<body>
+<body class="employer-app">
   <div class="app-shell">
     <aside class="sidebar">
       <a class="brand" href="#dashboard" aria-label="NextHour home"><img class="brand-logo" src="/client/shared/logo.svg" alt=""><span>Next<span class="brand-hour">Hour</span></span></a>
-      <div class="workspace-label">EMPLOYER WORKSPACE</div>
+      <a class="post-cta" href="#new" id="post-cta"><span aria-hidden="true">＋</span><span class="nav-label">Post a listing</span></a>
       <nav aria-label="Main navigation">
         <a class="nav-link active" href="#dashboard" data-page="dashboard"><span>⌂</span> <span class="nav-label">Dashboard</span></a>
-        <a class="nav-link" href="#listings" data-page="listings"><span>▤</span> <span class="nav-label">Job listings</span> <b id="nav-count">0</b></a>
+        <div class="nav-group">
+          <a class="nav-link" href="#listings/open" data-page="listings"><span>▤</span> <span class="nav-label">Job listings</span></a>
+          <div class="nav-sub" aria-label="Job listings">
+            <a class="nav-sublink" href="#listings/open" data-view="open">Open positions <b id="nav-count">0</b></a>
+            <a class="nav-sublink" href="#listings/drafts" data-view="drafts" id="nav-drafts-link" hidden>Drafts <b id="nav-drafts">0</b></a>
+            <a class="nav-sublink" href="#listings/closed" data-view="closed">Filled &amp; closed</a>
+          </div>
+        </div>
         <a class="nav-link" href="#messages" data-page="messages"><span>✉</span> <span class="nav-label">Messages</span> <b id="nav-unread" hidden>0</b></a>
         <a class="nav-link" href="#profile" data-page="profile"><span>◉</span> <span class="nav-label">Business profile</span></a>
       </nav>
-      <div class="sidebar-bottom">
-        <div class="side-icon">✦</div>
-        <strong>One place for every opening.</strong>
-        <p>Post once. Workers search NextHour, and you hire from the ranked list.</p>
-        <a href="#new">Post a listing →</a>
-      </div>
       <div class="sidebar-foot">Your next shift starts here</div>
     </aside>
 
     <main>
       <header class="topbar">
         <div class="breadcrumb">Employer <span>/</span> <strong id="breadcrumb">Dashboard</strong></div>
-        <div class="top-actions"><a class="outline button-link" href="#new">＋ &nbsp; Post a listing</a><button class="text-button" id="top-sign-out">Sign out</button><a class="avatar" id="avatar" href="#profile" title="Your business">B</a></div>
+        <div class="top-actions"><button class="text-button" id="top-sign-out">Sign out</button><a class="avatar" id="avatar" href="#profile" title="Your business">B</a></div>
       </header>
 
       <section id="dashboard" class="page"></section>
