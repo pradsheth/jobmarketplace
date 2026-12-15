@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MINOR_HOURS_NOTE, QUESTION_BANK, SHIFT_PRESETS, TEMPLATES, WEIGHTS, defaultHiring, firstNameAndInitial, funnel, hiringFromTemplate, appliedApplications, isApplied, isSaved, savedJobs, questionFor, rank, readyNow, shiftSummary, validateHiring } from '../hiring.js';
+import { MINOR_HOURS_NOTE, QUESTION_BANK, SHIFT_PRESETS, TEMPLATES, WEIGHTS, defaultHiring, firstNameAndInitial, funnel, hiringFromTemplate, appliedApplications, isApplied, isSaved, savedJobs, questionFor, rank, readyNow, EXPERIENCE, coveredByShifts, dedupeQuestions, parseSpoken, shiftSummary, validateHiring } from '../hiring.js';
 import { emptyJobProfile } from '../job-profile.js';
 
 const today = '2026-12-14';
@@ -146,4 +146,29 @@ test('applied covers every stage past Saved, newest first, and never overlaps Sa
   for (const stage of ['interested', 'invited', 'applied', 'interview', 'hired', 'declined']) assert.notEqual(isApplied(stage), isSaved(stage), stage);
   const apps = [{ id: 1, stage: 'applied', updatedAt: '2026-12-01' }, { id: 2, stage: 'interested', updatedAt: '2026-12-09' }, { id: 3, stage: 'hired', updatedAt: '2026-12-05' }];
   assert.deepEqual(appliedApplications(apps).map(item => item.id), [3, 1]);
+});
+
+test('experience choices are ordered Fresher, Experienced, Either', () => {
+  assert.deepEqual(EXPERIENCE.map(([id]) => id), ['fresh', 'experienced', 'either']);
+});
+
+test('questions the shifts already answer are left out', () => {
+  for (const template of TEMPLATES) {
+    const { shifts, questions } = hiringFromTemplate(template);
+    assert.ok(questions.every(question => !coveredByShifts(question.key, shifts)), template.title);
+  }
+  assert.equal(hiringFromTemplate(TEMPLATES.find(t => t.id === 'crew')).questions.some(q => q.key === 'evenings'), false);
+  const asked = [questionFor('evenings'), questionFor('lift')];
+  assert.deepEqual(dedupeQuestions(asked, SHIFT_PRESETS['weekday-mornings']).removed, []);
+  assert.deepEqual(dedupeQuestions(asked, SHIFT_PRESETS['weekday-evenings']).questions.map(q => q.key), ['lift']);
+});
+
+test('a spoken sentence becomes a filled-in listing', () => {
+  const read = parseSpoken('I need two weekend cooks, $18 an hour, must lift 25 pounds');
+  assert.equal(read.title, 'Cook');
+  assert.equal(read.openings, 2);
+  assert.equal(read.pay, '$18/hour');
+  assert.deepEqual([...new Set(read.hiring.shifts.map(key => key.split('.')[0]))].sort(), ['Sat', 'Sun']);
+  assert.equal(read.hiring.questions.find(q => q.key === 'lift').must, true);
+  assert.equal(parseSpoken('blah').found.length, 0);
 });

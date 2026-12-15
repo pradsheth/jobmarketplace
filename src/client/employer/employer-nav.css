@@ -56,3 +56,14 @@
 .act-card .act-done{color:var(--success);font-weight:var(--fw-semibold)}
 .act-preview{font-size:var(--fs-xs);color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .act-card .small-primary{margin-top:auto;text-align:center;font-size:var(--fs-sm);padding:var(--sp-3) var(--sp-4)}
+
+/* While a listing is being written, the floating Post a listing button would sit on top of the real Post button, and the tab bar on top of the action bar. */
+@media(max-width:700px){
+.employer-app.is-creating .post-cta{display:none}
+.employer-app.is-creating .post-bar{bottom:calc(82px + env(safe-area-inset-bottom))}
+.employer-app.is-creating .create-layout{padding-bottom:170px}
+}
+@media(max-width:700px){
+.employer-app.is-creating .post-bar-inner>div:first-child{display:none}
+.employer-app.is-creating .post-actions{flex:1;flex-wrap:nowrap}.employer-app.is-creating .post-actions button{flex:1;white-space:nowrap}
+}

@@ -55,6 +55,14 @@ Four items, in the order a job seeker works: **Jobs** (find and match), **Saved*
 - **Quick match**: a stack of the best-fitting jobs. Save, skip or apply with one tap, or drag the card right to save and left to skip (arrow keys work too). **See all matches** switches to the list; the choice is kept in the browser (`nexthour.jobsMode`). Skipped jobs are kept per account (`nexthour.skipped.<id>`) and can be shown again.
 - **Latest for you**: interview reminders, new messages, invitations, new matches since yesterday and hires, built from the job seeker's applications and match scores (`src/shared/activity.js`). Items that would need backend support, such as "an employer viewed your profile", are not shown.
 
+## Employer: creating a listing
+
+Post a listing opens with the quickest ways first: **bring in positions from your careers page** (drafts to review) and **create a listing by talking** (tap and talk in Chrome, Edge or Safari, or type or paste; `parseSpoken` in `src/shared/hiring.js` reads role, openings, pay, shifts, experience and requirements by plain rules, no AI service or key). Templates, a blank listing and past listings follow. Everything lands on one review page with four sections.
+
+- Experience choices are ordered Fresher, Experienced, Either.
+- Questions the shifts already answer (evenings, weekends) are not asked: templates leave them out, picking such shifts removes them, and they are not suggested (`dedupeQuestions`).
+- Shift group chips show when they are on. Missing title, location or contact is shown next to its field.
+
 ## Run
 
 With Node.js 18 or newer, run `npm start` and open <http://localhost:3000>. Run the tests with `npm test`. No npm packages are required.

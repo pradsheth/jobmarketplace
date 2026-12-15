@@ -17,7 +17,14 @@ export const MIN_MATCH_SCORE = 50;
 
 export const STATUSES = ['draft', 'live', 'closed'];
 export const STAGES = ['interested', 'invited', 'applied', 'interview', 'hired', 'declined'];
-export const EXPERIENCE = [['fresh', 'Fresher welcome'], ['either', 'Either'], ['experienced', 'Experienced only']];
+// Shown in this order everywhere: Fresher, then Experienced, then Either last.
+export const EXPERIENCE = [['fresh', 'Fresher welcome'], ['experienced', 'Experienced only'], ['either', 'Either']];
+/** One plain line saying what each experience choice does. */
+export const EXPERIENCE_HINTS = {
+  fresh: 'Job seekers with no experience are ranked first. Experienced people can still apply.',
+  experienced: 'Only job seekers with some experience are shown.',
+  either: 'Everyone is welcome. Experience does not change the ranking much.'
+};
 export const RADII = [5, 10, 15, 25];
 export const MAX_OPENINGS = 50;
 export const MAX_QUESTIONS = 10;
@@ -63,12 +70,27 @@ export const TEMPLATES = [
   { id: 'driver', emoji: '🛵', title: 'Delivery driver', pay: '$18-24/hour', shifts: ['weekday-evenings', 'weekends'], experience: 'either', highSchool: false, college: true, questions: [['drivers-license', true], ['transport', true]] }
 ];
 
+// Questions the shifts already answer. A job seeker's availability is matched against the shifts the employer
+// picked, so asking "Can you work evenings?" on a listing with evening shifts only repeats it.
+const COVERED_BY_SHIFTS = {
+  evenings: { label: 'evenings', test: shiftKeys => shiftKeys.some(key => key.endsWith('.evening')) },
+  weekends: { label: 'weekends', test: shiftKeys => shiftKeys.some(key => key.startsWith('Sat.') || key.startsWith('Sun.')) }
+};
+/** True when the shifts already say what this question would ask. */
+export const coveredByShifts = (key, shiftKeys) => Boolean(COVERED_BY_SHIFTS[key]?.test(shiftKeys));
+/** Splits questions into the ones still worth asking and the ones the shifts already cover. */
+export function dedupeQuestions(questions, shiftKeys) {
+  const kept = questions.filter(question => !coveredByShifts(question.key, shiftKeys));
+  return { questions: kept, removed: questions.filter(question => !kept.includes(question)) };
+}
+
 export const questionFor = (key, must = false) => ({ key, text: QUESTION_BANK[key].text, kind: QUESTION_BANK[key].kind, must });
 /** The hiring settings a template starts with. */
 export function hiringFromTemplate(template) {
+  const shiftKeys = [...new Set(template.shifts.flatMap(id => SHIFT_PRESETS[id]))];
   return {
-    shifts: [...new Set(template.shifts.flatMap(id => SHIFT_PRESETS[id]))], experience: template.experience, highSchool: template.highSchool, college: template.college,
-    radius: 10, travelers: true, questions: template.questions.map(([key, must]) => questionFor(key, must))
+    shifts: shiftKeys, experience: template.experience, highSchool: template.highSchool, college: template.college,
+    radius: 10, travelers: true, questions: dedupeQuestions(template.questions.map(([key, must]) => questionFor(key, must)), shiftKeys).questions
   };
 }
 export const defaultHiring = () => hiringFromTemplate(TEMPLATES[0]);
@@ -214,7 +236,7 @@ export const guessTemplate = title => TEMPLATES.find(template => template.id ===
 const MUST = /\b(required|must|need to|needs to|mandatory)\b/i;
 const LINE_QUESTIONS = [
   [/lift(?:ing)?\s*(?:up to\s*)?\d+\s*(?:lbs?|pounds)/i, 'lift'], [/food handler|servsafe/i, 'food-card'], [/driver'?s? licen[cs]e/i, 'drivers-license'],
-  [/forklift/i, 'forklift'], [/fast[- ]paced|rush/i, 'rush'], [/cash|register/i, 'cash'], [/on your feet|stand(?:ing)? for/i, 'stand'], [/reliable transportation|own transportation/i, 'transport']
+  [/forklift/i, 'forklift'], [/fast[- ]paced|rush/i, 'rush'], [/\bcash\b|register/i, 'cash'], [/on your feet|stand(?:ing)? for/i, 'stand'], [/reliable transportation|own transportation/i, 'transport']
 ];
 /**
  * Reads a pasted or uploaded plain-text job description into a starting point: title, pay, shifts,
@@ -240,10 +262,42 @@ export function parseDescription(text) {
   const base = hiringFromTemplate(TEMPLATES[0]);
   const hiring = {
     ...base, shifts: shiftIds.length ? [...new Set(shiftIds.flatMap(id => SHIFT_PRESETS[id]))] : base.shifts, experience, highSchool, college: true,
-    questions: questions.slice(0, MAX_QUESTIONS).map(([key, must]) => questionFor(key, must))
+    questions: []
   };
-  const found = [title && 'title', pay && 'pay', shiftIds.length && 'shifts', questions.length && `${questions.length} requirement${questions.length === 1 ? '' : 's'}`].filter(Boolean);
+  hiring.questions = dedupeQuestions(questions.map(([key, must]) => questionFor(key, must)), hiring.shifts).questions.slice(0, MAX_QUESTIONS);
+  const found = [title && 'title', pay && 'pay', shiftIds.length && 'shifts', hiring.questions.length && `${hiring.questions.length} requirement${hiring.questions.length === 1 ? '' : 's'}`].filter(Boolean);
   return { title, pay, hiring, found };
+}
+
+const NUMBER_WORDS = { one: 1, a: 1, an: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const ROLE_PATTERN = /\b(?:need|needs|hiring|hire|looking for|want|seeking|find|get)\s+(?:(?:an?|the|some|(\d{1,2})|(one|two|three|four|five|six|seven|eight|nine|ten))\s+)?([a-z][a-z' -]{2,40}?)(?=\s+(?:for|who|to|at|on|in|from|starting|with|paying|that|and|every|this|next|by)\b|\s*[,.;$]|\s*\d|$)/i;
+/**
+ * Turns a short spoken or typed sentence ("I need two weekend cooks, $18 an hour, must lift 25 pounds") into a
+ * starting point. It reads the role, how many, pay, shifts, experience and requirements, by the same rules as
+ * parseDescription. Returns { title, pay, openings, hiring, found }; `found` is empty when nothing was understood.
+ */
+export function parseSpoken(text) {
+  const raw = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
+  const money = raw.replace(/(\d+(?:\.\d+)?)\s*(?:dollars?|bucks)\b/gi, '$$$1').replace(/\b(?:an|a|each|per)\s+hour\b|\bhourly\b/gi, '/hour');
+  const read = parseDescription(money);
+  const match = raw.match(ROLE_PATTERN);
+  const openings = match ? Math.max(1, Math.min(MAX_OPENINGS, Number(match[1]) || NUMBER_WORDS[(match[2] || '').toLowerCase()] || 1)) : 1;
+  const filler = /\b(?:weekday|weekend|evening|morning|afternoon|overnight|night|part[- ]time|full[- ]time|experienced|new|fresh)s?\b/gi;
+  const role = match ? match[3].replace(filler, ' ').replace(/\s+/g, ' ').trim().replace(/s$/i, '') : '';
+  const word = TEMPLATE_WORDS.find(([, pattern]) => pattern.test(raw));
+  const title = (role || (word ? TEMPLATES.find(template => template.id === word[0]).title : '')).replace(/^./, letter => letter.toUpperCase()).slice(0, 100);
+  const pay = read.pay.replace(/\s+\//g, '/');
+  // Whatever the sentence leaves out comes from the closest template, so the listing is never half empty.
+  const base = hiringFromTemplate(word ? TEMPLATES.find(template => template.id === word[0]) : TEMPLATES[0]);
+  const shiftsFound = read.found.includes('shifts');
+  const experience = /no experience|entry[- ]level|first job|will train|fresher|beginner/i.test(raw) ? 'fresh' : /experienced|\d\+?\s*years?/i.test(raw) ? 'experienced' : base.experience;
+  const asked = read.hiring.questions;
+  const hiring = {
+    ...base, experience, shifts: shiftsFound ? read.hiring.shifts : base.shifts,
+    questions: dedupeQuestions([...asked, ...base.questions.filter(question => !asked.some(item => item.key === question.key))], shiftsFound ? read.hiring.shifts : base.shifts).questions.slice(0, MAX_QUESTIONS)
+  };
+  const found = [title && 'role', match && openings > 1 && 'openings', pay && 'pay', shiftsFound && 'shifts', asked.length && `${asked.length} requirement${asked.length === 1 ? '' : 's'}`].filter(Boolean);
+  return { title, pay, openings, hiring, found };
 }
 
 /** The parts of a worker's profile an employer may see. Never contact details or an address. */
