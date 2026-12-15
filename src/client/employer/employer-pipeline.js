@@ -1,5 +1,5 @@
 // One listing's hiring pipeline: counts, ranked candidates, interview times, messaging, hire or decline,
-// and pausing or closing the listing. Ranking comes from the server (see hiring.js); this file only draws it.
+// and closing or reopening the listing. Ranking comes from the server (see hiring.js); this file only draws it.
 import { WEIGHTS, EXPERIENCE, MINOR_HOURS_NOTE, shiftSummary } from '../../shared/hiring.js';
 import { LEVELS, EDUCATION } from '../../shared/job-profile.js';
 import { api, attempt, escape, nowSlot, seg, setRow, sheet, slotText, toast, toggle } from './employer-kit.js';
@@ -27,7 +27,7 @@ export async function mountPipeline(element, context) {
   showMisses = false;
   filters = { fresher: false, experienced: false, students: false };
   if (!root.dataset.bound) { root.dataset.bound = '1'; bind(); }
-  if (!listing) { root.innerHTML = '<div class="empty-state"><h3>Listing not found</h3><p>It may have been deleted.</p><a class="outline button-link" href="#listings/open">Back to listings</a></div>'; return; }
+  if (!listing) { root.innerHTML = '<div class="empty-state"><h3>Listing not found</h3><p>It may have been deleted.</p><a class="outline button-link" href="#listings/live">Back to listings</a></div>'; return; }
   data = null;
   draw();
   await refresh();
@@ -103,10 +103,9 @@ function draw() {
   const titles = { best: 'Best matches', interested: 'Interested', applied: 'Applied', ready: 'Ready to start now', interviews: 'Interviews', hired: 'Hired' };
   const open = l.status === 'live';
   const matchCount = ctx.matchCount?.() || 0;
-  root.innerHTML = `<div class="back-row"><a class="text-button" href="#listings/open">← Listings</a></div>
-    <div class="pipe-head"><div><span class="source-tag ${l.status === 'live' ? 'posted' : l.status === 'paused' ? 'web' : 'saved'}">${{ live: 'Live', paused: 'Paused', closed: 'Closed', draft: 'Draft' }[l.status]}</span><h1>${escape(l.title)}</h1><p>${escape(l.details || 'No pay listed')} · ${l.openings} opening${l.openings === 1 ? '' : 's'} · hired ${hiredCount} of ${l.openings}</p></div>
-    <div class="pipe-actions">${l.status === 'live' ? '<button class="outline" data-act="pause">Pause</button><button class="outline" data-act="close">Close</button>' : l.status === 'paused' ? '<button class="small-primary" data-act="resume">Resume</button><button class="outline" data-act="close">Close</button>' : '<button class="small-primary" data-act="resume">Reopen</button>'}<button class="outline" data-act="edit">Edit</button></div></div>
-    ${l.status === 'paused' ? '<div class="banner">⏸ Paused. Workers cannot see or apply to this listing. Your pipeline and messages stay as they are.</div>' : ''}
+  root.innerHTML = `<div class="back-row"><a class="text-button" href="#listings/live">← Listings</a></div>
+    <div class="pipe-head"><div><span class="source-tag ${l.status === 'live' ? 'posted' : 'saved'}">${{ live: 'Live', closed: 'Closed', draft: 'Draft' }[l.status]}</span><h1>${escape(l.title)}</h1><p>${escape(l.details || 'No pay listed')} · ${l.openings} opening${l.openings === 1 ? '' : 's'} · hired ${hiredCount} of ${l.openings}</p></div>
+    <div class="pipe-actions">${l.status === 'live' ? '<button class="outline" data-act="close">Close</button>' : '<button class="small-primary" data-act="resume">Reopen</button>'}<button class="outline" data-act="edit">Edit</button></div></div>
     ${l.status === 'closed' ? '<div class="banner">🔒 Closed. This listing is off the job board and stays here for your records. You can still message candidates.</div>' : ''}
     ${open ? `<div class="banner accent"><span>🔎</span><div><b>Matching candidates</b><small>See job seekers who fit this listing, even if they have not applied.</small></div><a class="small-primary" href="#matches/${escape(l.id)}">${matchCount ? `View ${matchCount} to invite` : 'View matches'}</a></div>` : ''}
     ${uninvited.length && open ? `<div class="banner accent"><span>⚡</span><div><b>${uninvited.length} strong match${uninvited.length === 1 ? '' : 'es'} haven't applied</b><small>Invite them to apply with one tap.</small></div><button class="small-primary" data-act="inviteTop">Invite top ${uninvited.length}</button></div>` : ''}
@@ -278,10 +277,6 @@ async function handle(event) {
       if (await attempt(() => api('PUT', `/api/listings/${listing.id}`, { hiring }))) { await ctx.reload(); listing = ctx.listing(); await refresh(); ctx.refreshSummary(); }
       break;
     }
-    case 'pause':
-      sheet.open(`<div class="sheet-head"><div><h2>Pause this listing?</h2><p>Workers cannot see or apply while it is paused. Your pipeline, messages and interviews stay put. Good for a busy week.</p></div><button class="close" data-act="closeSheet" aria-label="Close">×</button></div><div class="sheet-actions"><button class="outline" data-act="closeSheet">Cancel</button><button class="primary" data-act="confirmPause">Pause listing</button></div>`);
-      break;
-    case 'confirmPause': if (await setStatus('paused')) { sheet.close(); toast('Listing paused. Your pipeline is kept.'); draw(); ctx.refreshSummary(); } break;
     case 'resume': if (await setStatus('live')) { toast('Listing is live again.'); draw(); ctx.refreshSummary(); } break;
     case 'close': closeSheet(); break;
     case 'closeNotify': {

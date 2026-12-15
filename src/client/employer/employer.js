@@ -22,7 +22,7 @@ let loaded = false;
 const age = item => daysAgo(item.updatedAt.slice(0, 10), today());
 // 'live' listings that were not confirmed for 30 days are hidden from workers until confirmed again.
 const stateOf = item => item.status !== 'live' ? item.status : age(item) > MAX_SAVED_AGE_DAYS ? 'hidden' : age(item) > MAX_SAVED_AGE_DAYS - EXPIRING_DAYS ? 'expiring' : 'live';
-const STATE = { live: ['Live', 'posted'], expiring: ['Confirm soon', 'web'], hidden: ['Hidden: confirm it', 'web'], paused: ['Paused', 'web'], closed: ['Closed', 'saved'], draft: ['Draft', 'live'] };
+const STATE = { live: ['Live', 'posted'], expiring: ['Confirm soon', 'web'], hidden: ['Hidden: confirm it', 'web'], closed: ['Closed', 'saved'], draft: ['Draft', 'live'] };
 const EMPTY = { matches: 0, interested: 0, applied: 0, ready: 0, interviews: 0, hired: 0, waiting: 0, doesNotFit: 0 };
 const countsOf = item => summary.listings[item.id] || EMPTY;
 const byId = id => myListings.find(item => item.id === id);
@@ -58,7 +58,7 @@ function attnGroup(title, total, rows, seeAll) {
 function renderDashboard() {
   const name = account ? displayName(account) : '';
   const live = myListings.filter(item => lifecycleOf(item) === 'live');
-  const open = myListings.filter(item => ['live', 'paused'].includes(item.status));
+  const open = myListings.filter(item => item.status === 'live');
   const drafts = myListings.filter(item => item.status === 'draft');
   const closed = myListings.filter(item => lifecycleOf(item) === 'closed');
   const ended = myListings.filter(item => lifecycleOf(item) === 'ended');
@@ -88,18 +88,17 @@ function renderDashboard() {
 // Every listing is in one of four lifecycle states, and each has its own Job listings view and nav item.
 //   draft:  saved but not posted.
 //   live:   workers can see it.
-//   closed: stopped by the employer (closed or paused) with openings left. Can be reopened.
+//   closed: stopped by the employer with openings left. Can be reopened.
 //   ended:  ran its course: every opening filled, or not confirmed for 30 days so it expired. Can be reopened.
 const lifecycleOf = item => {
   if (item.status === 'draft') return 'draft';
   if (item.status === 'closed') return countsOf(item).hired >= item.openings ? 'ended' : 'closed';
-  if (item.status === 'paused') return 'closed';
   return stateOf(item) === 'hidden' ? 'ended' : 'live';
 };
 const VIEWS = {
   live: ['Live', 'WORKERS CAN SEE THESE', 'Workers search these on NextHour. A live listing stays visible for ' + MAX_SAVED_AGE_DAYS + ' days after you last confirmed it.', 'No live listings yet'],
   drafts: ['Drafts', 'READY TO REVIEW', 'Saved but not posted. Review each one and post it.', 'No drafts'],
-  closed: ['Closed', 'OFF THE JOB BOARD', 'You closed or paused these. Reopen one when you are hiring again.', 'No closed listings'],
+  closed: ['Closed', 'OFF THE JOB BOARD', 'You closed these. Reopen one when you are hiring again.', 'No closed listings'],
   ended: ['Ended', 'RAN ITS COURSE', 'Every opening filled, or not confirmed for ' + MAX_SAVED_AGE_DAYS + ' days. Reopen one to hire again.', 'Nothing has ended yet']
 };
 const VIEW_OF = { live: 'live', drafts: 'draft', closed: 'closed', ended: 'ended' };
@@ -112,7 +111,7 @@ function listingLabel(item) {
   const life = lifecycleOf(item);
   if (life === 'draft') return ['Draft', 'live'];
   if (life === 'live') return stateOf(item) === 'expiring' ? ['Confirm soon', 'web'] : ['Live', 'posted'];
-  if (life === 'closed') return [item.status === 'paused' ? 'Paused' : 'Closed', 'web'];
+  if (life === 'closed') return ['Closed', 'web'];
   return item.status === 'closed' ? ['Filled', 'saved'] : ['Expired', 'web'];
 }
 

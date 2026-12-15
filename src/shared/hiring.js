@@ -15,7 +15,7 @@ export const MINOR_HOURS_NOTE = 'Workers under 18 have legal limits on hours and
 // A worker is suggested to an employer as a match when they meet every must-have and score above this. Anyone at or below it is kept behind a "lower matches" action.
 export const MIN_MATCH_SCORE = 50;
 
-export const STATUSES = ['draft', 'live', 'paused', 'closed'];
+export const STATUSES = ['draft', 'live', 'closed'];
 export const STAGES = ['interested', 'invited', 'applied', 'interview', 'hired', 'declined'];
 export const EXPERIENCE = [['fresh', 'Fresher welcome'], ['either', 'Either'], ['experienced', 'Experienced only']];
 export const RADII = [5, 10, 15, 25];

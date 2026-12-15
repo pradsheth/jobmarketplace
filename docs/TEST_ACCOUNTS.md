@@ -13,12 +13,12 @@ Running the seed again resets only the test accounts (any email ending `@example
 
 ## Employers (open `/employer` after sign-in)
 
-Each has 10 listings: live, paused and closed (one closed by hiring the last opening), plus a draft on Metro.
+Each has 10 listings: live and closed (one closed by hiring the last opening), plus a draft on Metro.
 
 | Username | Email | Business | What to look for |
 | --- | --- | --- | --- |
-| `test-diner` | diner@example.test | Brightside Diner Group (San Jose) | Crew, barista, cashier, driver, line cook and host listings across shifts and pay. 6 live, 2 paused, 2 closed. "Morning barista (filled)" closed itself when Maya was hired. Crew member and Cashier have applicants waiting; Closing host has a booked interview. |
-| `test-metro` | metro@example.test | Metro Fulfillment & Retail (Sunnyvale) | Warehouse, stock, driver, cafe and seasonal listings. Experienced-only and fresher-welcome mixes, and some that take high school students and some that do not. "Night picker (filled)" closed on hire, "Returns desk" is a draft, "Forklift operator" is paused. |
+| `test-diner` | diner@example.test | Brightside Diner Group (San Jose) | Crew, barista, cashier, driver, line cook and host listings across shifts and pay. 6 live, 4 closed. "Morning barista (filled)" closed itself when Maya was hired. Crew member and Cashier have applicants waiting; Closing host has a booked interview. |
+| `test-metro` | metro@example.test | Metro Fulfillment & Retail (Sunnyvale) | Warehouse, stock, driver, cafe and seasonal listings. Experienced-only and fresher-welcome mixes, and some that take high school students and some that do not. "Night picker (filled)" closed on hire, "Returns desk" is a draft, "Forklift operator" is closed. |
 
 ## Job seekers (open `/worker` after sign-in)
 

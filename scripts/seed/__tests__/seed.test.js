@@ -20,7 +20,7 @@ test('seeds two employers with 10 listings each and five job seekers', async () 
   for (const employer of users.filter(u => u.role === 'employer')) {
     const mine = listings.filter(l => l.employerId === employer.id);
     assert.equal(mine.length, 10);
-    for (const status of ['live', 'paused', 'closed']) assert.ok(mine.some(l => l.status === status), status);
+    for (const status of ['live', 'closed']) assert.ok(mine.some(l => l.status === status), status);
   }
   assert.ok(await verifyPassword(TEST_PASSWORD, users[0].passwordHash));
   assert.equal(summary.applications, applications.length);

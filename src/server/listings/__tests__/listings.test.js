@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAuth } from '../../auth/index.js';
-import { createListings, validateListing } from '../index.js';
+import { createListings, statusOf, validateListing } from '../index.js';
 
 async function startServer(t) {
   const dataDir = await mkdtemp(join(tmpdir(), 'nexthour-listings-'));
@@ -117,4 +117,10 @@ test('validates listings', () => {
   assert.match(validateListing({ ...listing, title: 'x'.repeat(101) }).error, /too long/);
   assert.deepEqual(validateListing({ ...listing, url: '' }).fields.url, '');
   assert.deepEqual(Object.keys(validateListing({ title: 'Cook' }, { partial: true }).fields), ['title']);
+});
+
+test('a listing saved as paused counts as closed, since employers only have a Closed state', () => {
+  assert.equal(statusOf({ status: 'paused' }), 'closed');
+  assert.equal(statusOf({ status: 'live' }), 'live');
+  assert.equal(statusOf({ closed: true }), 'closed');
 });
