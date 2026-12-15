@@ -11,12 +11,12 @@ The layout follows the conventions of Meta's open-source web projects (Docusauru
 ```
 src/
   client/            Browser code, served to the browser as /client/...
-    worker/          Job seeker app: page, scripts, profile builder, applications inbox, first sign-in onboarding (worker-onboarding.js, onboarding.css). The Jobs menu has Saved and Applied views (#discover/saved, #discover/applied); floating nav from shared/app-nav.css
+    worker/          Job seeker app: page, scripts, profile builder, applications inbox, first sign-in onboarding (worker-onboarding.js, onboarding.css). job-views.js and jobs.css draw the Jobs page: sticky filter bar, Top matches row, and a split list and detail view with a match score per job. The Jobs menu has Saved and Applied views (#discover/saved, #discover/applied); floating nav from shared/app-nav.css
     employer/        Employer app: nav extras (employer-nav.css), attention dashboard, Job listings lifecycle views (drafts, live, closed, hired), create listing, candidate pipeline, matching candidates
     landing/         Public home page for job seekers (landing.html, landing.css); its CTAs go to /signup and /login
     auth/            Sign-in and sign-up pages
     shared/          Used by more than one app: ui, account, styles, app-nav.css (floating nav), hiring.css (also the getting-started checklist), dark.css, logo
-  shared/            Logic used by both browser and server (core, job-profile, hiring, onboarding), served as /shared/...
+  shared/            Logic used by both browser and server (core, job-profile, hiring, job-match, onboarding), served as /shared/...
   server/            Node server
     main.js          Entry point (npm start)
     pages.js         Role routing for the app pages

@@ -8,3 +8,10 @@
 .gs-meter{display:flex;align-items:center;gap:var(--sp-3);margin-top:var(--sp-2)}.gs-meter .progress{flex:1}.gs-meter b{font-size:var(--fs-sm);white-space:nowrap}
 .gs-dismiss{background:none;color:var(--text-muted);font-size:var(--fs-2xl);line-height:1;padding:0 var(--sp-1)}
 .gs-foot{margin:var(--sp-3) 0 0;font-size:var(--fs-sm);color:var(--text-muted)}
+/* Compact: the five steps run in a row on wide screens and only the current step shows its hint */
+@media(min-width:900px){
+  .gs-card .check-steps{grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--sp-2)}
+  .gs-card .check-steps li{flex-direction:column;align-items:flex-start;gap:var(--sp-2)}
+  .gs-card .check-steps li:not(.current) small{display:none}
+  .gs-card .check-steps li .outline{align-self:stretch;text-align:center}
+}

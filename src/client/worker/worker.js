@@ -5,6 +5,8 @@ import { defaultSearchRadius, emptyJobProfile, levelFor, nextSection, reach, sco
 import { mountProfileBuilder } from './profile-builder.js';
 import { appliedApplications } from '../../shared/hiring.js';
 import { cardActions, mountHiring, myApplications, savedFrom, setAccount, setListings, stageLabel } from './worker-hiring.js';
+import { matchFor, topMatches } from '../../shared/job-match.js';
+import { jobDetail, jobRow, topMatchesRow } from './job-views.js';
 import { bindOnboarding, checklistHtml, maybeShowWelcome } from './worker-onboarding.js';
 
 // The worker app: dashboard, job search, applications and profile. Every job comes from a listing an
@@ -35,15 +37,6 @@ async function loadPosted() {
   } catch { /* No server (static mode): no listings to show. */ }
 }
 
-function postedCard(job) {
-  const url = safeUrl(job.url);
-  return `<article class="job-card posted">
-      <div class="job-top"><div class="company-logo">${escape(job.employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><div class="company-name">${escape(job.employer)} <span>•</span> Posted on NextHour</div><h3>${escape(job.title)}</h3></div><span class="source-tag posted">✳ &nbsp; Posted by employer, updated ${escape(ageText(daysAgo(job.datePosted, today())))}</span></div>
-      <div class="job-meta"><span>⌖ &nbsp;${escape(job.location)}</span>${job.distanceMiles != null ? `<span>◎ &nbsp;${escape(formatMiles(job.distanceMiles))} away</span>` : ''}${stretchBadge(job)}${job.details ? `<span>◷ &nbsp;${escape(job.details)}</span>` : ''}</div>
-      <div class="job-bottom"><span>Posted by a hiring account on NextHour</span><div>${url ? `<a class="text-link" href="${escape(url)}" target="_blank" rel="noopener noreferrer">Job link ↗</a>` : ''} ${cardActions(job)}</div></div>
-    </article>`;
-}
-
 let shownJobs = [];
 // The Jobs view, taken from the URL (#discover, #discover/saved, #discover/applied) so the left menu, the chips and
 // the back button agree. 'saved' is the existing Interested state; 'applied' is every application past Saved.
@@ -51,13 +44,21 @@ let jobFilter = 'all';
 const VIEWS = { all: '#discover', saved: '#discover/saved', applied: '#discover/applied' };
 const viewFromHash = () => { const [page, view] = location.hash.slice(1).split('/'); return page === 'discover' && view in VIEWS ? view : 'all'; };
 
-// An application whose listing is no longer on the board (a hire closes it), shown from the application itself.
-const appliedCard = app => `<article class="job-card inactive"><div class="job-top"><div class="company-logo">${escape(app.employer.slice(0, 1).toUpperCase())}</div><div class="job-title"><div class="company-name">${escape(app.employer)}</div><h3>${escape(app.title)}</h3></div><span class="source-tag posted">${escape(stageLabel(app.stage))}</span></div>
-  <div class="job-bottom"><span>${app.listingStatus === 'live' ? 'Listing is open' : 'Listing is no longer open'}</span><div><button class="small-primary" data-hire="open" data-app="${escape(app.id)}">View${app.unread ? ` (${app.unread} new)` : ''} →</button></div></div></article>`;
 const EMPTY = {
   saved: ['♡', 'Nothing saved yet', 'Tap Interested on a job to keep it here. Employers can then invite you to apply.'],
   applied: ['✓', 'No applications yet', 'Jobs you apply to show up here with their status, even after the listing closes.']
 };
+// Which job is open in the detail panel (desktop) or sheet (phones). Defaults to the first in the list on desktop.
+let selectedId = null;
+let picked = false; // false: the open job is just the first in the list, and follows the list as it re-sorts
+const wide = window.matchMedia('(min-width: 1000px)');
+const SORTS = { match: 'Best match', near: 'Nearest', new: 'Newest' };
+let sortBy = 'match';
+const rowCtx = { stageLabel, formatMiles, isSaved: id => savedFrom(posted).some(job => job.id === id) };
+const detailCtx = { stageLabel, formatMiles, cardActions, stretchBadge };
+const entryOf = (job, app = null) => ({ id: job ? job.id : `app:${app.id}`, job, app, match: job ? matchFor(job, account, today()) : null });
+let entries = [];
+
 function renderJobs() {
   const location = $('#location').value.trim();
   // Typing a new location filters by its text until the next search looks it up.
@@ -68,23 +69,49 @@ function renderJobs() {
   const saved = savedFrom(posted);
   const applied = appliedApplications(myApplications());
   // A saved job stays in Saved even when it is outside the distance or area typed above.
-  if (jobFilter === 'applied') shownJobs = applied.map(app => posted.find(job => job.id === app.listingId) || { app });
-  else shownJobs = jobFilter === 'saved' ? rankJobs(saved, { origin }) : rankJobs(here, { origin, radiusMiles: selectedRadius() });
+  if (jobFilter === 'applied') entries = applied.map(app => { const job = posted.find(item => item.id === app.listingId); return job ? entryOf(job) : entryOf(null, app); });
+  else entries = (jobFilter === 'saved' ? rankJobs(saved, { origin }) : rankJobs(here, { origin, radiusMiles: selectedRadius() })).map(job => entryOf(job));
+  const matching = entries.some(entry => entry.match);
+  if (jobFilter === 'all' && sortBy === 'match' && matching) entries.sort((a, b) => (a.match.tier === 'nofit') - (b.match.tier === 'nofit') || b.match.score - a.match.score);
+  else if (jobFilter === 'all' && sortBy === 'new') entries.sort((a, b) => (b.job.datePosted || '').localeCompare(a.job.datePosted || ''));
+  shownJobs = entries.map(entry => entry.job || entry.app);
   $('#saved-chip').textContent = `♥ Saved (${saved.length})`;
   $('#applied-chip').textContent = `✓ Applied (${applied.length})`;
   $('#nav-saved').textContent = saved.length;
   $('#nav-applied').textContent = applied.length;
   $('#filter-row').querySelectorAll('[data-filter]').forEach(chip => { const on = chip.dataset.filter === jobFilter; chip.classList.toggle('on', on); chip.setAttribute('aria-pressed', String(on)); });
   document.querySelectorAll('.nav-sublink').forEach(link => link.classList.toggle('active', link.dataset.view === jobFilter));
-  $('#search-panel').hidden = jobFilter !== 'all';
-  $('#jobs-heading').textContent = { all: 'Available opportunities', saved: 'Saved for later', applied: 'Your applications' }[jobFilter];
-  $('#job-count').textContent = `${shownJobs.length} ${shownJobs.length === 1 ? 'job' : 'jobs'}`;
-  $('#jobs-order').textContent = jobFilter === 'applied' ? 'Newest first' : origin ? 'Nearest first' : 'Most recent first';
+  $('#area-fields').hidden = jobFilter !== 'all';
+  $('#sort-field').hidden = jobFilter !== 'all' || !matching;
+  $('#sort').value = sortBy;
+  $('#jobs-heading').textContent = { all: 'Jobs near you', saved: 'Saved for later', applied: 'Your applications' }[jobFilter];
+  $('#job-count').textContent = `${entries.length} ${entries.length === 1 ? 'job' : 'jobs'}`;
   $('#search-status').hidden = !(jobFilter === 'all' && location && searchStatus);
   $('#search-status').textContent = location ? searchStatus : '';
+  $('#top-matches').innerHTML = jobFilter === 'all' ? topMatchesRow(topMatches(entries)) : '';
+  if (!picked || !entries.some(entry => entry.id === selectedId)) { picked = false; selectedId = wide.matches && entries.length ? entries[0].id : null; }
   const [icon, heading, text] = EMPTY[jobFilter] || ['⌕', 'No jobs here yet', location ? 'Try another location or a larger distance.' : 'Employers post new jobs here every day. Enter your location to see the ones near you.'];
-  $('#jobs').innerHTML = shownJobs.length ? shownJobs.map(job => job.app ? appliedCard(job.app) : postedCard(job)).join('')
+  $('#jobs-split').classList.toggle('is-empty', !entries.length);
+  $('#jobs').innerHTML = entries.length ? entries.map(entry => jobRow(entry, entry.id === selectedId, rowCtx)).join('')
     : `<div class="empty-state"><div class="empty-icon">${icon}</div><h3>${heading}</h3><p>${text}</p>${jobFilter === 'all' ? '' : '<a class="outline button-link" href="#discover">Find jobs →</a>'}</div>`;
+  const strong = entries.filter(entry => entry.match && ['great', 'good'].includes(entry.match.tier)).length;
+  $('#home-sub').textContent = jobFilter !== 'all' ? 'Your saved jobs and applications, all in one place.' : `${entries.length} open ${entries.length === 1 ? 'job' : 'jobs'}${origin || !location ? ' near you' : ''}${strong ? `, ${strong} that fit you well` : ''}. Pick one to see why it matches.`;
+  renderDetail();
+}
+
+function renderDetail() {
+  const entry = entries.find(item => item.id === selectedId);
+  $('#job-detail').innerHTML = entry ? jobDetail(entry, detailCtx) : '<div class="jd-empty"><span aria-hidden="true">👈</span><p>Pick a job to see why it matches you and apply.</p></div>';
+  if ($('#job-dialog').open) { if (entry) $('#job-dialog-body').innerHTML = jobDetail(entry, detailCtx); else $('#job-dialog').close(); }
+}
+
+// Picks a job: the detail panel on wide screens, a sheet on phones and tablets.
+function selectJob(id) {
+  selectedId = id;
+  picked = true;
+  document.querySelectorAll('.job-row').forEach(row => { const on = row.dataset.select === id; row.classList.toggle('selected', on); row.setAttribute('aria-pressed', String(on)); });
+  renderDetail();
+  if (!wide.matches) { $('#job-dialog-body').innerHTML = $('#job-detail').innerHTML; if (!$('#job-dialog').open) $('#job-dialog').showModal(); }
 }
 
 // Resolves to { lat, lon, displayName }, or null if the place was not found. Rejects if lookup is unavailable.
@@ -136,7 +163,7 @@ const PAGES = { discover: 'Jobs', inbox: 'Applications', profile: 'My profile' }
 // The top of the Jobs page: a greeting, what needs attention (interviews and new messages), and the profile nudge.
 function renderDashboard() {
   const name = account ? displayName(account) : '';
-  $('#home-greeting').innerHTML = name ? `Hi, <em>${escape(name.split(' ')[0])}.</em> Here’s what’s open.` : 'Find work that <em>works this week.</em>';
+  $('#home-greeting').innerHTML = name ? `Hi, <em>${escape(name.split(' ')[0])}.</em>` : 'Find work that <em>works this week.</em>';
   const waiting = myApplications().filter(app => app.interview || app.unread);
   $('#next-up').innerHTML = waiting.length
     ? `<div class="dash-list next-up">${waiting.slice(0, 3).map(app => `<a class="dash-row" href="#inbox"><div class="job-title"><div class="company-name">${escape(app.employer)}</div><h3>${escape(app.title)}</h3></div><span class="status-tag">${app.unread ? `${app.unread} new ${app.unread === 1 ? 'message' : 'messages'}` : escape(stageLabel(app.stage))}</span></a>`).join('')}</div>`
@@ -197,6 +224,14 @@ document.addEventListener('submit', async event => {
 const profileRadius = account?.jobProfile ? defaultSearchRadius(account.jobProfile, [...$('#radius').options].map(option => Number(option.value) || Infinity)) : undefined;
 if (profileRadius !== undefined) $('#radius').value = Number.isFinite(profileRadius) ? String(profileRadius) : '';
 
+document.addEventListener('click', event => {
+  const pick = event.target.closest('[data-select]');
+  if (pick) { selectJob(pick.dataset.select); return; }
+  // The sheet closes when an action in it hands off to another dialog or page.
+  if ($('#job-dialog').open && (event.target.closest('[data-hire], #job-dialog a[href^="#"]') || event.target.closest('[data-sheet="close"]'))) $('#job-dialog').close();
+});
+$('#sort').addEventListener('change', () => { sortBy = $('#sort').value; renderJobs(); });
+wide.addEventListener('change', () => { selectedId = null; picked = false; renderJobs(); });
 $('#filter-row').addEventListener('click', event => {
   const chip = event.target.closest('[data-filter]');
   if (!chip) return;
