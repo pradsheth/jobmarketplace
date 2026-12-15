@@ -7,7 +7,7 @@ import { profileCompleteness } from './profile-summary.js';
 
 // The checklist groups the profile sections into a few steps a person can finish in a minute or two each.
 const GROUPS = [
-  { id: 'basics', title: 'Add your name, phone and area', hint: 'So employers can text you an interview time and see how far you are.', sections: ['basics', 'location'] },
+  { id: 'basics', title: 'Add your name, phone and area', hint: 'So employers know who you are and how far away you live. Messages stay in NextHour.', sections: ['basics', 'location'] },
   { id: 'availability', title: 'Say when you can work', hint: 'Employers match you to shifts that fit. This is the biggest part of your match.', sections: ['availability'] },
   { id: 'fit', title: 'Pick your roles and experience', hint: 'First job or seasoned, you get matched to the right openings.', sections: ['eligibility', 'roles', 'experience'] }
 ];
@@ -25,7 +25,7 @@ export function onboardingState(jobProfile, profile, applications = []) {
       id: group.id, title: group.title, hint: group.hint,
       done: group.sections.every(id => SECTIONS.find(section => section.id === id).done(p, account))
     })),
-    { id: 'job', title: 'Save a job or apply to one', hint: 'Tap Interested on a job you like. Employers can then invite you.', done: applications.length > 0 }
+    { id: 'job', title: 'Save a job or apply to one', hint: 'Tap Save on a job you like. Employers see you are interested and can invite you.', done: applications.length > 0 }
   ];
   const done = steps.filter(step => step.done).length;
   const { percent, ready } = profileCompleteness(p, account);

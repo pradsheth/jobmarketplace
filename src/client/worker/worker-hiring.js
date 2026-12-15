@@ -56,7 +56,7 @@ export async function load() {
 export function cardActions(listing) {
   const app = byListing(listing.id);
   const id = escape(listing.id);
-  if (!app) return `<button class="outline" data-hire="interest" data-id="${id}">♡ Interested</button> <button class="small-primary" data-hire="apply" data-id="${id}">Apply →</button>`;
+  if (!app) return `<button class="outline" data-hire="interest" data-id="${id}">♡ Save</button> <button class="small-primary" data-hire="apply" data-id="${id}">Apply →</button>`;
   if (['interested', 'invited'].includes(app.stage)) return `${app.stage === 'interested' ? `<button class="outline saved-toggle" data-hire="unsave" data-id="${id}" aria-pressed="true" title="Remove from Saved">♥ Saved</button>` : '<span class="status-tag">Invited</span>'} <button class="small-primary" data-hire="apply" data-id="${id}">Apply →</button>`;
   return `<span class="status-tag">${escape(STAGE[app.stage][0])}</span> <button class="small-primary" data-hire="open" data-app="${escape(app.id)}">View${app.unread ? ` (${app.unread} new)` : ''} →</button>`;
 }
@@ -67,11 +67,11 @@ function renderInbox() {
   if (badge) { badge.hidden = !unread; badge.textContent = unread; }
   // Applications are the jobs you have applied to; saved and invited jobs stay in Saved until you apply.
   const sent = appliedApplications(applications);
-  $('#inbox').innerHTML = `<div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>HIRING ON NEXTHOUR</div><h1>Your <em>applications.</em></h1><p>Employers write to you here, and you can book interviews. Nobody shares a phone number.</p></div>` +
+  $('#inbox').innerHTML = `<div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>EVERY JOB YOU APPLIED TO</div><h1>Your <em>applications.</em></h1><p>See where each application stands, read messages from employers and book interviews, all in this one place. Nobody shares a phone number.</p></div>` +
     (sent.length ? `<div class="jobs">${sent.map(app => `<article class="job-card ${app.listingStatus === 'live' ? '' : 'inactive'}"><div class="job-top"><div class="job-title"><div class="company-name">${escape(app.employer)}</div><h3>${escape(app.title)}</h3></div><span class="source-tag ${STAGE[app.stage][1]}">${escape(STAGE[app.stage][0])}</span></div>
       ${app.interview ? `<div class="job-meta"><span>🗓️ Interview ${escape(slotText(app.interview.slot))}</span></div>` : ''}
       ${app.lastMessage ? `<div class="verification"><strong>${app.lastMessage.from === 'employer' ? 'From the employer' : 'You wrote'}</strong><span>${escape(app.lastMessage.text.slice(0, 160))}</span></div>` : ''}
-      <div class="job-bottom"><span>${app.listingStatus === 'live' ? 'Listing is open' : 'Listing is no longer open'}</span><div><button class="small-primary" data-hire="open" data-app="${escape(app.id)}">${app.unread ? `Open (${app.unread} new)` : 'Open'} →</button></div></div></article>`).join('')}</div>`
+      <div class="job-bottom"><span>${app.listingStatus === 'live' ? 'Listing is open' : 'Listing is no longer open'}</span><div><button class="small-primary" data-hire="open" data-app="${escape(app.id)}">${app.unread ? `Read ${app.unread === 1 ? 'new message' : app.unread + ' new messages'}` : 'View application'} →</button></div></div></article>`).join('')}</div>`
       : '<div class="empty-state"><div class="empty-icon">✉</div><h3>No applications yet</h3><p>Apply to a job and it shows up here with its status. You hear back here too.</p><a class="outline button-link" href="#discover">Find jobs →</a> <a class="outline button-link" href="#saved">See saved jobs</a></div>');
 }
 

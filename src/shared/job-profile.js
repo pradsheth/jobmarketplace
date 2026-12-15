@@ -132,7 +132,7 @@ export function validateJobProfile(input = {}) {
 // needed for one-tap apply. `account` is the worker's account profile (name, phone, location).
 const has = value => typeof value === 'string' && value.trim() !== '';
 export const SECTIONS = [
-  { id: 'basics', label: 'Basics', weight: 10, required: true, emoji: '👋', title: 'What should we call you?', tip: 'Add your name and a phone number so managers can text you an interview time.', done: (p, a = {}) => has(a.fullName) && has(a.phone) },
+  { id: 'basics', label: 'Basics', weight: 10, required: true, emoji: '👋', title: 'What should we call you?', tip: 'Add your name and a phone number so managers can confirm your interview time.', done: (p, a = {}) => has(a.fullName) && has(a.phone) },
   { id: 'location', label: 'Distance', weight: 10, required: true, emoji: '📍', title: 'How far will you go?', tip: 'Say how far you will go. Open to longer trips? You see more jobs and employers can reach you.', done: (p, a = {}) => has(a.location) && p.near != null },
   { id: 'availability', label: 'Availability', weight: 20, required: true, emoji: '🗓️', title: 'When can you work?', tip: 'Managers can book you without back-and-forth. Usually the biggest time saver.', done: p => p.availability.length >= 3 && has(p.hoursPerWeek) },
   { id: 'eligibility', label: 'Eligibility', weight: 10, required: true, emoji: '✅', title: 'Quick checks', tip: 'Answer once and skip these questions on every application.', done: p => has(p.age) && has(p.workAuth) },
