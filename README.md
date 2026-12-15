@@ -11,12 +11,12 @@ The layout follows the conventions of Meta's open-source web projects (Docusauru
 ```
 src/
   client/            Browser code, served to the browser as /client/...
-    worker/          Job seeker app: page, scripts, profile builder, applications inbox, first sign-in onboarding (worker-onboarding.js, onboarding.css). job-views.js and jobs.css draw the Jobs page: sticky filter bar, Top matches row, and a split list and detail view with a match score per job. The Jobs menu has Saved and Applied views (#discover/saved, #discover/applied); floating nav from shared/app-nav.css
+    worker/          Job seeker app: page, scripts, profile builder, applications inbox, first sign-in onboarding (worker-onboarding.js, onboarding.css). quick-match.js (card stack with swipe, save, skip and one-tap apply; choice between Quick match and See all matches is remembered) and an activity feed. job-views.js and jobs.css draw the Jobs page: sticky filter bar, Top matches row, and a split list and detail view with a match score per job. The Jobs menu has Saved and Applied views (#discover/saved, #discover/applied); floating nav from shared/app-nav.css
     employer/        Employer app: nav extras (employer-nav.css), attention dashboard, Job listings lifecycle views (drafts, live, closed, hired), create listing, candidate pipeline, matching candidates
     landing/         Public home page for job seekers (landing.html, landing.css); its CTAs go to /signup and /login
     auth/            Sign-in and sign-up pages
     shared/          Used by more than one app: ui, account, styles, app-nav.css (floating nav), hiring.css (also the getting-started checklist), dark.css, logo
-  shared/            Logic used by both browser and server (core, job-profile, hiring, job-match, onboarding), served as /shared/...
+  shared/            Logic used by both browser and server (core, job-profile, hiring, job-match, activity, onboarding), served as /shared/...
   server/            Node server
     main.js          Entry point (npm start)
     pages.js         Role routing for the app pages
@@ -33,6 +33,11 @@ Each folder's tests live in its `__tests__/` folder and run with `npm test`. Pag
 ## Job seeker first sign-in
 
 A new job seeker sees a three-step welcome once (how instant matching works, why a complete profile matters, how long it takes), then a **Get started** card on Jobs with a profile-completeness meter and five steps. Employers only see job seekers whose required profile sections are done, so the card stays until that is true or the job seeker hides it. The welcome never shows for a job seeker whose profile is already complete. What "complete" means lives in `src/shared/job-profile.js`; `src/shared/onboarding.js` groups it into the checklist. Hiding and the one-time welcome are remembered per account in the browser (`nexthour.onboarding.<id>` in localStorage). To see it again, sign up a new job seeker or clear that key.
+
+## Job seeker Jobs page extras
+
+- **Quick match**: a stack of the best-fitting jobs. Save, skip or apply with one tap, or drag the card right to save and left to skip (arrow keys work too). **See all matches** switches to the list; the choice is kept in the browser (`nexthour.jobsMode`). Skipped jobs are kept per account (`nexthour.skipped.<id>`) and can be shown again.
+- **Latest for you**: interview reminders, new messages, invitations, new matches since yesterday and hires, built from the job seeker's applications and match scores (`src/shared/activity.js`). Items that would need backend support, such as "an employer viewed your profile", are not shown.
 
 ## Run
 
