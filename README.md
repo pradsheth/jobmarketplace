@@ -77,6 +77,10 @@ Post a listing opens with the quickest ways first: **bring in positions from you
 - `scripts/e2e/create-listing.mjs` clicks through this flow in a real browser (desktop or phone) and fails on scroll jumps, lost focus or lost typing; it needs `playwright-core` and Chrome, so it is not part of `npm test`.
 - Shift group chips show when they are on. Missing title, location or contact is shown next to its field.
 
+## Edit pattern (every page)
+
+Saved information is shown read-only with a **✎ Edit** button. Fields open, with **Cancel** and **Save changes**, only after Edit is pressed; Save changes stays off until something changed, Cancel (or Escape) with unsaved changes asks "Discard your changes?", and saving returns to the read-only view. The Business profile (`src/client/shared/account.js`, `account.css`) and the job seeker profile cards follow it; new forms should too.
+
 ## Run
 
 With Node.js 18 or newer, run `npm start` and open <http://localhost:3000>. Run the tests with `npm test`. No npm packages are required.

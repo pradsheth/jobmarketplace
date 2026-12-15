@@ -40,15 +40,19 @@ export async function loadAccount(expectedRole) {
 
 export const displayName = user => user.role === 'employer' ? user.profile.businessName : user.profile.fullName;
 
-export function renderAccountPage(user, { heading = true } = {}) {
+// Saved details are shown read-only with an Edit button. Fields open, with Cancel and Save changes, only after Edit is
+// pressed, and Save changes stays off until something actually changed. Same pattern as the job seeker profile cards.
+export function renderAccountPage(user, { heading = true, editing = false } = {}) {
   const employer = user.role === 'employer';
   const head = `<div class="page-heading"><div class="eyebrow"><span>✳</span> ${employer ? 'YOUR BUSINESS' : 'YOUR PROFILE'}</div><h1>${employer ? `Business <em>profile.</em>` : `My <em>profile.</em>`}</h1><p>${employer ? 'Keep your business details current so job seekers know who they are talking to.' : 'Your details fill in application drafts for you.'}</p></div>${employer ? '<div class="banner accent"><span>✎</span><div><b>Your story is on its own page</b><small>Your headline, a note from you, photos and perks. This is what makes people want to work for you.</small></div><a class="small-primary" href="#story">Open Our story</a></div>' : ''}`;
-  return `${heading ? head : ''}
-    <form id="profile-form" class="job-card account-form" novalidate>
-      <div class="content-heading compact"><div><div class="eyebrow muted">${employer ? 'BUSINESS PROFILE' : 'JOB SEEKER PROFILE'}</div><h2>${employer ? 'Business details' : 'Your details'}</h2><p>Signed in as ${escape(user.username || user.email)}${user.google ? ' with Google' : ''} · ${escape(user.email)}</p></div></div>
-      <div class="form-grid">${profileInputs(user.fields, user.profile)}</div>
-      <div class="dialog-actions"><button type="button" class="outline" id="sign-out">Sign out</button><button class="primary" type="submit">Save changes →</button></div>
-    </form>`;
+  const title = employer ? 'Business details' : 'Your details';
+  const top = `<div class="content-heading compact"><div><div class="eyebrow muted">${employer ? 'BUSINESS PROFILE' : 'JOB SEEKER PROFILE'}</div><h2>${title}</h2></div>${editing ? '' : `<button type="button" class="outline edit-button" data-profile-edit aria-label="Edit ${title.toLowerCase()}"><span aria-hidden="true">✎</span> Edit</button>`}</div>`;
+  const details = editing
+    ? `<form id="profile-form" class="account-form" novalidate><div class="form-grid">${profileInputs(user.fields, user.profile)}</div>
+        <div class="dialog-actions"><button type="button" class="outline" data-profile-cancel>Cancel</button><button class="primary" type="submit" id="profile-save" disabled>Save changes</button></div></form>`
+    : `<dl class="acct-facts">${user.fields.map(([key, label]) => { const value = String(user.profile[key] || '').trim(); return `<div><dt>${escape(label)}</dt><dd>${value ? escape(value) : '<span class="acct-empty">Not added yet</span>'}</dd></div>`; }).join('')}</dl>`;
+  const account = `<section class="job-card acct-card"><div class="content-heading compact"><div><h2>Account</h2><p>Signed in as ${escape(user.username || user.email)}${user.google ? ' with Google' : ''} · ${escape(user.email)}</p></div><button type="button" class="outline" id="sign-out">Sign out</button></div></section>`;
+  return `${heading ? head : ''}<section class="job-card acct-card${editing ? ' editing' : ''}">${top}${details}</section>${account}`;
 }
 
 export async function saveProfile(form) {

@@ -1,0 +1,12 @@
+/* Account page (Business profile): read-only details with an Edit button, then the same card with fields while editing. */
+.acct-card{display:grid;gap:var(--sp-4);margin-top:var(--sp-4)}
+.acct-card .content-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--sp-3);margin:0}
+.acct-card .content-heading h2,.acct-card .content-heading p{margin:0}
+.acct-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-4) var(--sp-5);margin:0}
+.acct-facts dt{font-size:var(--fs-xs);font-weight:var(--fw-semibold);letter-spacing:var(--ls-caps);text-transform:uppercase;color:var(--text-muted)}
+.acct-facts dd{margin:var(--sp-1) 0 0;overflow-wrap:anywhere}
+.acct-empty{color:var(--text-muted)}
+.edit-button{white-space:nowrap}
+.acct-card .dialog-actions{display:flex;justify-content:flex-end;gap:var(--sp-3)}
+.acct-card .primary:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:600px){.acct-facts{grid-template-columns:1fr}.acct-card .dialog-actions>*{flex:1}}
