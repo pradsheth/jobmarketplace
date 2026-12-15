@@ -116,8 +116,8 @@ export function draftStory(notes, business = {}, site = '') {
   const personal = mine.filter(item => /\b(i|i'm|i've|my)\b/i.test(item) && !/^\s*(we|our)\b/i.test(item));
   const rest = mine.filter(item => !personal.includes(item));
   const intro = place ? sentence(`${name === 'We' ? "We're" : `${name} is`} a ${place}${age ? `, here ${age}` : ''}`) : '';
-  const says = rest[0] && /^(we're|we are|we run|we own|we've)\b/i.test(rest[0]); // the owner already introduced the place
-  const about = [says ? '' : intro, ...rest.map(sentence), !rest.length && siteText ? sentence(siteText.split(/(?<=[.!?])\s/)[0].slice(0, 220)) : ''].filter(Boolean).join(' ').slice(0, LIMITS.about);
+  // If the owner wrote about the place themselves, their words are the about text. We only add an introduction when they wrote none.
+  const about = [rest.length ? '' : intro, ...rest.map(sentence), !rest.length && siteText ? sentence(siteText.split(/(?<=[.!?])\s/)[0].slice(0, 220)) : ''].filter(Boolean).join(' ').slice(0, LIMITS.about);
   const ownerNote = personal.map(sentence).join(' ').slice(0, LIMITS.ownerNote);
 
   const workBits = [];

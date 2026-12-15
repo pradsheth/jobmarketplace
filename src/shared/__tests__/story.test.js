@@ -11,7 +11,8 @@ test('the draft only restates what the owner said', () => {
   assert.deepEqual(draft.perks.sort(), ['Flexible shifts', 'Free staff meals', 'We train you']);
   assert.deepEqual(draft.vibes.sort(), ['Family-run', 'Fast-paced', 'Friendly regulars', 'Small close team']);
   assert.match(draft.about, /^We're a family-run bagel shop\./, 'the owner’s own introduction is kept, not repeated');
-  assert.equal(draftStory('Our bagels are hand-rolled.', business).about.startsWith('Main Street Bagels is a'), true);
+  assert.equal(draftStory('Our bagels are hand-rolled.', business).about, 'Our bagels are hand-rolled.', 'the owner’s words are used as written');
+  assert.match(draftStory('My parents opened it in 1987.', business).about, /^Main Street Bagels is a .*bagel shop in San Jose/, 'an introduction is added only when the owner wrote no about text');
   assert.match(draft.ownerNote, /My parents opened it in 1987 and I took over\./);
   assert.doesNotMatch(draft.about, /My parents/, 'first-person lines go to the owner note, not the about text');
   assert.equal(draft.ownerName, 'Dana Lee');
@@ -50,4 +51,13 @@ test('story steps and hasStory', () => {
   const story = { ...emptyStory(), tagline: 'Hi', perks: ['Tips'], photoCount: 2 };
   assert.equal(hasStory(story), true);
   assert.deepEqual(storySteps(story).filter(step => step.done).map(step => step.key), ['tagline', 'perks', 'photos']);
+});
+
+test('the about text never says the same thing twice', () => {
+  const inputs = [NOTES, "Main Street Bagels is a family-run bagel shop. We bake daily.", "We run a family diner on Lincoln Ave. My dad opened it in 1990.", 'Family bakery since 1975. We train you.'];
+  for (const input of inputs) {
+    const sentences = draftStory(input, business).about.split(/(?<=[.!?])\s+/).map(item => item.toLowerCase());
+    assert.equal(new Set(sentences).size, sentences.length, input);
+    assert.equal(draftStory(input, business).about.split(/family-run bagel shop/i).length <= 2, true, `intro repeated for: ${input}`);
+  }
 });
