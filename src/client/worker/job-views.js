@@ -41,6 +41,7 @@ export function jobDetail(entry, ctx) {
   return `<div class="jd"><div class="jd-head"><span class="jr-logo lg" aria-hidden="true">${initial(job.employer)}</span><div><div class="company-name">${escape(job.employer)} <span>•</span> Posted on NextHour</div><h2>${escape(job.title)}</h2></div></div>
     <div class="jd-tags"><span>⌖ ${escape(job.location)}</span>${job.distanceMiles != null ? `<span>◎ ${escape(ctx.formatMiles(job.distanceMiles))} away</span>` : ''}${job.details ? `<span>◷ ${escape(job.details)}</span>` : ''}${ctx.stretchBadge(job)}</div>
     ${why}
+    ${ctx.storyCard ? ctx.storyCard(job) : ''}
     <div class="jd-actions">${url ? `<a class="text-link" href="${escape(url)}" target="_blank" rel="noopener noreferrer">Job link ↗</a>` : ''}${ctx.cardActions(job)}</div></div>`;
 }
 

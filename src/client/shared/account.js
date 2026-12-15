@@ -42,7 +42,7 @@ export const displayName = user => user.role === 'employer' ? user.profile.busin
 
 export function renderAccountPage(user, { heading = true } = {}) {
   const employer = user.role === 'employer';
-  const head = `<div class="page-heading"><div class="eyebrow"><span>✳</span> ${employer ? 'YOUR BUSINESS' : 'YOUR PROFILE'}</div><h1>${employer ? `Business <em>profile.</em>` : `My <em>profile.</em>`}</h1><p>${employer ? 'Keep your business details current so job seekers know who they are talking to.' : 'Your details fill in application drafts for you.'}</p></div>`;
+  const head = `<div class="page-heading"><div class="eyebrow"><span>✳</span> ${employer ? 'YOUR BUSINESS' : 'YOUR PROFILE'}</div><h1>${employer ? `Business <em>profile.</em>` : `My <em>profile.</em>`}</h1><p>${employer ? 'Keep your business details current so job seekers know who they are talking to.' : 'Your details fill in application drafts for you.'}</p></div>${employer ? '<div class="banner accent"><span>✎</span><div><b>Your story is on its own page</b><small>Your headline, a note from you, photos and perks. This is what makes people want to work for you.</small></div><a class="small-primary" href="#story">Open Our story</a></div>' : ''}`;
   return `${heading ? head : ''}
     <form id="profile-form" class="job-card account-form" novalidate>
       <div class="content-heading compact"><div><div class="eyebrow muted">${employer ? 'BUSINESS PROFILE' : 'JOB SEEKER PROFILE'}</div><h2>${employer ? 'Business details' : 'Your details'}</h2><p>Signed in as ${escape(user.username || user.email)}${user.google ? ' with Google' : ''} · ${escape(user.email)}</p></div></div>

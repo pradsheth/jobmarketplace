@@ -74,14 +74,14 @@ export function createAuth({ dataDir, env = process.env, fetchImpl = fetch, log 
     res.end();
   };
 
-  async function readJson(req) {
+  async function readJson(req, { limit = 20000 } = {}) {
     if (!String(req.headers['content-type'] || '').startsWith('application/json')) throw new HttpError(415, 'Send JSON.');
     const origin = req.headers.origin;
     if (origin && origin !== appUrl && origin !== `http://${req.headers.host}` && origin !== `https://${req.headers.host}`) throw new HttpError(403, 'Cross-site request blocked.');
     let body = '';
     for await (const chunk of req) {
       body += chunk;
-      if (body.length > 20000) throw new HttpError(413, 'Request too large.');
+      if (body.length > limit) throw new HttpError(413, 'Request too large.');
     }
     try { return JSON.parse(body || '{}'); } catch { throw new HttpError(400, 'Invalid JSON.'); }
   }

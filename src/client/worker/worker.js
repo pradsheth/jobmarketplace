@@ -1,6 +1,6 @@
 import { ageText, daysAgo, rankJobs, safeUrl } from '../../shared/core.js';
 import { displayName, loadAccount, signOut } from '../shared/account.js';
-import { $, escape, showPage, today } from '../shared/ui.js';
+import { $, escape, showPage, toast, today } from '../shared/ui.js';
 import { defaultSearchRadius, reach } from '../../shared/job-profile.js';
 import { profileCompleteness } from '../../shared/profile-summary.js';
 import { mountProfilePage } from './profile-page.js';
@@ -10,6 +10,8 @@ import { activityFeed } from '../../shared/activity.js';
 import { bindSwipe, quickHtml, quickQueue, resetSkipped, skip, skippedIds } from './quick-match.js';
 import { matchFor, topMatches } from '../../shared/job-match.js';
 import { jobDetail, jobRow, topMatchesRow } from './job-views.js';
+import { storyCard, storyPage } from '../shared/story-view.js';
+import { hasStory } from '../../shared/story.js';
 import { bindOnboarding, checklistHtml, maybeShowWelcome } from './worker-onboarding.js';
 
 // The worker app: dashboard, job search, applications and profile. Every job comes from a listing an
@@ -33,12 +35,29 @@ async function loadPosted() {
     if (!response.ok) return;
     posted = (await response.json()).listings.map(item => ({
       source: 'employer_posted', id: item.id, title: item.title, employer: item.employer, location: item.location, details: item.details,
-      url: item.url, contact: item.contact, lat: item.lat, lon: item.lon, datePosted: item.updatedAt.slice(0, 10), hiring: item.hiring, openings: item.openings
+      employerKey: item.employerKey, url: item.url, contact: item.contact, lat: item.lat, lon: item.lon, datePosted: item.updatedAt.slice(0, 10), hiring: item.hiring, openings: item.openings
     }));
     setListings(posted);
     renderJobs();
+    loadStories();
   } catch { /* No server (static mode): no listings to show. */ }
 }
+
+// Employer stories (headline, note from the owner, perks), keyed by employer id, for the employers on the board.
+let stories = {};
+async function loadStories() {
+  const ids = [...new Set(posted.map(job => job.employerKey).filter(Boolean))].filter(id => !(id in stories));
+  if (!ids.length) return;
+  try {
+    const response = await fetch(`/api/employers/stories?ids=${ids.join(',')}`);
+    if (!response.ok) return;
+    Object.assign(stories, (await response.json()).stories);
+    renderJobs();
+  } catch { /* The jobs work without stories. */ }
+}
+const photoSrc = id => index => `/api/employers/${id}/photos/${index}`;
+const storyOf = job => stories[job.employerKey];
+const storyCtx = job => ({ photoSrc: photoSrc(job.employerKey), pageHref: `#employer/${job.employerKey}` });
 
 let shownJobs = [];
 // The Jobs view, taken from the URL (#discover, #discover/saved, #discover/applied) so the left menu, the chips and
@@ -62,7 +81,7 @@ const MODE_KEY = 'nexthour.jobsMode';
 let mode = (() => { try { return localStorage.getItem(MODE_KEY) === 'list' ? 'list' : 'quick'; } catch { return 'quick'; } })();
 const hasApplication = id => myApplications().some(app => app.listingId === id);
 const rowCtx = { stageLabel, formatMiles, isSaved: id => savedFrom(posted).some(job => job.id === id) };
-const detailCtx = { stageLabel, formatMiles, cardActions, stretchBadge };
+const detailCtx = { stageLabel, formatMiles, cardActions, stretchBadge, storyCard: job => storyOf(job) ? storyCard(storyOf(job), { businessName: job.employer }, storyCtx(job)) : '' };
 const entryOf = (job, app = null) => ({ id: job ? job.id : `app:${app.id}`, job, app, match: job ? matchFor(job, account, today()) : null });
 let entries = [];
 
@@ -103,7 +122,7 @@ function renderJobs() {
   $('#jobs-split').hidden = quick;
   $('#sort-field').hidden = $('#sort-field').hidden || quick;
   $('#top-matches').innerHTML = jobFilter === 'all' && !quick ? topMatchesRow(topMatches(entries)) : '';
-  if (quick) $('#quick-match').innerHTML = quickHtml(quickQueue(entries, account, hasApplication), { formatMiles, skipped: skippedIds(account).size > 0 });
+  if (quick) $('#quick-match').innerHTML = quickHtml(quickQueue(entries, account, hasApplication), { formatMiles, skipped: skippedIds(account).size > 0, taglineOf: job => storyOf(job)?.tagline });
   if (!picked || !entries.some(entry => entry.id === selectedId)) { picked = false; selectedId = wide.matches && entries.length ? entries[0].id : null; }
   const [icon, heading, text] = EMPTY[jobFilter] || ['⌕', 'No jobs here yet', location ? 'Try another location or a larger distance.' : 'Employers post new jobs here every day. Enter your location to see the ones near you.'];
   $('#jobs-split').classList.toggle('is-empty', !entries.length);
@@ -174,7 +193,7 @@ function search() {
   loadPosted();
 }
 
-const PAGES = { discover: 'Jobs', inbox: 'Applications', profile: 'My profile' };
+const PAGES = { discover: 'Jobs', inbox: 'Applications', profile: 'My profile', employer: 'Employer' };
 
 // The top of the Jobs page: a greeting, what needs attention (interviews and new messages), and the profile nudge.
 function renderDashboard() {
@@ -217,10 +236,38 @@ function render() {
   renderJobs();
 }
 
+// The employer's own page: photos, their story, and the jobs they have open. `#employer/<id>`.
+const employerPages = {};
+async function renderEmployerPage(id) {
+  const root = $('#employer');
+  root.innerHTML = '<a class="text-link st-back" href="#discover">← Back to jobs</a><p class="st-empty">Loading…</p>';
+  try {
+    employerPages[id] ||= await fetch(`/api/employers/${encodeURIComponent(id)}/story`).then(async response => { if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Could not load this employer.'); return response.json(); });
+    if (location.hash !== `#employer/${id}`) return;
+    const { employer, story } = employerPages[id];
+    const jobs = posted.filter(job => job.employerKey === id);
+    root.innerHTML = `<a class="text-link st-back" href="#discover">← Back to jobs</a>${storyPage(story, employer, { photoSrc: photoSrc(id), jobs })}${hasStory(story) ? '' : '<p class="st-empty">This employer has not shared their story yet.</p>'}`;
+  } catch (error) {
+    root.innerHTML = `<a class="text-link st-back" href="#discover">← Back to jobs</a><div class="empty-state"><div class="empty-icon">⌕</div><h3>${escape(error.message)}</h3><a class="outline button-link" href="#discover">Find jobs →</a></div>`;
+  }
+  window.scrollTo(0, 0);
+}
+
+// From an employer's page, opens one of their jobs on the Jobs page.
+function openJob(id) {
+  location.hash = '#discover';
+  jobFilter = 'all';
+  renderJobs();
+  if (entries.some(entry => entry.id === id)) { selectJob(id); document.querySelector('.job-row.selected')?.scrollIntoView({ block: 'center' }); }
+  else toast('That job is outside your current search. Try a larger distance.');
+}
+
 function navigate() {
+  const [page, employerId] = location.hash.slice(1).split('/');
+  if (page === 'employer' && employerId) { showPage(PAGES, 'employer', 'discover'); renderEmployerPage(decodeURIComponent(employerId)); return; }
   const view = viewFromHash();
   if (view !== jobFilter) { jobFilter = view; renderJobs(); }
-  showPage(PAGES, location.hash.slice(1).split('/')[0]);
+  showPage(PAGES, page);
 }
 
 document.addEventListener('click', event => {
@@ -236,6 +283,8 @@ document.addEventListener('click', event => {
   if (quick === 'reset') { resetSkipped(account); renderJobs(); return; }
   const modeButton = event.target.closest('[data-mode]');
   if (modeButton) { mode = modeButton.dataset.mode; try { localStorage.setItem(MODE_KEY, mode); } catch { /* Not remembered. */ } renderJobs(); return; }
+  const open = event.target.closest('[data-open-job]');
+  if (open) { openJob(open.dataset.openJob); return; }
   const pick = event.target.closest('[data-select]');
   if (pick) { selectJob(pick.dataset.select); return; }
   // The sheet closes when an action in it hands off to another dialog or page.

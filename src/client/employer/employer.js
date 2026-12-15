@@ -5,11 +5,13 @@ import { api, attempt, slotText } from './employer-kit.js';
 import { mountCreate, unmountCreate } from './employer-create.js';
 import { mountPipeline, openCandidate } from './employer-pipeline.js';
 import { mountMatches } from './employer-matches.js';
+import { mountStory, unmountStory } from './employer-story.js';
+import { hasStory } from '../../shared/story.js';
 
 // The employer app: hiring dashboard, the business's listings, the ranked pipeline for each, messages and the profile.
 // Workers have their own app (worker.js); the server never serves this page to them.
 let account = await loadAccount('employer');
-const PAGES = { dashboard: 'Dashboard', listings: 'Job listings', messages: 'Messages', profile: 'Business profile', new: 'Post a listing', listing: 'Hiring pipeline', matches: 'Matching candidates' };
+const PAGES = { dashboard: 'Dashboard', listings: 'Job listings', messages: 'Messages', story: 'Our story', profile: 'Business profile', new: 'Post a listing', listing: 'Hiring pipeline', matches: 'Matching candidates' };
 // Live listings within this many days of being hidden are flagged on the dashboard.
 const EXPIRING_DAYS = 7;
 const HIDE_BANNER_KEY = 'nexthour-hide-careers-banner';
@@ -18,6 +20,8 @@ let myListings = [];
 let summary = { listings: {}, unread: 0, interviews: [], bestMatches: [] };
 let conversations = [];
 let loaded = false;
+// Whether the business has written its story yet (null until known); the dashboard nudges until it has.
+let hasWrittenStory = null;
 
 const age = item => daysAgo(item.updatedAt.slice(0, 10), today());
 // 'live' listings that were not confirmed for 30 days are hidden from workers until confirmed again.
@@ -33,6 +37,7 @@ async function loadAll() {
     myListings = mine.listings;
     summary = sum;
     conversations = chats.conversations;
+    hasWrittenStory = hasStory((await api('GET', '/api/story')).story);
   } catch (error) { toast(error.message); }
   loaded = true;
   render();
@@ -96,10 +101,11 @@ function renderDashboard() {
   const link = (href, count, label) => `<a href="${href}"><b>${count}</b> ${label}</a>`;
   const checklist = onboarding ? renderChecklist(steps) : '';
   const board = anyAction || !onboarding ? `<div class="act-grid">${cards.map(actionCard).join('')}</div>` : '';
+  const storyNudge = loaded && hasWrittenStory === false ? '<div class="banner accent story-nudge"><span>✎</span><div><b>Tell job seekers your story</b><small>Say a few lines or answer four questions and we write the first draft. Job seekers read it before they apply.</small></div><a class="small-primary" href="#story">Write it in 2 minutes</a></div>' : '';
   const confirm = expiring.length ? `<div class="banner"><span>◷</span><div><b>${plural(expiring.length, 'listing needs', 'listings need')} confirming</b><small>${titles(expiring)}. Job seekers stop seeing a listing that has not been confirmed for ${MAX_SAVED_AGE_DAYS} days.</small></div><a class="small-primary" href="#listings/live">Confirm</a></div>` : '';
 
   $('#dashboard').innerHTML = `<div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>YOUR HIRING DASHBOARD</div><h1>${name ? `${escape(name)} <em>hiring.</em>` : 'Your <em>hiring.</em>'}</h1><p>${onboarding && !anyAction ? 'Welcome. Here is how to make your first hire.' : anyAction ? 'Your next steps, most urgent first.' : 'You are all caught up.'}</p></div>
-    ${!loaded ? '<div class="card"><p>Loading…</p></div>' : `${confirm}${anyAction ? board + checklist : checklist + board}
+    ${!loaded ? '<div class="card"><p>Loading…</p></div>' : `${confirm}${storyNudge}${anyAction ? board + checklist : checklist + board}
     ${myListings.length ? `<div class="mini-summary">${link('#listings/live', live.length, 'live')}${drafts.length ? link('#listings/drafts', drafts.length, `draft${drafts.length === 1 ? '' : 's'}`) : ''}${closed.length ? link('#listings/closed', closed.length, 'closed') : ''}${hiredListings.length ? link('#listings/hired', hiredListings.length, 'hired') : ''}</div>` : ''}`}`;
 }
 
@@ -208,6 +214,7 @@ async function route() {
   const needsData = ['listing', 'matches', 'edit'].includes(name) || (name === 'new' && first);
   if (needsData && !loaded) { showPage(PAGES, 'dashboard'); return; }
   unmountCreate();
+  if (name !== 'story') unmountStory();
   if (name === 'listings') { const view = VIEW_ALIAS[first] || first; const next = view in VIEWS ? view : 'live'; if (next !== listingsView) listingsShown = PAGE_SIZE; listingsView = next; }
   if (name === 'new') {
     showPage(PAGES, 'new', 'listings');
@@ -232,6 +239,10 @@ async function route() {
     if (routedKey !== `listing/${first}`) await mountPipeline($('#listing'), { listing: () => byId(first), matchCount: () => countsOf(byId(first)).matches, isLive: () => lifecycleOf(byId(first)) === 'live', account, reload: loadAll, refreshSummary, edit: listing => { location.hash = `#edit/${listing.id}`; } });
     if (second) await openCandidate(second);
     routedKey = `listing/${first}`;
+    return;
+  } else if (name === 'story') {
+    showPage(PAGES, 'story');
+    if (routedKey !== 'story') { routedKey = 'story'; await mountStory($('#story'), { account, onChange: story => { hasWrittenStory = hasStory(story); renderDashboard(); } }); }
     return;
   } else {
     showPage(PAGES, name in PAGES && !['new', 'listing', 'matches'].includes(name) ? name : 'dashboard');

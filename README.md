@@ -12,15 +12,16 @@ The layout follows the conventions of Meta's open-source web projects (Docusauru
 src/
   client/            Browser code, served to the browser as /client/...
     worker/          Job seeker app: page, scripts, profile page (profile-page.js, profile-fields.js, profile.css), applications inbox, first sign-in onboarding (worker-onboarding.js, onboarding.css). quick-match.js (card stack with swipe, save, skip and one-tap apply; choice between Quick match and See all matches is remembered) and an activity feed. job-views.js and jobs.css draw the Jobs page: sticky filter bar, Top matches row, and a split list and detail view with a match score per job. The Jobs menu has Saved and Applied views (#discover/saved, #discover/applied); floating nav from shared/app-nav.css
-    employer/        Employer app: nav extras (employer-nav.css), attention dashboard, Job listings lifecycle views (drafts, live, closed, hired), create listing, candidate pipeline, matching candidates
+    employer/        Employer app: Our story editor (employer-story.js), nav extras (employer-nav.css), attention dashboard, Job listings lifecycle views (drafts, live, closed, hired), create listing, candidate pipeline, matching candidates
     landing/         Public home page for job seekers (landing.html, landing.css); its CTAs go to /signup and /login
     auth/            Sign-in and sign-up pages
-    shared/          Used by more than one app: ui, account, styles, app-nav.css (floating nav), hiring.css (also the getting-started checklist), dark.css, logo
-  shared/            Logic used by both browser and server (core, job-profile, profile-suggestions, profile-summary, hiring, job-match, activity, onboarding), served as /shared/...
+    shared/          Used by more than one app: story-view.js and story.css (how a story looks), voice.js (tap and talk), ui, account, styles, app-nav.css (floating nav), hiring.css (also the getting-started checklist), dark.css, logo
+  shared/            Logic used by both browser and server (core, story, job-profile, profile-suggestions, profile-summary, hiring, job-match, activity, onboarding), served as /shared/...
   server/            Node server
     main.js          Entry point (npm start)
     pages.js         Role routing for the app pages
     geocode.js, careers-import.js
+    story/           Employer story API and the optional AI writer (ai.js)
     auth/ listings/ applications/   One folder per API feature, each with store.js and index.js
     matching/        Finds job seekers who fit a listing (used by applications/)
 scripts/             Developer tooling outside src/
@@ -50,6 +51,15 @@ The choices and the rules for own answers live in `src/shared/job-profile.js`, s
 
 - **Quick match**: a stack of the best-fitting jobs. Save, skip or apply with one tap, or drag the card right to save and left to skip (arrow keys work too). **See all matches** switches to the list; the choice is kept in the browser (`nexthour.jobsMode`). Skipped jobs are kept per account (`nexthour.skipped.<id>`) and can be shown again.
 - **Latest for you**: interview reminders, new messages, invitations, new matches since yesterday and hires, built from the job seeker's applications and match scores (`src/shared/activity.js`). Items that would need backend support, such as "an employer viewed your profile", are not shown.
+
+## Employer story ("Our story")
+
+Small places win people with a personal touch, so every employer can tell job seekers who they are. It is its own page in the employer menu (**Our story**) and the dashboard nudges until it is written.
+
+- **Employers**: start from a few typed or spoken lines, from four quick questions (one at a time, type or talk), or from their website, then edit everything. The page holds a one-line headline, about us, a note from the owner, what it is like to work there, perks (ready-made or their own), "the feel", a reply promise (same day, within 2 days, within a week) and up to 3 photos (shrunk in the browser). A live preview shows what job seekers see, on a job and on the employer page.
+- **Job seekers** see an **About the employer** card on each job (headline, a few lines, the owner's note, perks, first photo) and a full page at `#employer/<key>` with photos, the story and the employer's open jobs. Quick match cards show the headline. Employers are referred to by a public key, never the account id; contact name, phone and email are never shown.
+- **The writer** (`draftStory` in `src/shared/story.js`) only restates what the owner said and leaves a field empty when there is nothing to say. It uses plain rules and needs no key. Set `ANTHROPIC_API_KEY` (and optionally `ANTHROPIC_MODEL`, default `claude-haiku-5-5`) and the server asks Claude to write the story instead (`src/server/story/ai.js`), with the same "only these facts" rule; if the call fails it falls back to the plain draft. Website drafts read the home page over the same locked-down fetch as the careers import.
+- API: see the top of `src/server/story/index.js`. The story lives on the employer's account in `data/auth.json`.
 
 ## Run
 
@@ -91,6 +101,7 @@ Listings that employers post are stored on the server (see below). Listings work
 | `SESSION_SECRET` | random per start | Signs the short-lived Google sign-in cookie. At least 32 characters. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | (unset) | Turns on Sign in with Google. |
 | `APP_URL` | `http://localhost:$PORT` | Public address, used for the Google redirect URI. With `https://`, cookies are marked Secure. |
+| `ANTHROPIC_API_KEY` | (unset) | Optional. Lets Claude write employer stories; without it a plain-rules writer is used. |
 | `DATA_DIR` | `./data` | Where `auth.json` (accounts and sessions) is kept. |
 
 `npm run start:static` has no server, so it skips sign-in and works as before.
