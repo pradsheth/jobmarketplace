@@ -46,19 +46,24 @@ async function refreshSummary() {
 
 /* ---------- dashboard ---------- */
 const hideBanner = () => { try { return localStorage.getItem(HIDE_BANNER_KEY) === '1'; } catch { return false; } };
-// Each group on the dashboard shows at most this many rows. The full lists live on their own pages.
-const SHOWN = 3;
 
-const need = (icon, text, action) => `<a class="need" href="${action[0]}"><span>${icon}</span><span>${text}</span><small>${action[1]}</small></a>`;
-function attnGroup(title, total, rows, seeAll) {
-  if (!total) return '';
-  return `<div class="attn-group"><div class="attn-head"><b>${title}</b><span class="count">${total}</span>${seeAll ? `<a href="${seeAll}">See all</a>` : ''}</div><div class="needs">${rows.join('')}</div></div>`;
+// The dashboard answers one question: what do I do next? Four action cards, each with a count, one plain sentence and one button.
+// A brand-new employer sees a short getting-started checklist instead, with progress.
+function actionCard({ icon, title, count, hint, preview, href, cta, done }) {
+  return `<article class="act-card${count ? ' has' : ''}"><div class="act-top"><span class="act-icon" aria-hidden="true">${icon}</span><b class="act-count">${count}</b></div><h3>${title}</h3>
+    ${count ? `<p>${hint}</p>${preview ? `<small class="act-preview">${preview}</small>` : ''}<a class="small-primary" href="${href}">${cta}</a>` : `<p class="act-done">✓ ${done}</p>`}</article>`;
+}
+
+function renderChecklist(steps) {
+  const done = steps.filter(step => step.done).length;
+  const next = steps.findIndex(step => !step.done);
+  return `<div class="card checklist"><div class="check-head"><div><h3>Get started</h3><p>Four steps to your first hire.</p></div><b>${done} of ${steps.length}</b></div><div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${done}" aria-label="Getting started progress"><i style="width:${done / steps.length * 100}%"></i></div>
+    <ol class="check-steps">${steps.map((step, index) => `<li class="${step.done ? 'done' : index === next ? 'current' : ''}"><span class="check-mark" aria-hidden="true">${step.done ? '✓' : index + 1}</span><span class="check-text"><b>${step.title}</b><small>${step.hint}</small></span>${index === next && step.href ? `<a class="${step.primary ? 'outline' : 'text-button'}" href="${step.href}">${step.cta}</a>` : ''}</li>`).join('')}</ol></div>`;
 }
 
 function renderDashboard() {
   const name = account ? displayName(account) : '';
   const live = myListings.filter(item => lifecycleOf(item) === 'live');
-  const open = myListings.filter(item => item.status === 'live');
   const drafts = myListings.filter(item => item.status === 'draft');
   const closed = myListings.filter(item => lifecycleOf(item) === 'closed');
   const ended = myListings.filter(item => lifecycleOf(item) === 'ended');
@@ -66,22 +71,36 @@ function renderDashboard() {
   const waiting = waitingLists.reduce((total, item) => total + countsOf(item).waiting, 0);
   const expiring = live.filter(item => ['expiring', 'hidden'].includes(stateOf(item)));
   const best = summary.bestMatches || [];
-  const matchTotal = live.reduce((total, item) => total + countsOf(item).matches, 0);
+  const matchLists = live.filter(item => countsOf(item).matches);
+  const matchTotal = matchLists.reduce((total, item) => total + countsOf(item).matches, 0);
   const interviews = summary.interviews || [];
-  const groups = [
-    attnGroup('Applicants waiting for a reply', waiting, waitingLists.slice(0, SHOWN).map(item => { const n = countsOf(item).waiting; return need('⏳', `<b>${n} applicant${n === 1 ? '' : 's'}</b> on ${escape(item.title)}`, [`#listing/${escape(item.id)}`, 'Reply']); }), waitingLists.length > SHOWN ? '#listings/live' : ''),
-    attnGroup('Unread messages', summary.unread, [need('💬', `<b>${summary.unread} unread message${summary.unread === 1 ? '' : 's'}</b> from candidates`, ['#messages', 'Read'])]),
-    attnGroup('Interviews coming up', interviews.length, interviews.slice(0, SHOWN).map(interview => need('🗓️', `<b>${escape(interview.name)}</b> for ${escape(interview.title)}, ${escape(slotText(interview.slot))}`, [`#listing/${escape(interview.listingId)}/${escape(interview.applicationId)}`, 'Open']))),
-    attnGroup('Strong matches to review', matchTotal, best.slice(0, SHOWN).map(item => need(`<span class="match-pct">${item.score}%</span>`, `<b>${escape(item.name)}</b> fits ${escape(item.title)}${item.miles != null ? `, ${item.miles} mi away` : ''}`, [`#matches/${escape(item.listingId)}`, 'Review']))),
-    attnGroup('Listings to confirm', expiring.length, expiring.slice(0, SHOWN).map(item => `<div class="need"><span>◷</span><span><b>${escape(item.title)}</b> ${stateOf(item) === 'hidden' ? 'is hidden from workers' : 'will be hidden soon'}.</span><button class="small-primary" data-action="post-confirm" data-id="${escape(item.id)}">Still open</button></div>`))
-  ].filter(Boolean);
+  const unread = summary.unread || 0;
+  const titles = items => { const names = items.slice(0, 2).map(item => escape(item.title)); return names.join(', ') + (items.length > 2 ? ` +${items.length - 2} more` : ''); };
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const cards = [
+    { icon: '⏳', title: 'Applicants waiting', count: waiting, hint: `${plural(waiting, 'person is', 'people are')} waiting to hear back. Reply, invite or decline.`, preview: titles(waitingLists), href: waitingLists.length === 1 ? `#listing/${escape(waitingLists[0].id)}` : '#listings/live', cta: 'Review applicants', done: 'Nobody is waiting on you' },
+    { icon: '💬', title: 'Unread messages', count: unread, hint: `${plural(unread, 'candidate has', 'candidates have')} written to you.`, preview: '', href: '#messages', cta: 'Read messages', done: 'No new messages' },
+    { icon: '🗓️', title: 'Interviews coming up', count: interviews.length, hint: 'Check who you are meeting and decide after.', preview: interviews.slice(0, 2).map(i => `${escape(i.name)}, ${escape(slotText(i.slot))}`).join(' · '), href: `#listing/${escape(interviews[0]?.listingId || '')}/${escape(interviews[0]?.applicationId || '')}`, cta: 'See interview', done: 'No interviews booked' },
+    { icon: '⭐', title: 'Strong matches', count: matchTotal, hint: `${plural(matchTotal, 'job seeker fits', 'job seekers fit')} your listings and ${matchTotal === 1 ? 'has' : 'have'} not applied. You choose who to invite.`, preview: best.slice(0, 2).map(item => `${escape(item.name)} ${item.score}%`).join(' · '), href: matchLists.length === 1 ? `#matches/${escape(matchLists[0].id)}` : best[0] ? `#matches/${escape(best[0].listingId)}` : '#listings/live', cta: 'Review matches', done: 'No new matches' }
+  ];
+  const anyAction = cards.some(card => card.count);
+  const hired = Object.values(summary.listings || {}).reduce((total, c) => total + (c.hired || 0), 0);
+  const anyCandidates = Object.values(summary.listings || {}).some(c => (c.applied || 0) + (c.interested || 0) + (c.hired || 0) > 0);
+  const steps = [
+    { title: 'Post your first listing', hint: 'Use the Post a listing button in the menu. It takes about a minute.', done: myListings.some(item => item.status !== 'draft') },
+    { title: 'Review applicants and matches', hint: 'Workers near you apply, and NextHour suggests people who fit.', done: anyCandidates, href: '#listings/live', cta: 'Open listings' },
+    { title: 'Reply or invite', hint: 'Message an applicant or invite a match. Nothing is sent until you press send.', done: conversations.length > 0, href: '#messages', cta: 'Open messages' },
+    { title: 'Book an interview and hire', hint: 'Offer times, meet, then mark your hire.', done: interviews.length > 0 || hired > 0 }
+  ];
+  const onboarding = loaded && steps.some(step => !step.done);
   const link = (href, count, label) => `<a href="${href}"><b>${count}</b> ${label}</a>`;
+  const checklist = onboarding ? renderChecklist(steps) : '';
+  const board = anyAction || !onboarding ? `<div class="act-grid">${cards.map(actionCard).join('')}</div>` : '';
+  const confirm = expiring.length ? `<div class="banner"><span>◷</span><div><b>${plural(expiring.length, 'listing needs', 'listings need')} confirming</b><small>${titles(expiring)}. Workers stop seeing a listing that has not been confirmed for ${MAX_SAVED_AGE_DAYS} days.</small></div><a class="small-primary" href="#listings/live">Confirm</a></div>` : '';
 
-  $('#dashboard').innerHTML = `<div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>YOUR HIRING DASHBOARD</div><h1>${name ? `${escape(name)} <em>hiring.</em>` : 'Your <em>hiring.</em>'}</h1><p>What needs you today.</p></div>
-    ${!loaded ? '<div class="card"><p>Loading…</p></div>'
-      : groups.length ? `<div class="card"><h3>Needs your attention</h3>${groups.join('')}</div>`
-      : `<div class="card caught-up"><div class="empty-icon">✓</div><h3>You are all caught up</h3><p>${open.length ? 'No applicants, messages or matches are waiting on you.' : 'Use Post a listing in the menu to add your first opening. Workers near you will see it on NextHour.'}</p></div>`}
-    ${loaded ? `<div class="mini-summary">${link('#listings/live', live.length, 'live')}${drafts.length ? link('#listings/drafts', drafts.length, `draft${drafts.length === 1 ? '' : 's'}`) : ''}${closed.length ? link('#listings/closed', closed.length, 'closed') : ''}${ended.length ? link('#listings/ended', ended.length, 'ended') : ''}</div>` : ''}`;
+  $('#dashboard').innerHTML = `<div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>YOUR HIRING DASHBOARD</div><h1>${name ? `${escape(name)} <em>hiring.</em>` : 'Your <em>hiring.</em>'}</h1><p>${onboarding && !anyAction ? 'Welcome. Here is how to make your first hire.' : anyAction ? 'Your next steps, most urgent first.' : 'You are all caught up.'}</p></div>
+    ${!loaded ? '<div class="card"><p>Loading…</p></div>' : `${confirm}${anyAction ? board + checklist : checklist + board}
+    ${myListings.length ? `<div class="mini-summary">${link('#listings/live', live.length, 'live')}${drafts.length ? link('#listings/drafts', drafts.length, `draft${drafts.length === 1 ? '' : 's'}`) : ''}${closed.length ? link('#listings/closed', closed.length, 'closed') : ''}${ended.length ? link('#listings/ended', ended.length, 'ended') : ''}</div>` : ''}`}`;
 }
 
 /* ---------- listings ---------- */
