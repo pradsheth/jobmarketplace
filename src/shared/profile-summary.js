@@ -66,3 +66,13 @@ export function availabilityHeadline(jobProfile) {
   const hours = labelOf(HOURS, profile.hoursPerWeek);
   return [`Open ${days} ${days === 1 ? 'day' : 'days'} a week`, hours ? `${hours} hrs` : ''].filter(Boolean).join(' · ');
 }
+
+/**
+ * The card "Save and next" should open after `id`: the next one further down the page with an unanswered question, or null
+ * at the end. It never wraps back to an earlier card, so a job seeker who skips an optional card is not sent round in circles.
+ */
+export function nextCardAfter(id, jobProfile, account = {}) {
+  const { cards } = profileCompleteness(jobProfile, account);
+  const at = PROFILE_CARDS.findIndex(card => card.id === id);
+  return PROFILE_CARDS.slice(at + 1).find(card => !cards[card.id].done) || null;
+}

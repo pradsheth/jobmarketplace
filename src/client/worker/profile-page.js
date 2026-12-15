@@ -5,8 +5,8 @@
 import { AGES, AVAILABILITY_NOTES, BLOCKS, CERTS, DAYS, EDUCATION, FAR_IF, FAR_MAX, FAR_MIN, HOURS, LEVELS, NEAR_MAX, NEAR_MIN, OTHER_EXPERIENCE, PAY_FLOORS, PAY_MAX, PAY_MIN, PERKS, REFERENCE_KINDS, ROLES, SKILLS, TRANSPORT, availabilityText, emptyJobProfile, validateJobProfile } from '../../shared/job-profile.js';
 import { addOwn, isCustomPay, payText, startOptions, suggestedBadges, todayIso, validPay } from '../../shared/profile-suggestions.js';
 import { chips, noneChip, ownAnswers } from './profile-fields.js';
-import { PROFILE_CARDS, availabilityHeadline, initials, plainLabel, profileCompleteness, profileHeadline } from '../../shared/profile-summary.js';
-import { profileInputs, saveProfile } from '../shared/account.js';
+import { PROFILE_CARDS, availabilityHeadline, initials, nextCardAfter, plainLabel, profileCompleteness, profileHeadline } from '../../shared/profile-summary.js';
+import { profileInputs, readProfile, saveProfile } from '../shared/account.js';
 import { escape, toast } from '../shared/ui.js';
 
 const CARD_TIPS = {
@@ -151,7 +151,6 @@ function heroHtml(result) {
   const headline = profileHeadline(saved);
   const open = availabilityHeadline(saved);
   const next = result.next;
-  const locked = editId && editId !== 'about';
   return `<section class="pp-card pp-hero" aria-labelledby="pp-name">
     <div class="pp-cover" aria-hidden="true"></div>
     <div class="pp-hero-body">
@@ -162,12 +161,12 @@ function heroHtml(result) {
         <p class="pp-meta">${a.location ? `<span>⌖ ${escape(a.location)}</span>` : ''}${a.phone ? `<span>${escape(a.phone)}</span>` : ''}</p>
         <div class="pp-badges">${open ? `<span class="pp-pill ok">● ${escape(open)}</span>` : '<span class="pp-pill">Availability not set</span>'}${saved.farOn ? '<span class="pp-pill">Open to farther jobs</span>' : ''}${result.ready ? '<span class="pp-pill ok">✓ Ready to apply in one tap</span>' : ''}</div>
       </div>
-      <button type="button" class="outline pp-edit-top" data-edit="about" aria-label="Edit your details" ${locked ? 'disabled' : ''}>✎ Edit details</button>
+      <button type="button" class="outline pp-edit-top" data-edit="about" aria-label="Edit your details" ${busy ? 'disabled' : ''}>✎ Edit details</button>
     </div>
     <div class="pp-meter">
       <div class="pp-meter-top"><strong id="pp-meter-label">Profile completeness</strong><span><b>${result.percent}%</b> · ${escape(result.level)}: ${escape(result.name)}</span></div>
       <div class="pp-bar${result.complete ? ' full' : ''}" role="progressbar" aria-labelledby="pp-meter-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${result.percent}"><i style="width:${result.percent}%"></i></div>
-      ${next ? `<div class="pp-next"><p><b>Next: ${escape(next.label)} (+${next.weight} pts).</b> ${escape(next.tip)}</p><button type="button" class="primary" data-edit="${next.card}" ${editId ? 'disabled' : ''}>${next.id === 'basics' ? 'Add details' : 'Add now'}</button></div>` : '<p class="pp-next-done">Your profile is complete. Employers see you first.</p>'}
+      ${next ? `<div class="pp-next"><p><b>Next: ${escape(next.label)} (+${next.weight} pts).</b> ${escape(next.tip)}</p><button type="button" class="primary" data-edit="${next.card}" ${busy ? 'disabled' : ''}>${next.id === 'basics' ? 'Add details' : 'Add now'}</button></div>` : '<p class="pp-next-done">Your profile is complete. Employers see you first.</p>'}
     </div>
   </section>`;
 }
@@ -176,10 +175,10 @@ function cardHtml(card, result) {
   const status = result.cards[card.id];
   const editing = editId === card.id;
   const empty = isEmpty[card.id](saved);
-  const head = `<header class="pp-section-head"><div><h2 id="pp-h-${card.id}">${escape(card.title)}${status.done || card.id === 'about' ? '' : ` <span class="pp-pts">+${status.points} pts</span>`}</h2><p class="pp-sub">${escape(CARD_TIPS[card.id])}</p></div>${editing ? '' : `<button type="button" class="pp-edit" data-edit="${card.id}" data-key="edit:${card.id}" aria-label="${empty ? 'Add' : 'Edit'} ${escape(card.title.toLowerCase())}" ${editId ? 'disabled' : ''}>${empty ? '＋ Add' : '✎ Edit'}</button>`}</header>`;
+  const head = `<header class="pp-section-head"><div><h2 id="pp-h-${card.id}">${escape(card.title)}${status.done || card.id === 'about' ? '' : ` <span class="pp-pts">+${status.points} pts</span>`}</h2><p class="pp-sub">${escape(CARD_TIPS[card.id])}</p></div>${editing ? '' : `<button type="button" class="pp-edit" data-edit="${card.id}" data-key="edit:${card.id}" aria-label="${empty ? 'Add' : 'Edit'} ${escape(card.title.toLowerCase())}" ${busy ? 'disabled' : ''}>${empty ? '＋ Add' : '✎ Edit'}</button>`}</header>`;
   if (editing) {
     const body = editors[card.id](draft, accountProfile());
-    const following = card.id === 'about' ? null : nextCardAfter(card.id, withDefaults(draft));
+    const following = card.id === 'about' ? null : nextCardAfter(card.id, withDefaults(draft), accountProfile());
     const lock = busy ? 'disabled' : '';
     const saveButton = `<button type="${card.id === 'about' ? 'submit' : 'button'}" class="${following ? 'outline' : 'primary'}" data-save ${lock}>${busy ? 'Saving…' : 'Save'}</button>`;
     const nextButton = following ? `<button type="button" class="primary" data-save-next ${lock}>Save and next: ${escape(following.title)} →</button>` : '';
@@ -192,7 +191,7 @@ function cardHtml(card, result) {
 }
 
 function sideHtml(result) {
-  const rows = result.items.map(item => `<li><button type="button" class="pp-check${item.done ? ' done' : ''}" data-edit="${item.card}" ${editId ? 'disabled' : ''}><span class="pp-tick" aria-hidden="true">${item.done ? '✓' : ''}</span><span class="pp-check-label">${escape(item.label)}${item.required ? '' : ' <small>optional</small>'}</span><span class="pp-check-pts">${item.done ? `${item.weight}` : `+${item.weight}`}</span></button></li>`).join('');
+  const rows = result.items.map(item => `<li><button type="button" class="pp-check${item.done ? ' done' : ''}" data-edit="${item.card}" ${busy ? 'disabled' : ''}><span class="pp-tick" aria-hidden="true">${item.done ? '✓' : ''}</span><span class="pp-check-label">${escape(item.label)}${item.required ? '' : ' <small>optional</small>'}</span><span class="pp-check-pts">${item.done ? `${item.weight}` : `+${item.weight}`}</span></button></li>`).join('');
   const perks = PERKS.map(perk => { const on = perk.unlocked(saved, accountProfile()); return `<li class="${on ? 'on' : ''}"><span aria-hidden="true">${on ? '✓' : '🔒'}</span> ${escape(plainLabel(perk.label))}<span class="pp-sr">${on ? ' unlocked' : ' locked'}</span></li>`; }).join('');
   const user = account.username || account.email;
   return `<aside class="pp-side" aria-label="Profile checklist">
@@ -214,13 +213,6 @@ function draw() {
 }
 
 // --- Actions ----------------------------------------------------------------------------------------
-/** The next card, after `id` in page order and wrapping round, that still has an unanswered question for this profile. */
-function nextCardAfter(id, profile) {
-  const { cards } = profileCompleteness(profile, accountProfile());
-  const at = PROFILE_CARDS.findIndex(card => card.id === id);
-  return [...PROFILE_CARDS.slice(at + 1), ...PROFILE_CARDS.slice(0, at)].find(card => !cards[card.id].done) || null;
-}
-
 /** What to tell the job seeker after a save: the points they just earned and where they stand. */
 function savedMessage(before, after) {
   if (!before.ready && after.ready) return 'Saved. You can now apply in one tap.';
@@ -238,9 +230,35 @@ function flushPending() {
   pending = {};
 }
 
-function startEdit(id) {
+const dirty = () => Boolean(draft) && JSON.stringify(draft) !== JSON.stringify(saved);
+
+/** Whether the About form differs from what is saved. */
+const aboutChanged = form => Object.entries(readProfile(form)).some(([key, value]) => value !== (accountProfile()[key] || ''));
+
+/**
+ * Opens a card. Moving between job profile cards keeps one shared draft. Leaving or entering About (a separate form)
+ * saves what was changed first, so nothing is lost and the job seeker is never told to save before moving on.
+ */
+async function startEdit(id) {
   if (editId === id) { root.querySelector('.pp-editor input, .pp-editor button')?.focus(); return; }
-  if (editId) { toast('Save or cancel the card you are editing first.'); return; }
+  if (busy) return;
+  if (editId === 'about') {
+    const form = root.querySelector('form[data-form=about]');
+    if (form && aboutChanged(form)) await saveAbout(form);
+    else stopEdit('about');
+    if (editId) return; // the save did not go through (a required field is empty); stay here
+  } else if (editId && id === 'about') {
+    if (dirty()) await saveJobProfile();
+    else stopEdit(editId);
+    if (editId) return;
+  } else if (editId) {
+    flushPending();
+    editId = id;
+    focusKey = 'editor';
+    draw();
+    root.querySelector(`#pp-card-${id}`)?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    return;
+  }
   editId = id;
   draft = clone(saved);
   pending = {};
@@ -259,6 +277,8 @@ function stopEdit(id) {
 
 async function saveJobProfile(advance = false) {
   flushPending();
+  const typedPay = root.querySelector('[data-pay-input]')?.value;
+  if (typedPay && !validPay(typedPay)) { toast(`Enter your lowest pay as a whole dollar amount from $${PAY_MIN} to $${PAY_MAX}.`); root.querySelector('[data-pay-input]').focus(); return; }
   const { jobProfile, error } = validateJobProfile(draft);
   if (error) { toast(error); draw(); return; }
   const before = profileCompleteness(saved, accountProfile());
@@ -274,7 +294,7 @@ async function saveJobProfile(advance = false) {
     busy = false;
     stopEdit(id);
     toast(savedMessage(before, profileCompleteness(saved, accountProfile())));
-    const following = advance ? nextCardAfter(id, saved) : null;
+    const following = advance ? nextCardAfter(id, saved, accountProfile()) : null;
     if (following) startEdit(following.id);
   } catch (error_) {
     busy = false; draw();
@@ -391,8 +411,11 @@ function bind() {
     const input = event.target;
     if (draft && input.dataset.input === 'startDate') { focusKey = 'startDate-input'; draw(); }
   });
+  // Escape works wherever focus is on the page (a click on the checklist leaves focus on the page body).
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && editId && !busy && root.isConnected && root.offsetParent !== null && !document.querySelector('dialog[open]')) { event.preventDefault(); stopEdit(editId); }
+  });
   root.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && editId && !busy) { event.preventDefault(); stopEdit(editId); }
     const field = event.target.dataset?.ownInput;
     if (field && event.key === 'Enter') { event.preventDefault(); root.querySelector(`[data-own-add="${field}"]`)?.click(); }
   });

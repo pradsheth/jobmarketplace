@@ -105,3 +105,6 @@
 .feed a{display:flex;gap:var(--sp-3);align-items:center;padding:var(--sp-2);border-radius:var(--radius);font-size:var(--fs-sm);color:var(--text)}
 .feed a:hover{background:var(--tint)}.feed a>span{font-size:var(--fs-lg)}
 .feed a.hot{background:var(--accent-soft)}.feed a.hot:hover{background:var(--tint)}
+
+/* Saved (#saved) reuses the Jobs list without the greeting, area search and Top matches: it is a shortlist, not a search. */
+.jobs-page.is-saved .jobs-hero,.jobs-page.is-saved .jobs-bar{display:none}
