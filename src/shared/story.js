@@ -11,9 +11,17 @@ export const LIMITS = { tagline: 90, about: 700, ownerName: 60, ownerRole: 60, o
 export const PERKS = ['Free staff meals', 'Keep all your tips', 'Flexible shifts', 'We train you', 'Paid breaks', 'Weekly pay', 'Staff discount', 'Room to grow', 'Schedule a week ahead', 'Near transit'];
 /** What it feels like to work there, pick up to LIMITS.vibes. */
 export const VIBES = ['Family-run', 'Friendly regulars', 'Fast-paced', 'Laid-back', 'Small close team', 'Great first job', 'Student-friendly'];
-/** The reply pledge: nobody gets ghosted. Shown to job seekers as written, so it is a promise the owner chooses to make. */
-export const REPLIES = [['same-day', 'Same day'], ['two-days', 'Within 2 days'], ['week', 'Within a week']];
-export const replyLabel = key => (REPLIES.find(([id]) => id === key) || [])[1] || '';
+/**
+ * How fast the employer promises to reply to every applicant, so nobody is left waiting. The owner picks it and job seekers read it
+ * as written ("We reply to every applicant within 1 day"), so it is a commitment, not a setting. NextHour does not enforce it yet.
+ */
+export const REPLIES = [['one-day', 'Within 1 day'], ['two-days', 'Within 2 days'], ['week', 'Within a week']];
+/** The earlier "Same day" choice is now "Within 1 day". */
+const LEGACY_REPLIES = { 'same-day': 'one-day' };
+export const normalizeReply = key => LEGACY_REPLIES[key] || (REPLIES.some(([id]) => id === key) ? key : '');
+export const replyLabel = key => (REPLIES.find(([id]) => id === normalizeReply(key)) || [])[1] || '';
+/** The same promise in a sentence, as a job seeker reads it. */
+export const replySentence = key => replyLabel(key) ? `We reply to every applicant ${replyLabel(key).toLowerCase()}.` : '';
 
 export const emptyStory = () => ({ tagline: '', about: '', ownerName: '', ownerRole: '', ownerNote: '', workLike: '', perks: [], vibes: [], reply: '', photos: [] });
 
@@ -32,7 +40,7 @@ export function validateStory(input = {}) {
     workLike: text(input.workLike, LIMITS.workLike),
     perks: list(input.perks, LIMITS.perks, LIMITS.perk),
     vibes: list(input.vibes, LIMITS.vibes, LIMITS.perk).filter(vibe => VIBES.includes(vibe)),
-    reply: REPLIES.some(([id]) => id === input.reply) ? input.reply : '',
+    reply: normalizeReply(input.reply),
     photos: []
   };
   const photos = Array.isArray(input.photos) ? input.photos : [];

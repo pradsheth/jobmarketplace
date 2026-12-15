@@ -61,3 +61,7 @@
 .sty-form h3{margin:0 0 var(--sp-3)}
 .chip:disabled{opacity:.5;cursor:not-allowed}
 .story-nudge{display:flex;gap:var(--sp-3);align-items:center}
+
+.sty-promise-line{margin:var(--sp-2) 0 0;color:var(--text-2);font-size:var(--fs-sm)}
+.st-promise{display:flex;gap:var(--sp-3);align-items:flex-start;padding:var(--sp-4);border-radius:var(--radius-lg);background:var(--info-soft)}
+.st-promise>span{font-size:var(--fs-xl);line-height:1}.st-promise h2{margin:0 0 var(--sp-1)!important}.st-promise p{margin:0!important;color:var(--text)!important}

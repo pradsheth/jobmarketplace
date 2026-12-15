@@ -4,7 +4,7 @@ import { $, escape, toast } from '../shared/ui.js';
 import { api } from './employer-kit.js';
 import { bindTalk, canTalk } from '../shared/voice.js';
 import { storyCard, storyPage } from '../shared/story-view.js';
-import { CHAT_QUESTIONS, LIMITS, PERKS, REPLIES, VIBES, draftStory, emptyStory, hasStory, storySteps } from '../../shared/story.js';
+import { CHAT_QUESTIONS, LIMITS, PERKS, REPLIES, VIBES, draftStory, replySentence, emptyStory, hasStory, storySteps } from '../../shared/story.js';
 
 const EXAMPLE = "We're a family-run place on Main Street. My parents opened it in 1987 and I took over. It's busy in the mornings, with a small team and friendly regulars. We give free staff meals and flexible shifts, and we train you.";
 let state = null;
@@ -117,7 +117,8 @@ const chipsInner = (name, options, picked, max) => `${[...new Set([...options, .
   return `<button type="button" class="chip${on ? ' on' : ''}" data-pick="${name}" data-value="${escape(option)}" aria-pressed="${on}"${!on && picked.length >= max ? ' disabled' : ''}>${on ? '✓ ' : ''}${escape(option)}</button>`;
 }).join('')}`;
 const ALL = { vibes: VIBES, perks: PERKS };
-const replyInner = story => `${REPLIES.map(([id, label]) => `<button type="button" class="chip${story.reply === id ? ' on' : ''}" data-reply="${id}" aria-pressed="${story.reply === id}">${story.reply === id ? '✓ ' : ''}${label}</button>`).join('')}<button type="button" class="chip${story.reply ? '' : ' on'}" data-reply="" aria-pressed="${!story.reply}">Not yet</button>`;
+const replyInner = story => `<div class="chip-row" role="group" aria-label="How fast will you reply to applicants?">${REPLIES.map(([id, label]) => `<button type="button" class="chip${story.reply === id ? ' on' : ''}" data-reply="${id}" aria-pressed="${story.reply === id}">${story.reply === id ? '✓ ' : ''}${label}</button>`).join('')}<button type="button" class="chip${story.reply ? '' : ' on'}" data-reply="" aria-pressed="${!story.reply}">${story.reply ? '' : '✓ '}Skip for now</button></div>
+  <p class="sty-promise-line">${story.reply ? `Job seekers will read: <b>“${escape(replySentence(story.reply))}”</b>` : 'No promise will be shown. You can add one any time.'}</p>`;
 const photosInner = story => `${story.photos.map((photo, index) => `<div class="sty-photo"><img src="${escape(photo)}" alt="Photo ${index + 1}"><button type="button" data-remove-photo="${index}" aria-label="Remove photo ${index + 1}">×</button></div>`).join('')}${story.photos.length < LIMITS.photos ? '<label class="sty-add">+ Add photo<input type="file" id="photo" accept="image/*" multiple hidden></label>' : ''}`;
 const progressInner = story => storySteps(story).map(step => `<span class="${step.done ? 'done' : ''}">${step.done ? '✓ ' : ''}${escape(step.label)}</span>`).join('');
 const doneCount = story => storySteps(story).filter(step => step.done).length;
@@ -148,11 +149,12 @@ function editHtml() {
       <div class="job-card"><h3>Working here</h3>
         ${field('workLike', 'What it is like to work here', { rows: 4, max: LIMITS.workLike, placeholder: 'A typical shift, who they will work with, what the busy hour feels like.' })}
         <b class="field-name">What you offer (pick up to ${LIMITS.perks}, or add your own)</b>${chipPicker('perks', PERKS, story.perks, LIMITS.perks)}
-        <div class="sty-row"><input id="own-perk" class="own-input" maxlength="${LIMITS.perk}" placeholder="Something else you offer" aria-label="Add your own perk"><button type="button" class="outline" id="add-perk">Add</button></div>
-        <b class="field-name">Our promise: nobody gets ghosted</b><div class="chip-row" role="group" aria-label="How fast you reply" data-slot="reply">${replyInner(story)}</div></div>
+        <div class="sty-row"><input id="own-perk" class="own-input" maxlength="${LIMITS.perk}" placeholder="Something else you offer" aria-label="Add your own perk"><button type="button" class="outline" id="add-perk">Add</button></div></div>
+      <div class="job-card"><h3>How fast will you reply to applicants?</h3><p class="muted-note">Waiting to hear back is the worst part of looking for work. Pick a time you can really keep. Job seekers see it on your jobs and on your page (see the preview), so they know they will not be ignored.</p>
+        <div data-slot="reply">${replyInner(story)}</div></div>
       <div class="job-card"><h3>Photos <span class="muted-note">(up to ${LIMITS.photos})</span></h3><p class="muted-note">Your storefront, your team, your counter. Real photos beat stock ones.</p>
         <div class="sty-photos" data-slot="photos">${photosInner(story)}</div></div>
-      <div class="sty-bar"><span id="save-state" aria-live="polite">${dirty() ? 'You have unsaved changes' : hasStory(state.saved) ? '✓ Saved. Job seekers can see it.' : 'Not saved yet'}</span><button type="button" class="primary" id="save">Save my story →</button></div></div>
+      <div class="sty-bar"><span id="save-state" aria-live="polite">${dirty() ? 'You have unsaved changes' : hasStory(state.saved) ? '✓ Saved. Job seekers can see it.' : 'Not saved yet'}</span><button type="button" class="primary" id="save">Save changes →</button></div></div>
       <aside class="sty-preview" id="preview" aria-label="Preview">${previewHtml()}</aside></div>`;
 }
 

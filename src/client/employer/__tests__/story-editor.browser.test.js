@@ -101,7 +101,12 @@ for (const [name, viewport] of [['desktop', { width: 1360, height: 860 }], ['pho
     for (const perk of PERKS.slice(0, 8)) await tap(`[data-pick=perks][data-value="${perk}"]`, true);
     assert.equal(await page.locator(`[data-pick=perks][data-value="${PERKS[8]}"]`).isDisabled(), true, 'the limit of eight perks is enforced');
     for (const perk of PERKS.slice(0, 8)) await tap(`[data-pick=perks][data-value="${perk}"]`, false);
-    for (const reply of ['same-day', 'two-days', 'week', '']) await tap(`[data-reply="${reply}"]`, true);
+    for (const reply of ['one-day', 'two-days', 'week', '']) await tap(`[data-reply="${reply}"]`, true);
+    // The reply promise says in plain words what job seekers will read.
+    await page.locator('[data-reply="two-days"]').click();
+    assert.match(await page.locator('.sty-promise-line').innerText(), /We reply to every applicant within 2 days\./);
+    await page.locator('[data-reply=""]').click();
+    assert.match(await page.locator('.sty-promise-line').innerText(), /No promise will be shown/);
     // Your own perk: type it, press Enter, it appears, and the cursor stays in the box for the next one.
     const own = page.locator('#own-perk');
     await own.scrollIntoViewIfNeeded();

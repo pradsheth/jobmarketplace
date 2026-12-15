@@ -1,7 +1,7 @@
 // How an employer's story looks to a job seeker. The same pieces draw the card on a job, the employer's page, and the
 // live preview in the employer's editor, so what the owner sees is what job seekers get.
 import { escape, initial } from './ui.js';
-import { replyLabel } from '../../shared/story.js';
+import { replyLabel, replySentence } from '../../shared/story.js';
 import { safeUrl } from '../../shared/core.js';
 
 const paragraphs = value => String(value || '').split(/\n{2,}/).map(part => `<p>${escape(part).replace(/\n/g, '<br>')}</p>`).join('');
@@ -10,7 +10,7 @@ const photoAt = (ctx, index) => ctx.photoSrc(index);
 
 /** Perks and the reply pledge as chips. */
 const chips = (story, limit = 99) => [
-  ...(story.reply ? [`<span class="st-chip pledge">✉ Replies ${escape(replyLabel(story.reply).replace(/^./, c => c.toLowerCase()))}</span>`] : []),
+  ...(story.reply ? [`<span class="st-chip pledge">✉ Replies ${escape(replyLabel(story.reply).toLowerCase())}</span>`] : []),
   ...story.perks.slice(0, limit).map(perk => `<span class="st-chip">✓ ${escape(perk)}</span>`)
 ].join('');
 
@@ -45,7 +45,8 @@ export function storyPage(story, employer, ctx) {
     ${story.about ? `<section><h2>About us</h2>${paragraphs(story.about)}</section>` : ''}
     ${story.ownerNote ? `<section class="st-note"><span class="st-avatar" aria-hidden="true">${initial(story.ownerName || employer.businessName)}</span><div><h2>A note from ${who ? escape(who) : 'the owner'}</h2><blockquote class="st-quote">${paragraphs(story.ownerNote)}<cite>${story.ownerName ? `${escape(story.ownerName)}${story.ownerRole ? `, ${escape(story.ownerRole)}` : ''}` : ''}</cite></blockquote></div></section>` : ''}
     ${story.workLike ? `<section><h2>What it’s like to work here</h2>${paragraphs(story.workLike)}</section>` : ''}
-    ${story.perks.length || story.reply ? `<section><h2>What you get</h2><div class="st-chips big">${chips(story)}</div></section>` : ''}
+    ${story.reply ? `<section class="st-promise"><span aria-hidden="true">✉</span><div><h2>Our promise to you</h2><p>${escape(replySentence(story.reply))} Nobody gets left waiting.</p></div></section>` : ''}
+    ${story.perks.length ? `<section><h2>What you get</h2><div class="st-chips big">${chips({ ...story, reply: '' })}</div></section>` : ''}
     ${ctx.preview ? '' : `<section><h2>Open jobs${jobs.length ? ` (${jobs.length})` : ''}</h2>${jobs.length ? `<div class="st-jobs">${jobs.map(job => `<button type="button" class="st-job" data-open-job="${escape(job.id)}"><b>${escape(job.title)}</b><small>${escape([job.details, job.location].filter(Boolean).join(' · '))}</small><span aria-hidden="true">→</span></button>`).join('')}</div>` : '<p class="st-empty">No open jobs right now. Check back soon.</p>'}</section>`}
   </article>`;
 }
