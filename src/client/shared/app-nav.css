@@ -14,7 +14,6 @@
 .nav-sublink:hover{background:var(--surface-2)}
 .nav-sublink.active{background:var(--tint);color:var(--text)}
 .nav-sublink b{background:var(--surface-2);border-radius:5px;padding:2px 6px;font-size:var(--fs-xs)}
-.nav-sub{display:none}
 @media(max-width:900px) and (min-width:701px){.floating-nav .sidebar{width:76px;padding:20px var(--sp-2)}.nav-sub{display:none}}
 @media(max-width:700px){
 .floating-nav .app-shell{padding:0;display:block}
