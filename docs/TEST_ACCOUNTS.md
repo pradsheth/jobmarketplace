@@ -33,3 +33,5 @@ Each has 10 listings: live and closed (one closed by hiring the last opening), p
 **Matching candidates:** sign in as `test-diner` and open the live **Crew member** listing, then **Matches**. Maya, Sam and Luis fit it and have not applied, so each shows an Invite to apply button. **Delivery driver** shows Luis as a will-travel match about 28 miles away. The dashboard lists the best matches too.
 
 Both dashboards show the same applications from each side: sign in as `test-grad`, then as `test-diner`, to follow one application through the pipeline.
+
+**First sign-in onboarding:** create a new job seeker at `/signup` to see the welcome and the Get started card. `test-fresher` (profile about half done) shows them too; `test-grad`, `test-experienced` and the other complete profiles skip both. Clear the `nexthour.onboarding.*` localStorage keys to see them again.
