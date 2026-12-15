@@ -11,11 +11,12 @@ let state = null;
 
 /** Mounts the page into `root`. ctx: { account, onChange(story) }. */
 export async function mountStory(root, ctx) {
-  state = { root, ctx, story: emptyStory(), saved: emptyStory(), mode: 'loading', way: 'talk', notes: '', chat: [], step: 0, website: ctx.account.profile.website || '', view: 'edit', busy: false, error: '', note: null, stops: [] };
+  state = { root, ctx, story: emptyStory(), saved: emptyStory(), mode: 'loading', way: 'talk', notes: '', chat: [], step: 0, website: ctx.account.profile.website || '', view: 'edit', editing: false, busy: false, error: '', note: null, stops: [] };
   paint();
   try {
     const { story } = await api('GET', '/api/story');
-    state.story = state.saved = story;
+    state.story = structuredClone(story);
+    state.saved = story;
     state.mode = hasStory(story) ? 'edit' : 'start';
   } catch (error) { toast(error.message); state.mode = 'start'; }
   paint();
@@ -23,6 +24,8 @@ export async function mountStory(root, ctx) {
 export function unmountStory() { state?.stops.forEach(stop => stop()); state = null; }
 
 const head = (title, sub) => `<div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>YOUR STORY</div><h1>${title}</h1><p>${sub}</p></div>`;
+// A saved story shows read-only with an Edit button; the fields open only after Edit (or while writing a first story).
+const isEditing = () => state.editing || !hasStory(state.saved);
 const dirty = () => JSON.stringify(state.story) !== JSON.stringify(state.saved);
 
 function paint() {
@@ -32,7 +35,8 @@ function paint() {
   const { root, mode } = state;
   if (mode === 'loading') root.innerHTML = head('Our <em>story.</em>', 'Loading…');
   else if (mode === 'start') { root.innerHTML = startHtml(); bindStart(); }
-  else { root.innerHTML = editHtml(); bindEdit(); }
+  else if (isEditing()) { root.innerHTML = editHtml(); bindEdit(); }
+  else { root.innerHTML = readHtml(); $('#edit-story').addEventListener('click', () => { state.editing = true; paint(); window.scrollTo(0, 0); }); }
 }
 
 /* ---------- start: tell us a little ---------- */
@@ -86,6 +90,7 @@ function bindStart() {
       state.story = { ...result.story, photos: state.story.photos, reply: state.story.reply, ownerName: result.story.ownerName || state.ctx.account.profile.contactName };
       state.note = { found: result.found, ai: result.ai, siteNote: result.siteNote };
       state.mode = 'edit';
+      state.editing = true;
     } catch (error) {
       // The server is unreachable: the same plain-rules writer runs in the browser, so the owner is never stuck.
       if (/Failed to fetch|NetworkError/i.test(error.message)) {
@@ -94,6 +99,7 @@ function bindStart() {
         state.story = { ...emptyStory(), ...story, photos: state.story.photos };
         state.note = { found, ai: false, siteNote: '' };
         state.mode = 'edit';
+        state.editing = true;
       } else state.error = error.message;
     }
     state.busy = false;
@@ -129,6 +135,12 @@ function previewHtml() {
   return `<h3>How job seekers see it</h3>${empty ? '<p class="st-empty">Start writing and your page appears here.</p>' : `<h4 class="st-empty">On a job</h4>${storyCard({ ...state.story, photoCount: state.story.photos.length }, employer, ctx)}<h4 class="st-empty">Your page</h4>${storyPage({ ...state.story, photoCount: state.story.photos.length }, employer, ctx)}`}`;
 }
 
+function readHtml() {
+  return `${head('Our <em>story.</em>', 'What job seekers read before they apply. Small places win people with a personal touch.')}
+    <div class="sty-bar sty-read-bar"><span id="save-state" aria-live="polite">✓ Saved. Job seekers can see it.</span><button type="button" class="outline edit-button" id="edit-story" aria-label="Edit your story"><span aria-hidden="true">✎</span> Edit</button></div>
+    <div class="sty-readonly"><aside class="sty-preview" id="preview" aria-label="How job seekers see your story">${previewHtml()}</aside></div>`;
+}
+
 function editHtml() {
   const { story, note, view } = state;
   const steps = storySteps(story);
@@ -152,7 +164,7 @@ function editHtml() {
         <b class="field-name">Our promise: nobody gets ghosted</b><div class="chip-row" role="group" aria-label="How fast you reply" data-slot="reply">${replyInner(story)}</div></div>
       <div class="job-card"><h3>Photos <span class="muted-note">(up to ${LIMITS.photos})</span></h3><p class="muted-note">Your storefront, your team, your counter. Real photos beat stock ones.</p>
         <div class="sty-photos" data-slot="photos">${photosInner(story)}</div></div>
-      <div class="sty-bar"><span id="save-state" aria-live="polite">${dirty() ? 'You have unsaved changes' : hasStory(state.saved) ? '✓ Saved. Job seekers can see it.' : 'Not saved yet'}</span><button type="button" class="primary" id="save">Save my story →</button></div></div>
+      <div class="sty-bar"><span id="save-state" aria-live="polite">${dirty() ? 'You have unsaved changes' : hasStory(state.saved) ? '✓ Saved. Job seekers can see it.' : 'Not saved yet'}</span><div class="sty-actions"><button type="button" class="outline" id="cancel-edit">Cancel</button><button type="button" class="primary" id="save"${dirty() ? '' : ' disabled'}>${hasStory(state.saved) ? 'Save changes' : 'Save my story'}</button></div></div></div>
       <aside class="sty-preview" id="preview" aria-label="Preview">${previewHtml()}</aside></div>`;
 }
 
@@ -202,6 +214,15 @@ function bindEdit() {
   };
   $('#rewrite').addEventListener('click', () => { state.mode = 'start'; state.error = ''; paint(); window.scrollTo(0, 0); });
   $('#save').addEventListener('click', save);
+  $('#cancel-edit').addEventListener('click', () => {
+    if (dirty() && !confirm('Discard your changes?')) return;
+    state.story = structuredClone(state.saved);
+    state.note = null;
+    state.editing = false;
+    if (!hasStory(state.saved)) state.mode = 'start';
+    paint();
+    window.scrollTo(0, 0);
+  });
 }
 
 // Keeps the preview and the save line current while typing, without redrawing the form (which would lose the cursor).
@@ -210,6 +231,8 @@ function refresh() {
   const top = preview.scrollTop;
   preview.innerHTML = previewHtml();
   preview.scrollTop = top;
+  const saveButton = $('#save');
+  if (saveButton) saveButton.disabled = !dirty();
   $('#save-state').textContent = dirty() ? 'You have unsaved changes' : hasStory(state.saved) ? '✓ Saved. Job seekers can see it.' : 'Not saved yet';
   const progress = $('[data-slot=progress]');
   if (progress) { progress.innerHTML = progressInner(state.story); $('[data-slot=done]').textContent = `${doneCount(state.story)} OF ${storySteps().length} DONE`; }
@@ -228,11 +251,16 @@ async function save() {
   button.disabled = true;
   try {
     const { story } = await api('PUT', '/api/story', { story: state.story });
-    state.story = state.saved = story;
+    state.story = structuredClone(story);
+    state.saved = story;
     state.note = null;
     $('.sty-draft-note')?.remove();
     state.ctx.onChange?.(story);
+    state.editing = false;
+    paint();
+    window.scrollTo(0, 0);
     toast('Story saved. Job seekers can see it now.');
+    return;
   } catch (error) { toast(error.message); }
   button.disabled = false;
   refresh();

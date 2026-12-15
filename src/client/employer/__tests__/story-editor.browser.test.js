@@ -130,7 +130,25 @@ for (const [name, viewport] of [['desktop', { width: 1360, height: 860 }], ['pho
     assert.equal((await page.locator('.sty-layout').getAttribute('data-view')), 'edit', 'clicking inside the form never switches the phone view');
     await page.click('#save');
     await page.waitForFunction(() => document.querySelector('#save-state')?.textContent.startsWith('✓ Saved'));
+    // Saved: the story shows read-only with an Edit button, and the fields are back only after Edit.
+    await page.waitForSelector('#edit-story');
+    assert.equal(await page.locator('[data-key=tagline]').count(), 0);
     await page.reload();
+    await page.waitForSelector('#edit-story');
+    assert.match(await page.locator('#preview').innerText(), /Family-run diner/);
+    await page.click('#edit-story');
+    await page.waitForSelector('.sty-layout');
+    assert.equal(await page.locator('#save').isDisabled(), true, 'Save changes stays off until something changes');
+    // Cancel with typed changes asks first; discarding puts the saved story back, read-only.
+    await page.fill('[data-key=tagline]', 'Changed my mind');
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.click('#cancel-edit');
+    assert.equal(await page.inputValue('[data-key=tagline]'), 'Changed my mind');
+    page.once('dialog', dialog => dialog.accept());
+    await page.click('#cancel-edit');
+    await page.waitForSelector('#edit-story');
+    assert.doesNotMatch(await page.locator('#preview').innerText(), /Changed my mind/);
+    await page.click('#edit-story');
     await page.waitForSelector('.sty-layout');
     assert.equal(await page.inputValue('[data-key=tagline]'), 'Family-run diner');
     assert.equal(await page.inputValue('[data-key=ownerNote]'), 'Come say hi.');

@@ -61,3 +61,8 @@
 .sty-form h3{margin:0 0 var(--sp-3)}
 .chip:disabled{opacity:.5;cursor:not-allowed}
 .story-nudge{display:flex;gap:var(--sp-3);align-items:center}
+.sty-read-bar{position:static;margin:0 0 var(--sp-4)}
+.sty-readonly .sty-preview{max-height:none;position:static}
+.sty-actions{display:flex;gap:var(--sp-3)}
+.sty-bar .primary:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:600px){.sty-actions{width:100%}.sty-actions>*{flex:1}.sty-bar{flex-wrap:wrap}}
