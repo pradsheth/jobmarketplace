@@ -3,6 +3,8 @@
 // worker's job search answer workers only.
 import { landingFor } from './auth/index.js';
 
+const LANDING = 'client/landing/landing.html';
+
 export const PAGES = {
   '/worker': { file: 'client/worker/worker.html', role: 'worker' },
   '/employer': { file: 'client/employer/employer.html', role: 'employer' },
@@ -12,7 +14,8 @@ export const PAGES = {
 
 // Returns { redirect } or { file } for a page path, or null when the path is not a page.
 export function routePage(pathname, user) {
-  if (pathname === '/' || pathname === '/index.html') return { redirect: user ? landingFor(user) : '/login' };
+  // The home page is the public landing page; signed-in people go straight to their dashboard.
+  if (pathname === '/' || pathname === '/index.html') return user ? { redirect: landingFor(user) } : { file: LANDING };
   const page = PAGES[pathname.replace(/\/$/, '')] || PAGES[pathname];
   if (!page) return null;
   // The sign-in pages send signed-in people to their own dashboard.

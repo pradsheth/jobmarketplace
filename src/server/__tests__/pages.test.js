@@ -16,7 +16,8 @@ test('each role opens only its own app page', () => {
 test('signed-out people go to sign-in, signed-in people skip it', () => {
   assert.deepEqual(routePage('/worker', null), { redirect: '/login' });
   assert.deepEqual(routePage('/employer', null), { redirect: '/login' });
-  assert.deepEqual(routePage('/', null), { redirect: '/login' });
+  assert.deepEqual(routePage('/', null), { file: 'client/landing/landing.html' });
+  assert.deepEqual(routePage('/index.html', null), { file: 'client/landing/landing.html' });
   assert.deepEqual(routePage('/login', null), { file: 'client/auth/login.html' });
   assert.deepEqual(routePage('/', employer), { redirect: '/employer#dashboard' });
   assert.deepEqual(routePage('/index.html', worker), { redirect: '/worker#dashboard' });

@@ -1,0 +1,74 @@
+/* Public landing page for job seekers. Colors, type and spacing come from shared/tokens.css (dark via dark.css). */
+.landing{background:var(--bg);color:var(--text)}
+.lp-header{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);max-width:1120px;margin:0 auto;padding:var(--sp-4) var(--sp-5)}
+.lp-header .brand{padding:0}
+.lp-nav{display:flex;align-items:center;gap:var(--sp-4)}
+.lp-link{font-weight:var(--fw-semibold);color:var(--text-2);padding:var(--sp-2)}
+.lp-link:hover{color:var(--link)}
+.lp-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2);border-radius:var(--radius);padding:10px var(--sp-4);font-size:var(--fs-base);font-weight:var(--fw-semibold);line-height:var(--lh-tight);border:1px solid transparent;text-align:center}
+.lp-btn-lg{padding:14px var(--sp-5);font-size:var(--fs-md)}
+.lp-btn-primary{background:var(--primary);color:var(--on-primary)}
+.lp-btn-primary:hover{background:var(--primary-hover)}
+.lp-btn-ghost{background:var(--surface);color:var(--text-2);border-color:var(--border-input)}
+.lp-btn-ghost:hover{background:var(--surface-2)}
+main{max-width:1120px;margin:0 auto;padding:0 var(--sp-5)}
+
+.lp-hero{display:grid;grid-template-columns:1.1fr .9fr;gap:var(--sp-6);align-items:center;background:linear-gradient(120deg,var(--accent-soft) 0%,var(--accent-soft) 50%,var(--tint) 100%);border:1px solid var(--accent-border);border-radius:var(--radius-lg);padding:var(--sp-7) var(--sp-6);margin-top:var(--sp-4);overflow:hidden}
+.lp-hero h1{font:var(--fw-bold) clamp(var(--fs-2xl),5vw,3rem)/var(--lh-tight) var(--font);letter-spacing:var(--ls-heading);margin:var(--sp-4) 0 var(--sp-3)}
+.lp-hero h1 em{color:var(--accent-strong);font-style:normal}
+.lp-lead{font-size:var(--fs-lg);line-height:var(--lh-loose);color:var(--text-2);max-width:34rem;margin:0 0 var(--sp-5)}
+.lp-actions{display:flex;flex-wrap:wrap;gap:var(--sp-3)}
+.lp-actions-center{justify-content:center}
+.lp-note{font-size:var(--fs-sm);color:var(--text-muted);margin:var(--sp-4) 0 0}
+.lp-note a{color:var(--accent-text);font-weight:var(--fw-semibold);text-decoration:underline}
+
+.lp-hero-art{position:relative;min-height:280px}
+.lp-sun{position:absolute;top:0;right:12%;width:150px;height:75px;border-radius:150px 150px 0 0;background:var(--accent);opacity:.9}
+.lp-float{position:absolute;display:grid;gap:var(--sp-1);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--sp-3) var(--sp-4);box-shadow:var(--shadow-md);font-size:var(--fs-sm)}
+.lp-float small{font-size:var(--fs-xs);color:var(--text-muted)}
+.lp-float-match{top:70px;left:0}
+.lp-float-interview{top:150px;right:0}
+.lp-float-reply{bottom:0;left:12%}
+
+.lp-pill{display:inline-block;justify-self:start;border-radius:var(--radius-pill);padding:2px var(--sp-2);font-size:var(--fs-xs);font-weight:var(--fw-semibold)}
+.lp-pill-ok{background:var(--success-soft);color:var(--success)}
+
+.lp-section-title{font:var(--fw-bold) var(--fs-xl)/var(--lh-heading) var(--font);letter-spacing:var(--ls-heading);text-align:center;margin:var(--sp-7) 0 var(--sp-5)}
+.lp-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-4)}
+.lp-card{position:relative;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--sp-5);box-shadow:var(--shadow-sm)}
+.lp-card h3{font:var(--fw-bold) var(--fs-lg)/var(--lh-heading) var(--font);margin:var(--sp-3) 0 var(--sp-2)}
+.lp-card p{margin:0;color:var(--text-muted);font-size:var(--fs-base);line-height:var(--lh-loose)}
+.lp-step{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--primary);color:var(--on-primary);font-size:var(--fs-sm);font-weight:var(--fw-bold);margin-top:var(--sp-4)}
+.lp-visual{display:grid;gap:var(--sp-2);background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);padding:var(--sp-4);height:212px;align-content:center;font-size:var(--fs-sm)}
+.lp-meter{display:flex;align-items:center;gap:var(--sp-2);color:var(--text-2)}
+.lp-bar{flex:1;height:8px;border-radius:var(--radius-pill);background:var(--tint-strong);overflow:hidden}
+.lp-bar i{display:block;height:100%;background:var(--primary)}
+.lp-chips{display:flex;flex-wrap:wrap;gap:var(--sp-1)}
+.lp-chips span{background:var(--tint);color:var(--text-2);border-radius:var(--radius-pill);padding:2px var(--sp-2);font-size:var(--fs-xs)}
+.lp-row{display:flex;align-items:center;gap:var(--sp-2);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:var(--sp-2) var(--sp-3);color:var(--text-2)}
+.lp-slot{display:grid;gap:2px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:var(--sp-2) var(--sp-3)}
+.lp-slot small{font-size:var(--fs-xs);color:var(--text-muted)}
+.lp-slot-on{border-color:var(--primary);background:var(--tint)}
+.lp-bubble{max-width:80%;border-radius:var(--radius-lg);padding:var(--sp-2) var(--sp-3);font-size:var(--fs-sm)}
+.lp-bubble-in{background:var(--surface);border:1px solid var(--border);color:var(--text-2);justify-self:start}
+.lp-bubble-out{background:var(--primary);color:var(--on-primary);justify-self:end}
+
+.lp-cta{text-align:center;background:var(--tint);border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--sp-7) var(--sp-5);margin:var(--sp-7) 0}
+.lp-cta h2{font:var(--fw-bold) var(--fs-2xl)/var(--lh-tight) var(--font);letter-spacing:var(--ls-heading);margin:0 0 var(--sp-2)}
+.lp-cta p{color:var(--text-2);margin:0 0 var(--sp-5);font-size:var(--fs-md)}
+.lp-footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:var(--sp-3);max-width:1120px;margin:0 auto;padding:var(--sp-5);color:var(--text-muted);font-size:var(--fs-sm);border-top:1px solid var(--border)}
+.lp-footer a{color:var(--link);font-weight:var(--fw-semibold)}
+
+@media(max-width:900px){
+  .lp-hero{grid-template-columns:1fr;padding:var(--sp-6) var(--sp-5)}
+  .lp-hero-art{min-height:240px}
+  .lp-grid{grid-template-columns:1fr}
+}
+@media(max-width:480px){
+  .lp-header,main{padding-left:var(--sp-4);padding-right:var(--sp-4)}
+  .lp-nav .lp-btn{padding:var(--sp-2) var(--sp-3)}
+  .lp-actions .lp-btn{width:100%}
+  .lp-hero-art{display:grid;gap:var(--sp-3);min-height:0}
+  .lp-sun{position:static;justify-self:center;width:120px;height:60px;border-radius:120px 120px 0 0}
+  .lp-float{position:static}
+}
