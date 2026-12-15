@@ -5,7 +5,7 @@
 import { AGES, AVAILABILITY_NOTES, BLOCKS, CERTS, DAYS, EDUCATION, FAR_IF, FAR_MAX, FAR_MIN, HOURS, LEVELS, NEAR_MAX, NEAR_MIN, OTHER_EXPERIENCE, PAY_FLOORS, PAY_MAX, PAY_MIN, PERKS, REFERENCE_KINDS, ROLES, SKILLS, TRANSPORT, availabilityText, emptyJobProfile, validateJobProfile } from '../../shared/job-profile.js';
 import { addOwn, isCustomPay, payText, startOptions, suggestedBadges, todayIso, validPay } from '../../shared/profile-suggestions.js';
 import { chips, noneChip, ownAnswers } from './profile-fields.js';
-import { PROFILE_CARDS, availabilityHeadline, initials, plainLabel, profileCompleteness, profileHeadline } from '../../shared/profile-summary.js';
+import { PROFILE_CARDS, availabilityHeadline, initials, nextCardAfter, plainLabel, profileCompleteness, profileHeadline } from '../../shared/profile-summary.js';
 import { profileInputs, saveProfile } from '../shared/account.js';
 import { escape, toast } from '../shared/ui.js';
 
@@ -179,7 +179,7 @@ function cardHtml(card, result) {
   const head = `<header class="pp-section-head"><div><h2 id="pp-h-${card.id}">${escape(card.title)}${status.done || card.id === 'about' ? '' : ` <span class="pp-pts">+${status.points} pts</span>`}</h2><p class="pp-sub">${escape(CARD_TIPS[card.id])}</p></div>${editing ? '' : `<button type="button" class="pp-edit" data-edit="${card.id}" data-key="edit:${card.id}" aria-label="${empty ? 'Add' : 'Edit'} ${escape(card.title.toLowerCase())}" ${editId ? 'disabled' : ''}>${empty ? '＋ Add' : '✎ Edit'}</button>`}</header>`;
   if (editing) {
     const body = editors[card.id](draft, accountProfile());
-    const following = card.id === 'about' ? null : nextCardAfter(card.id, withDefaults(draft));
+    const following = card.id === 'about' ? null : nextCardAfter(card.id, withDefaults(draft), accountProfile());
     const lock = busy ? 'disabled' : '';
     const saveButton = `<button type="${card.id === 'about' ? 'submit' : 'button'}" class="${following ? 'outline' : 'primary'}" data-save ${lock}>${busy ? 'Saving…' : 'Save'}</button>`;
     const nextButton = following ? `<button type="button" class="primary" data-save-next ${lock}>Save and next: ${escape(following.title)} →</button>` : '';
@@ -214,13 +214,6 @@ function draw() {
 }
 
 // --- Actions ----------------------------------------------------------------------------------------
-/** The next card, after `id` in page order and wrapping round, that still has an unanswered question for this profile. */
-function nextCardAfter(id, profile) {
-  const { cards } = profileCompleteness(profile, accountProfile());
-  const at = PROFILE_CARDS.findIndex(card => card.id === id);
-  return [...PROFILE_CARDS.slice(at + 1), ...PROFILE_CARDS.slice(0, at)].find(card => !cards[card.id].done) || null;
-}
-
 /** What to tell the job seeker after a save: the points they just earned and where they stand. */
 function savedMessage(before, after) {
   if (!before.ready && after.ready) return 'Saved. You can now apply in one tap.';
@@ -274,7 +267,7 @@ async function saveJobProfile(advance = false) {
     busy = false;
     stopEdit(id);
     toast(savedMessage(before, profileCompleteness(saved, accountProfile())));
-    const following = advance ? nextCardAfter(id, saved) : null;
+    const following = advance ? nextCardAfter(id, saved, accountProfile()) : null;
     if (following) startEdit(following.id);
   } catch (error_) {
     busy = false; draw();

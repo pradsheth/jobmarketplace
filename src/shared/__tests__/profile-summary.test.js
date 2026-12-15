@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyJobProfile, SECTIONS } from '../job-profile.js';
-import { PROFILE_CARDS, availabilityHeadline, cardFor, initials, plainLabel, profileCompleteness, profileHeadline } from '../profile-summary.js';
+import { PROFILE_CARDS, availabilityHeadline, cardFor, initials, nextCardAfter, plainLabel, profileCompleteness, profileHeadline } from '../profile-summary.js';
 
 const account = { fullName: 'Sam Lee', phone: '555-0100', location: 'Austin, TX' };
 const complete = () => ({
@@ -81,4 +81,21 @@ test('the availability headline counts days and shows hours', () => {
 test('the headline includes roles a job seeker added themselves', () => {
   assert.equal(profileHeadline({ roles: ['food'], customRoles: ['Dog walker'], level: '1-3' }), 'Food service, Dog walker · 1-3 years experience');
   assert.equal(profileHeadline({ roles: [], customRoles: ['Dog walker'] }), 'Dog walker');
+});
+
+test('Save and next only moves down the page and ends, so skipped optional cards never loop', () => {
+  const account = { fullName: 'Sam Lee', phone: '555-0100', location: 'Austin, TX' };
+  const profile = { ...emptyJobProfile(), roles: ['food'], level: '1-3' };
+  // Walk the way a job seeker would who answers nothing new on each card: every hop must go forward.
+  const order = PROFILE_CARDS.map(card => card.id);
+  const visited = [];
+  let at = 'experience';
+  while (at && visited.length < 20) {
+    visited.push(at);
+    at = nextCardAfter(at, profile, account)?.id;
+  }
+  assert.deepEqual(visited, ['experience', 'skills', 'preferences', 'eligibility', 'reference']);
+  assert.ok(visited.every((id, index) => index === 0 || order.indexOf(id) > order.indexOf(visited[index - 1])));
+  assert.equal(nextCardAfter('reference', profile, account), null, 'the last card has no next');
+  assert.equal(nextCardAfter('skills', { ...profile, certs: ['cpr'], transport: 'car', near: 5, startDate: '2026-12-20', payFloor: '17', age: '18-plus', workAuth: 'yes', referenceNone: true }, account), null, 'nothing unfinished below');
 });
