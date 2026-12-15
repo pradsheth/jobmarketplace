@@ -2,7 +2,7 @@
 // a pasted job description or a position from the careers page) and land on a prefilled review where posting
 // is one tap. Four sections open only when the employer wants to change something.
 import { BLOCKS, DAYS } from '../../shared/job-profile.js';
-import { EXPERIENCE, EXPERIENCE_HINTS, MAX_QUESTIONS, MINOR_HOURS_NOTE, QUESTION_BANK, RADII, coveredByShifts, dedupeQuestions, SHIFT_PRESETS, SHIFT_PRESET_LABELS, TEMPLATES, defaultHiring, guessTemplate, hiringFromTemplate, parseDescription, parseSpoken, questionFor, shiftSummary } from '../../shared/hiring.js';
+import { EXPERIENCE, EXPERIENCE_HINTS, MAX_QUESTIONS, QUESTION_GROUPS, SOFT_CUSTOM_LIMIT, SOFT_QUESTION_LIMIT, coveredReason, offerableQuestions, suggestedQuestions, MINOR_HOURS_NOTE, QUESTION_BANK, RADII, dedupeQuestions, SHIFT_PRESETS, SHIFT_PRESET_LABELS, TEMPLATES, defaultHiring, guessTemplate, hiringFromTemplate, parseDescription, parseSpoken, questionFor, shiftSummary } from '../../shared/hiring.js';
 import { api, attempt, escape, seg, setRow, toast, toggle } from './employer-kit.js';
 import { safeUrl } from '../../shared/core.js';
 
@@ -21,7 +21,7 @@ export function mountCreate(element, context) {
   ctx = context;
   clearInterval(timer);
   document.body.classList.add('is-creating');
-  S = { step: 'start', d: null, open: new Set(), t0: Date.now(), import: null, text: '', saving: false, error: null };
+  S = { step: 'start', d: null, open: new Set(), t0: Date.now(), import: null, text: '', saving: false, error: null, own: '' };
   if (ctx.listing) {
     const l = ctx.listing;
     S.step = 'review';
@@ -94,15 +94,22 @@ const sectionBody = {
     <label class="field-label">Distance</label>${seg('set', 'radius', RADII.map(r => [r, `${r} mi`]), d.hiring.radius)}
     ${setRow('Include people who will travel farther', 'Counts job seekers whose maximum travel reaches you, with their conditions shown', toggle('flip', 'travelers', d.hiring.travelers, 'Include travelers'))}`,
   3: d => {
-    const asked = new Set(d.hiring.questions.map(q => q.key));
-    const covered = Object.keys(QUESTION_BANK).filter(key => coveredByShifts(key, d.hiring.shifts));
-    const suggestions = Object.keys(QUESTION_BANK).filter(key => !asked.has(key) && !covered.includes(key));
-    return `<p>Yes or no only, so job seekers answer in one tap. Questions marked <b>From profile</b> are free: job seekers already answered them once. Shifts, distance and experience are matched for you, so they are not asked again.</p>
-    ${d.hiring.questions.map((q, i) => `<div class="q-row"><div><b>${escape(q.text)}</b><span class="tag ${q.kind === 'profile' ? '' : 'violet'}">${q.kind === 'profile' ? 'From profile' : 'Asked on apply'}</span></div>
-      <div class="seg small"><button type="button" class="${q.must ? 'on' : ''}" data-act="must" data-name="${i}" data-value="1">Must have</button><button type="button" class="${q.must ? '' : 'on'}" data-act="must" data-name="${i}" data-value="0">Nice to have</button></div><button type="button" class="x" data-act="removeq" data-name="${i}" aria-label="Remove question">×</button></div>`).join('') || '<p class="hint-line">No questions. Everyone who fits your shifts is shown. That is fine for most jobs.</p>'}
-    ${d.hiring.questions.length < MAX_QUESTIONS ? `<label class="field-label">Add a question</label><div class="chip-row">${suggestions.map(key => `<button type="button" class="chip" data-act="addq" data-value="${key}">+ ${escape(QUESTION_BANK[key].text.replace(/\?$/, ''))}</button>`).join('')}</div>
-      ${covered.length ? '<p class="hint-line">Evening and weekend questions are not suggested because your shifts already cover them.</p>' : ''}
-      <div class="row-actions"><input id="own-question" maxlength="140" placeholder="Write your own yes/no question"><button type="button" class="outline" data-act="addown">Add</button></div>` : `<p class="hint">That is the most questions a listing can ask (${MAX_QUESTIONS}).</p>`}
+    const hiring = d.hiring;
+    const custom = hiring.questions.filter(q => q.kind === 'custom').length;
+    const offer = offerableQuestions(hiring);
+    const template = guessTemplate(d.title || '');
+    const suggested = d.title ? suggestedQuestions(hiring, template) : [];
+    const chip = key => `<button type="button" class="chip" data-act="addq" data-value="${key}">+ ${escape(QUESTION_BANK[key].text.replace(/\?$/, ''))}</button>`;
+    const covered = Object.keys(QUESTION_BANK).filter(key => coveredReason(key, hiring));
+    const crowded = hiring.questions.length > SOFT_QUESTION_LIMIT || custom > SOFT_CUSTOM_LIMIT;
+    return `<p>Ask only what could rule someone out. Yes or no, so job seekers answer in one tap. <b>From profile</b> questions are free: job seekers already answered them. Shifts, distance, experience and students are matched for you, so they are not asked again.</p>
+    ${hiring.questions.map((q, i) => `<div class="q-row"><div><b>${escape(q.text)}</b><span class="tag ${q.kind === 'profile' ? '' : 'violet'}">${q.kind === 'profile' ? 'From profile' : 'Asked on apply'}</span></div>
+      <div class="seg small"><button type="button" class="${q.must ? 'on' : ''}" data-act="must" data-name="${i}" data-value="1" aria-pressed="${q.must}">Must have</button><button type="button" class="${q.must ? '' : 'on'}" data-act="must" data-name="${i}" data-value="0" aria-pressed="${!q.must}">Nice to have</button></div><button type="button" class="x" data-act="removeq" data-name="${i}" aria-label="Remove: ${escape(q.text)}">×</button></div>`).join('') || '<p class="hint-line">No questions. Everyone who fits your shifts is shown. Add one or two only if they truly rule people out.</p>'}
+    <p class="${crowded ? 'reminder' : 'hint-line'}" id="q-count">${hiring.questions.length ? `Job seekers tap ${custom} answer${custom === 1 ? '' : 's'} when they apply${hiring.questions.length - custom ? `; ${hiring.questions.length - custom} more come from their profile` : ''}. ` : ''}${crowded ? 'That is a lot. Most listings need three to five, and every extra question loses some applicants.' : hiring.questions.length ? 'Three to five is plenty.' : ''}</p>
+    ${hiring.questions.length < MAX_QUESTIONS ? `${suggested.length ? `<label class="field-label">Suggested for ${escape(template.title.toLowerCase())}</label><div class="chip-row">${suggested.map(chip).join('')}</div>` : ''}
+      ${QUESTION_GROUPS.map(([group, label]) => { const keys = offer.filter(key => QUESTION_BANK[key].group === group && !suggested.includes(key)); return keys.length ? `<label class="field-label">${label}</label><div class="chip-row">${keys.map(chip).join('')}</div>` : ''; }).join('')}
+      ${covered.length ? '<p class="hint-line">Not offered because the listing already says it: evenings and weekends (your shifts)' + (covered.includes('coffee') ? ' and coffee experience (freshers welcome)' : '') + '.</p>' : ''}
+      <label class="field-label" for="own-question">Your own question</label><div class="row-actions"><input id="own-question" maxlength="140" placeholder="Write your own yes/no question"><button type="button" class="outline" data-act="addown">Add</button></div>` : `<p class="hint">That is the most questions a listing can ask (${MAX_QUESTIONS}).</p>`}
     <p class="hint"><b>Must have</b> moves job seekers who answer no out of your ranked list. <b>Nice to have</b> only lowers their rank.</p>`;
   }
 };
@@ -111,7 +118,7 @@ const summaries = d => [
   `${d.title || 'Add a title'} · ${d.details || 'add pay'} · ${d.location || 'add a location'} · ${d.openings} opening${d.openings === 1 ? '' : 's'}`,
   shiftSummary(d.hiring.shifts).replace(/^./, letter => letter.toUpperCase()),
   `${EXPERIENCE.find(([id]) => id === d.hiring.experience)[1]} · ${[d.hiring.highSchool && 'high school', d.hiring.college && 'college'].filter(Boolean).join(' + ') || 'no students'} · ${d.hiring.radius} mi${d.hiring.travelers ? ' + travelers' : ''}`,
-  d.hiring.questions.length ? `${d.hiring.questions.length} question${d.hiring.questions.length === 1 ? '' : 's'} · ${d.hiring.questions.filter(q => q.must).length} must have` : 'No questions'
+  d.hiring.questions.length ? `${d.hiring.questions.length} question${d.hiring.questions.length === 1 ? '' : 's'} · ${d.hiring.questions.filter(q => q.kind === 'custom').length} to tap on apply · ${d.hiring.questions.filter(q => q.must).length} must have` : 'No questions'
 ];
 
 function preview(d) {
@@ -133,8 +140,29 @@ function review() {
     <div class="post-bar"><div class="post-bar-inner"><div><b>⏱ <span id="timer">0:00</span></b><small>since you started</small></div><div class="post-actions">${S.editing ? '' : '<button class="outline" data-act="draft">Save as draft</button>'}<button class="outline" data-act="cancel">Cancel</button>${reopening ? '' : `<button class="${editing && ctx.offBoard ? 'outline' : 'primary'}" data-act="post" ${S.saving ? 'disabled' : ''}>${editing ? 'Save changes' : 'Post listing →'}</button>`}${editing && ctx.offBoard ? `<button class="primary" data-act="reopen" ${S.saving ? 'disabled' : ''}>Reopen listing →</button>` : ''}</div></div></div>`;
 }
 
+/** A selector that finds the same control again after the page is redrawn. */
+function selectorFor(element) {
+  if (!element || !root.contains(element)) return '';
+  if (element.id) return `#${element.id}`;
+  const { field, act, name, value, index } = element.dataset;
+  if (field) return `[data-field="${field}"]`;
+  if (act) return `[data-act="${act}"]${name != null ? `[data-name="${name}"]` : ''}${value != null ? `[data-value="${value}"]` : ''}`;
+  if (index != null) return `[data-index="${index}"]`;
+  return '';
+}
+// Every tap redraws the page. The scroll position, the focused control and half-typed text are put back so
+// nothing jumps, loses the keyboard or empties a box the employer is typing in.
 function draw() {
+  const y = window.scrollY;
+  const focus = selectorFor(document.activeElement);
+  const field = document.activeElement;
+  const caret = field && 'selectionStart' in field ? [field.selectionStart, field.selectionEnd] : null;
   root.innerHTML = `<div class="back-row"><button class="text-button" data-act="cancel">← Back</button></div>${S.step === 'start' ? startScreen() : review()}`;
+  const own = root.querySelector('#own-question');
+  if (own) own.value = S.own || '';
+  window.scrollTo(0, y);
+  const again = focus && root.querySelector(focus);
+  if (again) { again.focus({ preventScroll: true }); if (caret && 'setSelectionRange' in again) try { again.setSelectionRange(...caret); } catch { /* not a text box */ } }
   tick();
 }
 function tick() {
@@ -218,6 +246,7 @@ function bind() {
       if (S.error?.field === field) { S.error = null; event.target.removeAttribute('aria-invalid'); event.target.classList.remove('invalid'); event.target.parentElement.querySelector('.field-error')?.remove(); }
     }
     if (event.target.id === 'desc') S.text = event.target.value;
+    if (event.target.id === 'own-question') S.own = event.target.value;
   });
   root.addEventListener('change', async event => {
     if (event.target.id === 'desc-file') {
@@ -246,10 +275,10 @@ function bind() {
     // Picking shifts that already answer a question removes it, and says so.
     const dropRepeated = () => {
       if (S.error?.field === 'shifts' && h.shifts.length) S.error = null;
-      const { questions, removed } = dedupeQuestions(h.questions, h.shifts);
+      const { questions, removed } = dedupeQuestions(h.questions, h);
       if (!removed.length) return;
       h.questions = questions;
-      toast(`Removed "${removed.map(q => q.text).join('", "')}" because your shifts already say it.`);
+      toast(`Removed "${removed.map(q => q.text).join('", "')}" because the listing already says it.`);
     };
     switch (act) {
       case 'cancel': ctx.onCancel(); return;
@@ -323,7 +352,7 @@ function bind() {
         dropRepeated(); break;
       }
       case 'cell': h.shifts = h.shifts.includes(value) ? h.shifts.filter(key => key !== value) : [...h.shifts, value]; dropRepeated(); break;
-      case 'set': h[name] = name === 'radius' ? Number(value) : value; break;
+      case 'set': h[name] = name === 'radius' ? Number(value) : value; if (name === 'experience') dropRepeated(); break;
       case 'flip': h[name] = !h[name]; break;
       case 'must': h.questions[Number(name)].must = value === '1'; break;
       case 'removeq': h.questions.splice(Number(name), 1); break;
@@ -334,6 +363,7 @@ function bind() {
         let key; let n = 1;
         do key = `own-${n++}`; while (h.questions.some(q => q.key === key));
         h.questions.push({ key, text: text.endsWith('?') ? text : `${text}?`, kind: 'custom', must: false });
+        S.own = '';
         break;
       }
       default: return;

@@ -72,6 +72,8 @@ Post a listing opens with the quickest ways first: **bring in positions from you
 
 - Experience choices are ordered Fresher, Experienced, Either.
 - Questions the shifts already answer (evenings, weekends) are not asked: templates leave them out, picking such shifts removes them, and they are not suggested (`dedupeQuestions`).
+- The Questions section keeps to what can rule someone out: a small set per template (two to four), plus tap-to-add questions grouped as Physical, Skills and certificates, Schedule and travel, and Work environment, with the ones that fit the role suggested first. Profile-based questions (hours a week, POS, coffee experience, CPR) are free for job seekers; the others are one tap on apply. Qualities everyone answers yes to (communication, enthusiasm) are deliberately not questions. A question is not offered when the listing already says it: evenings and weekends (shifts), coffee experience (freshers welcome), lifting 25 lb once 50 lb is asked. Past five questions the page says so. The question bank lives in `src/shared/hiring.js`.
+- `scripts/e2e/create-listing.mjs` clicks through this flow in a real browser (desktop or phone) and fails on scroll jumps, lost focus or lost typing; it needs `playwright-core` and Chrome, so it is not part of `npm test`.
 - Shift group chips show when they are on. Missing title, location or contact is shown next to its field.
 
 ## Run

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MINOR_HOURS_NOTE, QUESTION_BANK, SHIFT_PRESETS, TEMPLATES, WEIGHTS, defaultHiring, firstNameAndInitial, funnel, hiringFromTemplate, appliedApplications, isApplied, isSaved, savedJobs, questionFor, rank, readyNow, EXPERIENCE, coveredByShifts, dedupeQuestions, parseSpoken, shiftSummary, validateHiring } from '../hiring.js';
+import { MINOR_HOURS_NOTE, QUESTION_BANK, SHIFT_PRESETS, TEMPLATES, WEIGHTS, defaultHiring, firstNameAndInitial, funnel, hiringFromTemplate, appliedApplications, isApplied, isSaved, savedJobs, questionFor, rank, readyNow, EXPERIENCE, MAX_QUESTIONS, QUESTION_GROUPS, SOFT_CUSTOM_LIMIT, answerFor, offerableQuestions, suggestedQuestions, coveredByShifts, dedupeQuestions, parseSpoken, shiftSummary, validateHiring } from '../hiring.js';
 import { emptyJobProfile } from '../job-profile.js';
 
 const today = '2026-12-14';
@@ -171,4 +171,50 @@ test('a spoken sentence becomes a filled-in listing', () => {
   assert.deepEqual([...new Set(read.hiring.shifts.map(key => key.split('.')[0]))].sort(), ['Sat', 'Sun']);
   assert.equal(read.hiring.questions.find(q => q.key === 'lift').must, true);
   assert.equal(parseSpoken('blah').found.length, 0);
+});
+
+test('every template asks a small, sensible set of questions', () => {
+  for (const template of TEMPLATES) {
+    const { questions } = hiringFromTemplate(template);
+    assert.ok(questions.length >= 2 && questions.length <= 4, `${template.title} asks ${questions.length}`);
+    assert.ok(questions.filter(q => q.kind === 'custom').length <= SOFT_CUSTOM_LIMIT, `${template.title} custom`);
+    for (const key of template.suggest) assert.ok(QUESTION_BANK[key], key);
+  }
+});
+
+test('every question belongs to a group and validates on a listing', () => {
+  const groups = new Set(QUESTION_GROUPS.map(([id]) => id));
+  const keys = Object.keys(QUESTION_BANK);
+  assert.ok(keys.length - MAX_QUESTIONS > 0);
+  for (const key of keys) assert.ok(groups.has(QUESTION_BANK[key].group), key);
+  const result = validateHiring({ ...defaultHiring(), questions: keys.slice(0, MAX_QUESTIONS).map(key => questionFor(key)) });
+  assert.ok(result.hiring, result.error);
+});
+
+test('offered questions never repeat the listing or each other', () => {
+  const crew = hiringFromTemplate(TEMPLATES.find(t => t.id === 'crew'));
+  const offered = offerableQuestions(crew);
+  assert.ok(!offered.includes('evenings') && !offered.includes('weekends'), 'shifts cover evenings and weekends');
+  assert.ok(!offered.includes('lift-50'), 'lift 25 is already asked');
+  assert.ok(offered.includes('stand') && offered.includes('heat'));
+  assert.deepEqual(suggestedQuestions(crew, TEMPLATES.find(t => t.id === 'crew')).sort(), ['heat', 'holidays', 'min-hours', 'stand']);
+  const morningsOnly = { ...crew, shifts: SHIFT_PRESETS['weekday-mornings'] };
+  assert.ok(offerableQuestions(morningsOnly).includes('evenings'));
+  assert.ok(!offerableQuestions({ ...crew, questions: [questionFor('cash')] }).includes('pos'));
+  assert.ok(!offerableQuestions({ ...crew, experience: 'fresh' }).includes('coffee'));
+  assert.ok(offerableQuestions({ ...crew, experience: 'either' }).includes('coffee'));
+});
+
+test('new profile questions are answered from the profile, or left unknown', () => {
+  const ask = (key, profile) => answerFor(questionFor(key), { ...emptyJobProfile(), ...profile }, {}, today);
+  assert.equal(ask('min-hours', { hoursPerWeek: 'under-15' }), false);
+  assert.equal(ask('min-hours', { hoursPerWeek: '15-29' }), true);
+  assert.equal(ask('min-hours', {}), null);
+  assert.equal(ask('full-time', { hoursPerWeek: 'flexible' }), true);
+  assert.equal(ask('full-time', { hoursPerWeek: '15-29' }), false);
+  assert.equal(ask('pos', { skills: ['pos'] }), true);
+  assert.equal(ask('pos', { skills: ['cooking'] }), false);
+  assert.equal(ask('pos', { skills: [] }), null);
+  assert.equal(ask('coffee', { roles: ['barista'] }), true);
+  assert.equal(ask('cpr', { certs: ['first-aid'] }), true);
 });

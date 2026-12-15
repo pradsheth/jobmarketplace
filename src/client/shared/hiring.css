@@ -118,3 +118,4 @@ dialog.sheet{width:min(560px,calc(100% - 24px));max-height:92vh;padding:0;overfl
 .quick-n{width:26px;height:26px;border-radius:50%;background:var(--nh-coral);color:var(--on-accent);display:grid;place-items:center;font-size:var(--fs-sm);flex:none}
 .quick textarea{margin-top:4px}.text-button.file-button{cursor:pointer}.listening{animation:pulse 1.2s infinite}@keyframes pulse{50%{opacity:.7}}
 @media(prefers-reduced-motion:reduce){.listening{animation:none}}
+@media(max-width:600px){.q-row{position:relative;padding-right:30px}.q-row .x{position:absolute;top:10px;right:0}}
