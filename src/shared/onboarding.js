@@ -1,8 +1,9 @@
 // First sign-in onboarding for job seekers: the getting-started checklist and its profile-completeness meter.
-// Shared by the browser (the Jobs page card) and tests. It reuses the profile sections in job-profile.js, so the
+// Shared by the browser (the Jobs page card) and tests. It reuses profileCompleteness from profile-summary.js (the same numbers as the My profile page), so the
 // meter and the server's matching agree on what "complete" means: employers only see a job seeker as a match
 // once every required section is done (see server/matching), which is the same test as one-tap apply.
-import { SECTIONS, emptyJobProfile, readyToApply, score } from './job-profile.js';
+import { SECTIONS, emptyJobProfile } from './job-profile.js';
+import { profileCompleteness } from './profile-summary.js';
 
 // The checklist groups the profile sections into a few steps a person can finish in a minute or two each.
 const GROUPS = [
@@ -27,7 +28,8 @@ export function onboardingState(jobProfile, profile, applications = []) {
     { id: 'job', title: 'Save a job or apply to one', hint: 'Tap Interested on a job you like. Employers can then invite you.', done: applications.length > 0 }
   ];
   const done = steps.filter(step => step.done).length;
-  return { steps, done, total: steps.length, points: score(p, account), matchReady: readyToApply(p, account) };
+  const { percent, ready } = profileCompleteness(p, account);
+  return { steps, done, total: steps.length, points: percent, matchReady: ready };
 }
 
 /** Whether the checklist should still show: not dismissed and the profile is not yet match-ready. */
