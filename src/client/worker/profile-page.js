@@ -180,7 +180,7 @@ function cardHtml(card, result) {
     const body = editors[card.id](draft, accountProfile());
     const following = card.id === 'about' ? null : nextCardAfter(card.id, withDefaults(draft), accountProfile());
     const lock = busy ? 'disabled' : '';
-    const saveButton = `<button type="${card.id === 'about' ? 'submit' : 'button'}" class="${following ? 'outline' : 'primary'}" data-save ${lock}>${busy ? 'Saving…' : 'Save'}</button>`;
+    const saveButton = `<button type="${card.id === 'about' ? 'submit' : 'button'}" class="${following ? 'outline' : 'primary'}" data-save ${lock}>${busy ? 'Saving…' : 'Save changes'}</button>`;
     const nextButton = following ? `<button type="button" class="primary" data-save-next ${lock}>Save and next: ${escape(following.title)} →</button>` : '';
     const actions = `<div class="pp-actions"><button type="button" class="outline" data-cancel ${lock}>Cancel</button>${saveButton}${nextButton}</div>`;
     const inner = `<div class="pp-editor">${body}${actions}</div>`;
@@ -233,6 +233,13 @@ function flushPending() {
 const dirty = () => Boolean(draft) && JSON.stringify(draft) !== JSON.stringify(saved);
 
 /** Whether the About form differs from what is saved. */
+// Cancel and Escape ask before throwing away typed changes (the same rule as the Business profile).
+const hasUnsaved = () => {
+  if (!editId) return false;
+  if (editId === 'about') { const form = root.querySelector('form[data-form=about]'); return Boolean(form) && aboutChanged(form); }
+  return dirty() || Object.values(pending || {}).some(value => String(value || '').trim());
+};
+const confirmDiscard = () => !hasUnsaved() || confirm('Discard your changes?');
 const aboutChanged = form => Object.entries(readProfile(form)).some(([key, value]) => value !== (accountProfile()[key] || ''));
 
 /**
@@ -327,7 +334,7 @@ function bind() {
     if (!target || target.disabled) return;
     const { dataset } = target;
     if (dataset.edit) { startEdit(dataset.edit); return; }
-    if (dataset.cancel != null) { stopEdit(editId); return; }
+    if (dataset.cancel != null) { if (confirmDiscard()) stopEdit(editId); return; }
     if (dataset.save != null && editId !== 'about') { saveJobProfile(); return; }
     if (dataset.saveNext != null) { saveJobProfile(true); return; }
     if (!editId || editId === 'about') return;
@@ -413,7 +420,7 @@ function bind() {
   });
   // Escape works wherever focus is on the page (a click on the checklist leaves focus on the page body).
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && editId && !busy && root.isConnected && root.offsetParent !== null && !document.querySelector('dialog[open]')) { event.preventDefault(); stopEdit(editId); }
+    if (event.key === 'Escape' && editId && !busy && root.isConnected && root.offsetParent !== null && !document.querySelector('dialog[open]')) { event.preventDefault(); if (confirmDiscard()) stopEdit(editId); }
   });
   root.addEventListener('keydown', event => {
     const field = event.target.dataset?.ownInput;
