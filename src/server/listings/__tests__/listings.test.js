@@ -125,3 +125,18 @@ test('a listing saved as paused counts as closed, since employers only have a Cl
   assert.equal(statusOf({ status: 'live' }), 'live');
   assert.equal(statusOf({ closed: true }), 'closed');
 });
+
+test('a listing cannot pay under the minimum wage where it is, on posting or editing', async t => {
+  const app = await startServer(t);
+  const joes = await app.signUp('employer', "Joe's Tacos");
+  const sanJose = { ...listing, location: '1 Market St, San Jose, CA 95113' };
+  const low = await joes('POST', '/api/listings', { ...sanJose, details: '$16-19/hour' });
+  assert.equal(low.status, 400);
+  assert.match(low.body.error, /minimum wage in San Jose/);
+  const ok = await joes('POST', '/api/listings', { ...sanJose, details: '$20/hour' });
+  assert.equal(ok.status, 201);
+  const edit = await joes('PUT', `/api/listings/${ok.body.listing.id}`, { details: '$15/hour' });
+  assert.equal(edit.status, 400);
+  const move = await joes('PUT', `/api/listings/${ok.body.listing.id}`, { location: 'Austin, TX' });
+  assert.equal(move.status, 200, 'a lower-wage place accepts the same pay');
+});

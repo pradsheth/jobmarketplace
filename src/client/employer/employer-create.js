@@ -5,6 +5,7 @@ import { BLOCKS, DAYS } from '../../shared/job-profile.js';
 import { EXPERIENCE, EXPERIENCE_HINTS, MAX_QUESTIONS, QUESTION_GROUPS, SOFT_CUSTOM_LIMIT, SOFT_QUESTION_LIMIT, coveredReason, offerableQuestions, suggestedQuestions, MINOR_HOURS_NOTE, QUESTION_BANK, RADII, dedupeQuestions, SHIFT_PRESETS, SHIFT_PRESET_LABELS, TEMPLATES, defaultHiring, guessTemplate, hiringFromTemplate, parseDescription, parseSpoken, questionFor, shiftSummary } from '../../shared/hiring.js';
 import { api, attempt, escape, seg, setRow, toast, toggle } from './employer-kit.js';
 import { safeUrl } from '../../shared/core.js';
+import { floorMessage, formatRate, liftToFloor, minimumWage, payBelowFloor } from '../../shared/minimum-wage.js';
 
 let root = null;
 let ctx = null;
@@ -39,7 +40,7 @@ export function unmountCreate() { clearInterval(timer); stopListening(); documen
 
 const profile = () => ctx.account?.profile || {};
 function start(template, extra = {}) {
-  S.d = { title: template.title, location: profile().location || '', details: template.pay, contact: 'Message me on NextHour', url: '', openings: 2, hiring: hiringFromTemplate(template), ...extra };
+  S.d = { title: template.title, location: profile().location || '', details: liftToFloor(template.pay, profile().location), contact: 'Message me on NextHour', url: '', openings: 2, hiring: hiringFromTemplate(template), ...extra };
   S.step = 'review';
   S.t0 = Date.now();
   S.source = extra.source || `the ${template.title} template`;
@@ -71,11 +72,12 @@ function startScreen() {
     ${past.length ? `<div class="card"><h3>Copy a past listing</h3><p>Reuse what already worked.</p><div class="tpl-grid">${past.map(l => `<button class="tpl" data-act="copy" data-id="${escape(l.id)}"><span class="tpl-e">📄</span><b>${escape(l.title)}</b><small>${escape(l.details || 'Posted before')}</small></button>`).join('')}</div></div>` : ''}`;
 }
 
+const payPlaceholder = location => { const wage = minimumWage(location); return wage.known ? `e.g. ${formatRate(wage.rate)}-${Math.ceil(wage.rate) + 3}/hour` : 'e.g. $16-19/hour'; };
 const fieldError = name => S.error?.field === name ? `<span class="field-error" role="alert">${escape(S.error.message)}</span>` : '';
 const invalid = name => S.error?.field === name ? ' aria-invalid="true" class="invalid"' : '';
 const sectionBody = {
   0: d => `<div class="form-grid"><label><span class="lbl">Job title</span><input data-field="title"${invalid('title')} maxlength="100" value="${escape(d.title)}" placeholder="e.g. Line cook">${fieldError('title')}</label>
-    <label><span class="lbl">Pay <em>(shown on the listing)</em></span><input data-field="details" maxlength="100" value="${escape(d.details)}" placeholder="e.g. $16-19/hour"></label>
+    <label><span class="lbl">Pay <em>(shown on the listing)</em></span><input data-field="details"${invalid('details')} maxlength="100" value="${escape(d.details)}" placeholder="${escape(payPlaceholder(d.location))}">${fieldError('details')}<small class="hint-line" id="pay-floor">${escape(floorMessage(d.location))}</small></label>
     <label><span class="lbl">Location</span><input data-field="location"${invalid('location')} maxlength="160" value="${escape(d.location)}" placeholder="Street, city, state or ZIP">${fieldError('location')}</label>
     <label><span class="lbl">Openings</span><span class="stepper"><button type="button" class="outline" data-act="openings" data-value="-1" aria-label="Fewer openings">−</button><b>${d.openings}</b><button type="button" class="outline" data-act="openings" data-value="1" aria-label="More openings">+</button></span></label>
     <label class="wide"><span class="lbl">Job link <em>(optional)</em></span><input data-field="url"${invalid('url')} type="url" maxlength="300" value="${escape(d.url)}" placeholder="https://...">${fieldError('url')}</label>
@@ -191,6 +193,8 @@ function problem() {
   const d = S.d;
   const missing = REQUIRED.find(([field]) => !String(d[field] || '').trim());
   if (missing) return { field: missing[0], message: missing[1] };
+  const lowPay = payBelowFloor(d.details, d.location);
+  if (lowPay) return { field: 'details', message: lowPay };
   if (d.url.trim() && !safeUrl(d.url.trim())) return { field: 'url', message: 'Use a link that starts with http:// or https://.' };
   if (!d.hiring.shifts.length) return { field: 'shifts', message: 'Pick at least one shift.' };
   return null;
@@ -237,7 +241,7 @@ async function importDrafts() {
     const template = guessTemplate(position.title);
     const url = safeUrl(position.url || '');
     const ok = await attempt(() => api('POST', '/api/listings', {
-      title: position.title, location: position.location || profile().location || '', details: position.pay || template.pay, url: url || '', contact: 'Message me on NextHour',
+      title: position.title, location: position.location || profile().location || '', details: liftToFloor(position.pay || template.pay, position.location || profile().location), url: url || '', contact: 'Message me on NextHour',
       openings: 1, hiring: hiringFromTemplate(template), status: 'draft'
     }));
     if (ok) count++;
@@ -252,6 +256,10 @@ function bind() {
     if (field && S.d) {
       S.d[field] = event.target.value; refreshSummaries(); syncSave();
       if (S.error?.field === field) { S.error = null; event.target.removeAttribute('aria-invalid'); event.target.classList.remove('invalid'); event.target.parentElement.querySelector('.field-error')?.remove(); }
+    }
+    if ((field === 'location' || field === 'details') && S.d) {
+      const hint = root.querySelector('#pay-floor');
+      if (hint) hint.textContent = floorMessage(S.d.location);
     }
     if (event.target.id === 'desc') S.text = event.target.value;
     if (event.target.id === 'own-question') S.own = event.target.value;

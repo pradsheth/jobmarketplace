@@ -2,6 +2,7 @@
 // one-tap start dates, a readable pay answer, and the rule for adding an answer of their own.
 // Pure functions shared by the profile page and tests.
 import { MAX_CUSTOM_ITEMS, MAX_CUSTOM_LENGTH, PAY_FLOORS, PAY_MAX, PAY_MIN } from './job-profile.js';
+import { formatRate } from './minimum-wage.js';
 
 // Which certifications and skills usually matter for a role (ids from CERTS and SKILLS in job-profile.js).
 const BADGES_BY_ROLE = {
@@ -41,19 +42,29 @@ export const todayIso = () => isoOf(new Date());
 /** One-tap start dates for `today` (YYYY-MM-DD): right away, next week, in two weeks, in a month. */
 export const startOptions = today => [['now', 'Right away', 0], ['week', 'Next week', 7], ['two-weeks', 'In 2 weeks', 14], ['month', 'In a month', 30]].map(([id, label, days]) => ({ id, label, date: inDays(today, days) }));
 
-/** How a saved pay answer reads: "$17 an hour", "$24 an hour" for the job seeker's own amount, "Flexible", or ''. */
-export function payText(payFloor) {
+/** The pay choices to show for a place: the minimum wage first, then the ready-made amounts above it. `wage` comes
+ *  from minimumWage(location). Where the place is not known, every ready-made choice stays. */
+export function payChoices(wage) {
+  const above = PAY_FLOORS.filter(([id]) => !(Number.parseFloat(id) < wage.rate));
+  if (!wage.known || above.some(([id]) => Number.parseFloat(id) === wage.rate)) return above;
+  return [[String(wage.rate), `${formatRate(wage.rate)} minimum`], ...above];
+}
+
+/** How a saved pay answer reads: "$17 an hour", "$18.45 an hour", "Flexible", or ''. A saved amount under today's
+ *  minimum wage (the rate went up since) reads as the minimum wage. */
+export function payText(payFloor, wage = null) {
   if (!payFloor) return '';
   if (payFloor === 'flexible') return 'Flexible';
+  if (wage?.known && Number.parseFloat(payFloor) < wage.rate) return `${formatRate(wage.rate)} an hour (minimum wage in ${wage.place})`;
   const known = PAY_FLOORS.find(([id]) => id === payFloor);
   return `${known ? known[1] : `$${payFloor}`} an hour`;
 }
 
 /** The pay choices that are the job seeker's own number, not a ready-made one. */
-export const isCustomPay = payFloor => Boolean(payFloor) && !PAY_FLOORS.some(([id]) => id === payFloor);
+export const isCustomPay = (payFloor, choices = PAY_FLOORS) => Boolean(payFloor) && !choices.some(([id]) => id === payFloor);
 
-/** Whether a typed pay is a whole dollar amount the profile accepts. */
-export const validPay = text => /^\d{1,2}$/.test(String(text).trim()) && Number(text) >= PAY_MIN && Number(text) <= PAY_MAX;
+/** Whether a typed pay is a dollar amount the profile accepts: dollars and cents, and not under `floor`. */
+export const validPay = (text, floor = PAY_MIN) => /^\d{1,2}(\.\d{1,2})?$/.test(String(text).trim()) && Number(text) >= Math.max(PAY_MIN, floor) && Number(text) <= PAY_MAX;
 
 /**
  * Adds the job seeker's own answer to a list: trims it, ignores blanks and repeats (any case), and stops at the limit.
