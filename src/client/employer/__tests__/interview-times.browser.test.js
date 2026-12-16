@@ -6,7 +6,7 @@ import { openPipeline, skip, VIEWPORTS } from './pipeline-helpers.js';
 for (const [name, viewport] of VIEWPORTS) {
   test(`Interview times on ${name}: pick days, then times, then add`, { skip }, async t => {
     const { page, errors } = await openPipeline(t, viewport);
-    assert.match(await page.locator('.slots-card').innerText(), /No times yet/);
+    assert.match(await page.locator('.slots-card').innerText(), /No upcoming times/);
     await page.click('.slots-card [data-act=slotsOpen]');
     await page.waitForSelector('#sheet[open]');
     assert.match(await page.locator('.slot-add').innerText(), /Pick at least one day/);

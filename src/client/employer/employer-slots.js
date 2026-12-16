@@ -31,10 +31,10 @@ export function slotsSummary(slots, booked) {
   const taken = upcoming.filter(slot => booked.has(slot)).length;
   const pencil = '<button class="icon-edit" data-act="slotsOpen" aria-label="Edit interview times" title="Edit interview times">✎</button>';
   if (!upcoming.length) {
-    return `<div class="card slots-card"><div class="slots-head"><div><h3>Interview times</h3><p>No times yet. Add a few so job seekers can book without back-and-forth.</p></div><button class="small-primary" data-act="slotsOpen">Add times</button></div></div>`;
+    return `<div class="card slots-card"><div class="slots-head"><div><h3>Interview times</h3><p>No upcoming times. Add a few so job seekers can book without back-and-forth.</p></div><button class="small-primary" data-act="slotsOpen">Add times</button></div></div>`;
   }
   const shown = upcoming.slice(0, 4);
-  return `<div class="card slots-card"><div class="slots-head"><div><h3>Interview times</h3><p>${upcoming.length - taken} open${taken ? `, ${taken} booked` : ''}. Job seekers pick one, or you set it up for them.</p></div>${pencil}</div>
+  return `<div class="card slots-card"><div class="slots-head"><div><h3>Interview times</h3><p>${upcoming.length === taken ? `All ${taken} time${taken === 1 ? ' is' : 's are'} booked. Add more so others can book too.` : `${upcoming.length - taken} open${taken ? `, ${taken} booked` : ''}. Job seekers pick one, or you set it up for them.`}</p></div>${pencil}</div>
     <div class="chip-row">${shown.map(slot => `<span class="chip static${booked.has(slot) ? ' booked' : ''}">${escape(slotText(slot))}${booked.has(slot) ? ' · Booked' : ''}</span>`).join('')}${upcoming.length > shown.length ? `<span class="chip static">+${upcoming.length - shown.length} more</span>` : ''}</div></div>`;
 }
 
@@ -53,6 +53,6 @@ export function slotsSheet(slots, booked, draft) {
     <h3 class="step"><b>2</b> What times?</h3><div class="chip-row">${HOURS.map(hourChip).join('')}</div>
     <div class="slot-add"><button class="small-primary" data-act="addSlots" ${add.length && add.length <= room ? '' : 'aria-disabled="true"'}>${add.length ? `Add ${add.length} time${add.length === 1 ? '' : 's'}` : 'Add times'}</button><small>${escape(status) || `${draft.days.length} day${draft.days.length === 1 ? '' : 's'} × ${draft.hours.length} time${draft.hours.length === 1 ? '' : 's'}`}</small></div>
     <h3 class="step">Your times${upcoming.length ? ` (${upcoming.length})` : ''}</h3>
-    ${upcoming.length ? Object.entries(groups).map(([day, items]) => `<div class="slot-day"><b>${escape(dayText(day))}</b><div class="chip-row">${items.map(slot => booked.has(slot) ? `<span class="chip static booked">${escape(timeText(slot))} · Booked</span>` : `<span class="chip static">${escape(timeText(slot))}<button class="x" data-act="removeSlot" data-slot="${escape(slot)}" aria-label="Remove ${escape(slotText(slot))}">×</button></span>`).join('')}</div></div>`).join('') : '<p class="reminder">No times yet. Pick a day and a time above.</p>'}
+    ${upcoming.length ? Object.entries(groups).map(([day, items]) => `<div class="slot-day"><b>${escape(dayText(day))}</b><div class="chip-row">${items.map(slot => booked.has(slot) ? `<span class="chip static booked">${escape(timeText(slot))} · Booked</span>` : `<span class="chip static">${escape(timeText(slot))}<button class="x" data-act="removeSlot" data-slot="${escape(slot)}" aria-label="Remove ${escape(slotText(slot))}">×</button></span>`).join('')}</div></div>`).join('') : '<p class="reminder">No upcoming times. Pick a day and a time above.</p>'}
     <div class="sheet-actions"><button class="outline" data-act="closeSheet">Done</button></div>`;
 }

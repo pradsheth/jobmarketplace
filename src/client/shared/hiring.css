@@ -130,3 +130,6 @@ dialog.sheet{width:min(560px,calc(100% - 24px));max-height:92vh;padding:0;overfl
 .slot-add{position:sticky;bottom:0;z-index:1;box-shadow:0 -6px 12px var(--surface);display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 4px;padding:12px;border-radius:12px;background:var(--hf-fill)}.slot-add small{color:var(--hf-muted);font-size:var(--fs-sm)}.slot-add [aria-disabled=true]{opacity:.5}
 .slot-day{margin-top:10px}.slot-day>b{font-size:var(--fs-sm)}
 .slots-card .chip-row{margin:12px 0 0}
+
+/* long names and text never push the layout */
+.pipe-head h1,.pipe-head p,.cand-main,.cand-main b,.cand-main small,.sheet-head h2,.sheet-head p,.why,.answer span,.msg,.set-row small,.slots-head p{overflow-wrap:anywhere;min-width:0}.pipe-head>div{min-width:0}.chip.static{max-width:100%;white-space:normal}.cand-main b{display:inline-block;max-width:100%}
