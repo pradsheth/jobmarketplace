@@ -9,14 +9,14 @@ import { verifyPassword } from '../../../src/server/auth/passwords.js';
 
 const read = async (dir, name) => JSON.parse(await readFile(join(dir, name), 'utf8'));
 
-test('seeds two employers with 10 listings each and five job seekers', async () => {
+test('seeds two employers with 10 listings each and six job seekers', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'seed-'));
   const summary = await seedDemo({ dataDir: dir });
   const { users } = await read(dir, 'auth.json');
   const { listings } = await read(dir, 'listings.json');
   const { applications } = await read(dir, 'applications.json');
   assert.equal(users.filter(u => u.role === 'employer').length, 2);
-  assert.equal(users.filter(u => u.role === 'worker').length, 5);
+  assert.equal(users.filter(u => u.role === 'worker').length, 6);
   for (const employer of users.filter(u => u.role === 'employer')) {
     const mine = listings.filter(l => l.employerId === employer.id);
     assert.equal(mine.length, 10);
@@ -41,6 +41,6 @@ test('running it twice resets instead of duplicating', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'seed-'));
   await seedDemo({ dataDir: dir });
   await seedDemo({ dataDir: dir });
-  assert.equal((await read(dir, 'auth.json')).users.length, 7);
+  assert.equal((await read(dir, 'auth.json')).users.length, 8);
   assert.equal((await read(dir, 'listings.json')).listings.length, 20);
 });
