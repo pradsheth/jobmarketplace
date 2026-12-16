@@ -191,7 +191,7 @@ function previewHtml() {
   const employer = { businessName: state.ctx.account.profile.businessName, location: state.ctx.account.profile.location, industry: state.ctx.account.profile.industry, website: state.ctx.account.profile.website };
   const ctx = { photoSrc: index => story.photos[index], pageHref: '#story', jobs: [], preview: true };
   const shown = { ...story, photoCount: story.photos.length };
-  return `<h3>How job seekers see it${state.edit.size || state.pending ? ' <span class="sty-badge">not saved yet</span>' : ''}</h3>${hasStory(story) ? `<h4 class="st-empty">On a job</h4>${storyCard(shown, employer, ctx)}<h4 class="st-empty">Your page</h4>${storyPage(shown, employer, ctx)}` : '<p class="st-empty">Add a section and your page appears here.</p>'}`;
+  return `<h3>How job seekers see it${state.edit.size || state.pending ? ' <span class="sty-badge">not saved yet</span>' : ''}</h3>${hasStory(story) ? `<h4 class="st-empty">On a job</h4>${storyCard(shown, employer, ctx)}<h4 class="st-empty">Your page</h4>${storyPage(shown, employer, ctx)}` : '<p class="st-empty">Add a section and your page appears here.</p>'}<p class="sty-back"><button type="button" class="outline" data-show="edit">← Back to editing</button></p>`;
 }
 function refreshPreview() {
   const preview = $('#preview');
@@ -240,7 +240,7 @@ function bindEdit() {
     if (target.closest('[data-publish]')) { await publish(); return; }
     if (target.closest('[data-discard]')) { state.story = structuredClone(state.saved); state.pending = false; state.note = null; state.edit.clear(); paint(); return; }
     const show = target.closest('[data-show]');
-    if (show) { state.view = show.dataset.show; root.querySelector('.sty-layout').dataset.view = state.view; root.querySelectorAll('.sty-view [data-show]').forEach(button => { const on = button.dataset.show === state.view; button.classList.toggle('on', on); button.setAttribute('aria-pressed', String(on)); }); if (state.view === 'preview') $('#preview').scrollIntoView({ block: 'start' }); return; }
+    if (show) { state.view = show.dataset.show; root.querySelector('.sty-layout').dataset.view = state.view; root.querySelectorAll('.sty-view [data-show]').forEach(button => { const on = button.dataset.show === state.view; button.classList.toggle('on', on); button.setAttribute('aria-pressed', String(on)); }); window.scrollTo({ top: 0 }); return; }
     const card = target.closest('[data-card]');
     const draft = card && state.edit.get(card.dataset.card);
     const pick = target.closest('[data-pick]');
