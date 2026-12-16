@@ -67,7 +67,9 @@ if (page === 'signup') {
     const kept = readProfile(fields);
     fields.innerHTML = profileInputs(config.profileFields[role] || [], { ...kept, ...(pending?.name ? { fullName: kept.fullName || pending.name, contactName: kept.contactName || pending.name } : {}) });
   }));
-  const preselected = pending?.role && document.querySelector(`input[name="role"][value="${pending.role}"]`);
+  // /signup?role=employer (from "For employers") opens with that choice made.
+  const asked = { employer: 'employer', worker: 'worker' }[params.get('role')];
+  const preselected = (pending?.role || asked) && document.querySelector(`input[name="role"][value="${pending?.role || asked}"]`);
   if (preselected) { preselected.checked = true; preselected.dispatchEvent(new Event('change')); }
   $('#signup-form').addEventListener('submit', event => {
     event.preventDefault();

@@ -12,16 +12,16 @@
   <link rel="stylesheet" href="/client/shared/styles.css">
   <link rel="stylesheet" href="/client/shared/hiring.css">
   <link rel="stylesheet" href="/client/shared/app-nav.css">
+  <link rel="stylesheet" href="/client/shared/app-header.css">
   <link rel="stylesheet" href="/client/employer/employer-nav.css">
   <link rel="stylesheet" href="/client/shared/story.css">
   <link rel="stylesheet" href="/client/shared/account.css">
   <link rel="stylesheet" href="/client/shared/dark.css" media="(prefers-color-scheme: dark)">
 </head>
 <body class="floating-nav employer-app">
+  <header id="app-header" class="app-header" data-role="employer"></header>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="#dashboard" aria-label="NextHour home"><img class="brand-logo" src="/client/shared/logo.svg" alt=""><span>Next<span class="brand-hour">Hour</span></span></a>
-      <a class="post-cta" href="#new" id="post-cta"><span aria-hidden="true">＋</span><span class="nav-label">Post a listing</span></a>
       <nav aria-label="Main navigation">
         <a class="nav-link active" href="#dashboard" data-page="dashboard"><span>⌂</span> <span class="nav-label">Dashboard</span></a>
         <div class="nav-group">
@@ -41,11 +41,6 @@
     </aside>
 
     <main>
-      <header class="topbar">
-        <div class="breadcrumb">Employer <span>/</span> <strong id="breadcrumb">Dashboard</strong></div>
-        <div class="top-actions"><button class="text-button" id="top-sign-out">Sign out</button><a class="avatar" id="avatar" href="#profile" title="Your business">B</a></div>
-      </header>
-
       <section id="dashboard" class="page"></section>
       <section id="listings" class="page" hidden></section>
       <section id="new" class="page" hidden></section>

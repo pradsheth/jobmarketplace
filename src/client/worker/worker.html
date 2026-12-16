@@ -18,12 +18,13 @@
   <link rel="stylesheet" href="/client/worker/open-week.css">
   <link rel="stylesheet" href="/client/shared/story.css">
   <link rel="stylesheet" href="/client/shared/app-nav.css">
+  <link rel="stylesheet" href="/client/shared/app-header.css">
   <link rel="stylesheet" href="/client/shared/dark.css" media="(prefers-color-scheme: dark)">
 </head>
 <body class="floating-nav">
+  <header id="app-header" class="app-header" data-role="worker"></header>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="#discover" aria-label="NextHour home"><img class="brand-logo" src="/client/shared/logo.svg" alt=""><span>Next<span class="brand-hour">Hour</span></span></a>
       <nav aria-label="Main navigation">
         <a class="nav-link active" href="#discover" data-page="discover"><span>⌕</span> <span class="nav-label">Jobs</span></a>
         <a class="nav-link" href="#saved" data-page="saved"><span>♡</span> <span class="nav-label">Saved</span></a>
@@ -34,11 +35,6 @@
     </aside>
 
     <main>
-      <header class="topbar">
-        <div class="breadcrumb">Job seeker <span>/</span> <strong id="breadcrumb">Jobs</strong></div>
-        <div class="top-actions"><button class="text-button" id="top-sign-out" hidden>Sign out</button><a class="avatar" id="avatar" href="#profile" title="Your profile">Y</a></div>
-      </header>
-
 
       <section id="discover" class="page jobs-page" hidden>
         <div class="jobs-hero">

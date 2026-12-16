@@ -1,10 +1,5 @@
 /* Public landing page for job seekers. Colors, type and spacing come from shared/tokens.css (dark via dark.css). */
 .landing{background:var(--bg);color:var(--text)}
-.lp-header{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);max-width:1120px;margin:0 auto;padding:var(--sp-4) var(--sp-5)}
-.lp-header .brand{padding:0}
-.lp-nav{display:flex;align-items:center;gap:var(--sp-4)}
-.lp-link{font-weight:var(--fw-semibold);color:var(--text-2);padding:var(--sp-2)}
-.lp-link:hover{color:var(--link)}
 .lp-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2);border-radius:var(--radius);padding:10px var(--sp-4);font-size:var(--fs-base);font-weight:var(--fw-semibold);line-height:var(--lh-tight);border:1px solid transparent;text-align:center}
 .lp-btn-lg{padding:14px var(--sp-5);font-size:var(--fs-md)}
 .lp-btn-primary{background:var(--primary);color:var(--on-primary)}
@@ -86,8 +81,7 @@ main{max-width:1120px;margin:0 auto;padding:0 var(--sp-5)}
   .lp-hero-photo img{aspect-ratio:2/1;object-position:50% 12%}
 }
 @media(max-width:480px){
-  .lp-header,main{padding-left:var(--sp-4);padding-right:var(--sp-4)}
-  .lp-nav .lp-btn{padding:var(--sp-2) var(--sp-3)}
+  main{padding-left:var(--sp-4);padding-right:var(--sp-4)}
   .lp-actions .lp-btn{width:100%}
   .lp-hero-art{padding:0 0 var(--sp-5)}
   .lp-float-match{left:var(--sp-2)}

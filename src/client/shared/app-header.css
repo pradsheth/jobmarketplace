@@ -1,0 +1,58 @@
+/* The shared header (see app-header.js). Colors, sizes and spacing come from tokens.css, which carries the dark values too. */
+:root{--header-h:64px}
+.app-header{position:sticky;top:0;z-index:30;min-height:var(--header-h);background:var(--surface);border-bottom:1px solid var(--border)}
+.hdr-inner{display:flex;align-items:center;gap:var(--sp-4);min-height:var(--header-h);padding:0 var(--sp-5)}
+.app-header .brand{padding:0;flex:none;gap:10px;font-size:var(--fs-xl)}
+.app-header .brand-logo{width:36px;height:36px}
+.hdr-page{font-size:var(--fs-md);font-weight:var(--fw-semibold);color:var(--text-muted);padding-left:var(--sp-4);border-left:1px solid var(--border);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.hdr-page:empty{display:none}
+.hdr-right{margin-left:auto;display:flex;align-items:center;gap:var(--sp-3);flex:none}
+.hdr-link{font-weight:var(--fw-semibold);color:var(--text-2);padding:var(--sp-2) var(--sp-3);border-radius:var(--radius);border-bottom:2px solid transparent;border-radius:var(--radius) var(--radius) 0 0}
+.hdr-link:hover{color:var(--link);background:var(--surface-2)}
+.hdr-link.current{color:var(--text);border-bottom-color:var(--accent)}
+.hdr-button{display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-4);min-height:40px;border-radius:var(--radius-pill);background:var(--primary);color:var(--on-primary);font-weight:var(--fw-bold);white-space:nowrap}
+.hdr-button:hover{background:var(--primary-hover);color:var(--on-primary)}
+#post-cta{background:var(--accent);color:var(--on-accent)}
+#post-cta:hover{background:var(--accent-strong);color:var(--on-primary)}
+.hdr-short{display:none}
+/* Signed out: content lines up with the page below it, and the two audiences sit beside the logo */
+.app-header.signed-out .hdr-inner{max-width:1120px;margin:0 auto}
+.hdr-audience{display:flex;gap:var(--sp-1);margin-left:var(--sp-4)}
+/* Signed in: the account menu */
+.acct-menu{position:relative}
+.acct-trigger{display:flex;align-items:center;gap:var(--sp-2);background:none;border:1px solid transparent;border-radius:var(--radius-pill);padding:var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-1);cursor:pointer;color:var(--text);font:inherit;text-align:left}
+.acct-trigger:hover,.acct-trigger[aria-expanded="true"]{background:var(--surface-2);border-color:var(--border)}
+.acct-who{display:grid;line-height:1.25;min-width:0}
+.acct-who b{font-size:var(--fs-sm);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-who small,.acct-head small{font-size:var(--fs-xs);color:var(--text-muted)}
+.acct-caret{font-size:var(--fs-xs);color:var(--text-muted)}
+.acct-panel{position:absolute;right:0;top:calc(100% + var(--sp-2));width:280px;max-width:calc(100vw - 2 * var(--sp-4));background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);padding:var(--sp-2);z-index:40}
+.acct-panel[hidden]{display:none}
+.acct-head{display:flex;gap:var(--sp-3);align-items:center;padding:var(--sp-3);border-bottom:1px solid var(--border);margin-bottom:var(--sp-2)}
+.acct-head>div{display:grid;min-width:0}
+.acct-head b{overflow-wrap:anywhere}
+.acct-email{overflow:hidden;text-overflow:ellipsis}
+.acct-item{display:block;width:100%;text-align:left;background:none;border:0;border-radius:var(--radius);padding:var(--sp-3);font:inherit;font-weight:var(--fw-semibold);color:var(--text-2);cursor:pointer}
+.acct-item:hover{background:var(--surface-2);color:var(--link)}
+.acct-trigger:focus-visible,.acct-item:focus-visible,.hdr-link:focus-visible,.hdr-button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+/* Signed-in apps: the side nav now sits below the header and no longer carries the logo or Post button */
+.floating-nav .app-shell{padding-top:var(--sp-4)}
+.floating-nav .sidebar{top:calc(var(--header-h) + var(--sp-4));height:calc(100vh - var(--header-h) - 2 * var(--sp-4))}
+.floating-nav main{min-height:calc(100vh - var(--header-h) - 2 * var(--sp-4))}
+.floating-nav.is-creating #post-cta{display:none}
+@media(max-width:900px){.acct-who,.acct-caret{display:none}.acct-trigger{padding:var(--sp-1)}}
+@media(max-width:700px){
+:root{--header-h:56px}
+.hdr-inner{padding:0 var(--sp-3);gap:var(--sp-3)}
+.app-header .brand-name{display:none}
+.hdr-long{display:none}.hdr-short{display:inline}
+.hdr-page{font-size:var(--fs-base);padding-left:var(--sp-3)}
+.app-header.signed-out .brand-name{display:inline}
+.app-header .brand{font-size:var(--fs-lg);gap:var(--sp-2)}.app-header .brand-logo{width:32px;height:32px}
+.hdr-audience{display:none}
+.hdr-signin{padding:var(--sp-2)}
+.hdr-button{padding:var(--sp-2) var(--sp-3)}
+.floating-nav .app-shell{padding-top:0}
+.floating-nav .sidebar{top:auto;height:auto}
+.floating-nav main{min-height:calc(100vh - var(--header-h))}
+}

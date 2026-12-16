@@ -1,4 +1,5 @@
 import { ageText, daysAgo, rankJobs, safeUrl } from '../../shared/core.js';
+import { mountAppHeader, setHeaderUser } from '../shared/app-header.js';
 import { displayName, loadAccount, signOut } from '../shared/account.js';
 import { $, escape, showPage, toast, today } from '../shared/ui.js';
 import { defaultSearchRadius, reach } from '../../shared/job-profile.js';
@@ -17,6 +18,7 @@ import { bindOnboarding, checklistHtml, maybeShowWelcome } from './worker-onboar
 // The worker app: dashboard, job search, applications and profile. Every job comes from a listing an
 // employer posted on NextHour, and applications live on the server (see worker-hiring.js).
 // Employers have their own app (employer.js); the server never serves this page to them.
+mountAppHeader($('#app-header'), 'worker');
 let account = await loadAccount('worker');
 
 // The looked-up location of the last distance search: { query, lat, lon, displayName }.
@@ -186,7 +188,7 @@ function search() {
   loadPosted();
 }
 
-const PAGES = { discover: 'Jobs', inbox: 'Applications', profile: 'My profile', employer: 'Employer' };
+const PAGES = { discover: 'Jobs', inbox: 'Applications', profile: 'My profile', employer: 'About this employer' };
 const NAV_TITLES = { saved: 'Saved' };
 
 // The top of the Jobs page: a greeting, what needs attention (interviews and new messages), and the profile nudge.
@@ -211,9 +213,7 @@ function profileCard() {
 
 function renderAvatar() {
   const name = displayName(account) || account.username || account.email;
-  $('#avatar').textContent = name.slice(0, 1).toUpperCase();
-  $('#avatar').title = `${name} (job seeker)`;
-  $('#top-sign-out').hidden = false;
+  setHeaderUser('worker', { name, email: account.email });
 }
 
 function renderAccount() {

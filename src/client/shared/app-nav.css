@@ -4,10 +4,8 @@
 .floating-nav .app-shell{padding:var(--sp-4);gap:var(--sp-4);align-items:flex-start}
 .floating-nav .sidebar{position:sticky;top:var(--sp-4);height:calc(100vh - 2 * var(--sp-4));width:244px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-md);padding:var(--sp-5) 14px 18px;overflow-y:auto}
 .floating-nav main{min-height:calc(100vh - 2 * var(--sp-4))}
-.floating-nav .topbar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg)}
 .floating-nav footer{margin:0 2%}
 .floating-nav .sidebar nav{margin-top:0}
-.floating-nav .brand + nav{margin-top:var(--sp-5)}
 .nav-group{display:grid;gap:2px}
 .nav-sub{display:grid;gap:2px;margin:0 0 var(--sp-1) 32px;padding-left:10px;border-left:2px solid var(--border)}
 .nav-sublink{display:flex;align-items:center;justify-content:space-between;font-size:var(--fs-sm);font-weight:var(--fw-semibold);color:var(--text-muted);padding:var(--sp-2) 10px;border-radius:var(--radius-sm)}
@@ -18,7 +16,6 @@
 @media(max-width:700px){
 .floating-nav .app-shell{padding:0;display:block}
 .floating-nav .sidebar{position:fixed;top:auto;left:0;right:0;bottom:0;width:auto;height:auto;box-shadow:var(--shadow-md);border-radius:0;overflow:visible;padding:6px var(--sp-2) calc(6px + env(safe-area-inset-bottom))}
-.floating-nav .topbar{border-radius:0;border-width:0 0 1px}
 .nav-sub{display:none}
 .floating-nav .nav-group{display:contents}
 }
