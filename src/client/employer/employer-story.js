@@ -4,18 +4,19 @@ import { $, escape, toast } from '../shared/ui.js';
 import { api } from './employer-kit.js';
 import { bindTalk, canTalk } from '../shared/voice.js';
 import { storyCard, storyPage } from '../shared/story-view.js';
-import { CHAT_QUESTIONS, LIMITS, PERKS, REPLIES, VIBES, draftStory, emptyStory, hasStory, storySteps } from '../../shared/story.js';
+import { CHAT_QUESTIONS, LIMITS, PERKS, REPLIES, SECTIONS, VIBES, draftStory, replySentence, emptyStory, hasStory, storySections } from '../../shared/story.js';
 
 const EXAMPLE = "We're a family-run place on Main Street. My parents opened it in 1987 and I took over. It's busy in the mornings, with a small team and friendly regulars. We give free staff meals and flexible shifts, and we train you.";
 let state = null;
 
 /** Mounts the page into `root`. ctx: { account, onChange(story) }. */
 export async function mountStory(root, ctx) {
-  state = { root, ctx, story: emptyStory(), saved: emptyStory(), mode: 'loading', way: 'talk', notes: '', chat: [], step: 0, website: ctx.account.profile.website || '', view: 'edit', busy: false, error: '', note: null, stops: [] };
+  state = { root, ctx, story: emptyStory(), saved: emptyStory(), mode: 'loading', way: 'talk', notes: '', chat: [], step: 0, website: ctx.account.profile.website || '', view: 'edit', busy: false, error: '', note: null, stops: [], edit: new Map(), errors: {}, flash: null, saving: null, pending: false };
   paint();
   try {
     const { story } = await api('GET', '/api/story');
-    state.story = state.saved = story;
+    state.story = story;
+    state.saved = structuredClone(story); // a separate copy, so changing one never changes the other
     state.mode = hasStory(story) ? 'edit' : 'start';
   } catch (error) { toast(error.message); state.mode = 'start'; }
   paint();
@@ -23,13 +24,13 @@ export async function mountStory(root, ctx) {
 export function unmountStory() { state?.stops.forEach(stop => stop()); state = null; }
 
 const head = (title, sub) => `<div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>YOUR STORY</div><h1>${title}</h1><p>${sub}</p></div>`;
-const dirty = () => JSON.stringify(state.story) !== JSON.stringify(state.saved);
 
 function paint() {
   if (!state) return;
   state.stops.forEach(stop => stop());
   state.stops = [];
   const { root, mode } = state;
+  root.onclick = root.oninput = root.onkeydown = root.onchange = null;
   if (mode === 'loading') root.innerHTML = head('Our <em>story.</em>', 'Loading…');
   else if (mode === 'start') { root.innerHTML = startHtml(); bindStart(); }
   else { root.innerHTML = editHtml(); bindEdit(); }
@@ -85,6 +86,8 @@ function bindStart() {
       // Keep what the owner already wrote if they are rewriting: the new draft fills the words, photos stay.
       state.story = { ...result.story, photos: state.story.photos, reply: state.story.reply, ownerName: result.story.ownerName || state.ctx.account.profile.contactName };
       state.note = { found: result.found, ai: result.ai, siteNote: result.siteNote };
+      state.pending = true; // not saved yet: the owner reviews it and presses Save my story
+      state.edit.clear();
       state.mode = 'edit';
     } catch (error) {
       // The server is unreachable: the same plain-rules writer runs in the browser, so the owner is never stuck.
@@ -93,6 +96,8 @@ function bindStart() {
         const { found, ...story } = draft;
         state.story = { ...emptyStory(), ...story, photos: state.story.photos };
         state.note = { found, ai: false, siteNote: '' };
+        state.pending = true;
+        state.edit.clear();
         state.mode = 'edit';
       } else state.error = error.message;
     }
@@ -108,111 +113,254 @@ function keepInputs() {
   if (site) state.website = site.value;
 }
 
-/* ---------- edit ---------- */
-const field = (key, label, { rows = 0, max, hint = '', placeholder = '' } = {}) => `<label class="sty-field"><b>${escape(label)} <span data-count="${key}">${(state.story[key] || '').length}/${max}</span></b>${rows
-  ? `<textarea data-key="${key}" rows="${rows}" maxlength="${max}" placeholder="${escape(placeholder)}">${escape(state.story[key])}</textarea>` : `<input data-key="${key}" maxlength="${max}" placeholder="${escape(placeholder)}" value="${escape(state.story[key])}">`}${hint ? `<small>${escape(hint)}</small>` : ''}</label>`;
+/* ---------- the story, one section at a time ---------- */
+// Each section is a card with three looks: empty (one plain question and an Add button), saved (a read-only summary with a pencil),
+// and editing (the fields, with Save changes and Cancel). Only the card being changed is redrawn, so scroll and focus are never lost.
 const chipPicker = (name, options, picked, max) => `<div class="chip-row" role="group" data-slot="${name}">${chipsInner(name, options, picked, max)}</div>`;
-const chipsInner = (name, options, picked, max) => `${[...new Set([...options, ...picked])].map(option => {
+const chipsInner = (name, options, picked, max) => [...new Set([...options, ...picked])].map(option => {
   const on = picked.includes(option);
   return `<button type="button" class="chip${on ? ' on' : ''}" data-pick="${name}" data-value="${escape(option)}" aria-pressed="${on}"${!on && picked.length >= max ? ' disabled' : ''}>${on ? '✓ ' : ''}${escape(option)}</button>`;
-}).join('')}`;
+}).join('');
 const ALL = { vibes: VIBES, perks: PERKS };
-const replyInner = story => `${REPLIES.map(([id, label]) => `<button type="button" class="chip${story.reply === id ? ' on' : ''}" data-reply="${id}" aria-pressed="${story.reply === id}">${story.reply === id ? '✓ ' : ''}${label}</button>`).join('')}<button type="button" class="chip${story.reply ? '' : ' on'}" data-reply="" aria-pressed="${!story.reply}">Not yet</button>`;
+const replyInner = story => `<div class="chip-row" role="group" aria-label="How fast will you reply to applicants?">${REPLIES.map(([id, label]) => `<button type="button" class="chip${story.reply === id ? ' on' : ''}" data-reply="${id}" aria-pressed="${story.reply === id}">${story.reply === id ? '✓ ' : ''}${label}</button>`).join('')}<button type="button" class="chip${story.reply ? '' : ' on'}" data-reply="" aria-pressed="${!story.reply}">${story.reply ? '' : '✓ '}Skip for now</button></div>
+  <p class="sty-promise-line">${story.reply ? `Job seekers will read: <b>“${escape(replySentence(story.reply))}”</b>` : 'No promise will be shown. You can add one any time.'}</p>`;
 const photosInner = story => `${story.photos.map((photo, index) => `<div class="sty-photo"><img src="${escape(photo)}" alt="Photo ${index + 1}"><button type="button" data-remove-photo="${index}" aria-label="Remove photo ${index + 1}">×</button></div>`).join('')}${story.photos.length < LIMITS.photos ? '<label class="sty-add">+ Add photo<input type="file" id="photo" accept="image/*" multiple hidden></label>' : ''}`;
-const progressInner = story => storySteps(story).map(step => `<span class="${step.done ? 'done' : ''}">${step.done ? '✓ ' : ''}${escape(step.label)}</span>`).join('');
-const doneCount = story => storySteps(story).filter(step => step.done).length;
 
+const field = (draft, key, label, { rows = 0, max, placeholder = '' } = {}) => `<label class="sty-field"><b>${escape(label)} <span data-count="${key}">${(draft[key] || '').length}/${max}</span></b>${rows
+  ? `<textarea data-key="${key}" rows="${rows}" maxlength="${max}" placeholder="${escape(placeholder)}">${escape(draft[key])}</textarea>` : `<input data-key="${key}" maxlength="${max}" placeholder="${escape(placeholder)}" value="${escape(draft[key])}">`}</label>`;
+
+/** The fields of one section, filled from `d` (the working copy while editing). */
+function formHtml(id, d) {
+  if (id === 'headline') return `${field(d, 'tagline', 'One-line headline', { max: LIMITS.tagline, placeholder: 'Family-run bagel shop, serving the neighborhood since 1987' })}
+    ${field(d, 'about', 'About us', { rows: 5, max: LIMITS.about, placeholder: 'Who you are, what you make or sell, and who comes in.' })}
+    <b class="field-name">The feel (pick up to ${LIMITS.vibes})</b>${chipPicker('vibes', VIBES, d.vibes, LIMITS.vibes)}`;
+  if (id === 'owner') return `<div class="form-grid">${field(d, 'ownerName', 'Your name', { max: LIMITS.ownerName, placeholder: 'Dana' })}${field(d, 'ownerRole', 'Your role', { max: LIMITS.ownerRole, placeholder: 'Owner' })}</div>
+    ${field(d, 'ownerNote', 'Your note to job seekers', { rows: 4, max: LIMITS.ownerNote, placeholder: 'I started this place to… If you show up and care about people, you will fit right in.' })}`;
+  if (id === 'work') return `${field(d, 'workLike', 'What it is like to work here', { rows: 4, max: LIMITS.workLike, placeholder: 'A typical shift, who they will work with, what the busy hour feels like.' })}
+    <b class="field-name">What you offer (pick up to ${LIMITS.perks}, or add your own)</b>${chipPicker('perks', PERKS, d.perks, LIMITS.perks)}
+    <div class="sty-row"><input id="own-perk" class="own-input" maxlength="${LIMITS.perk}" placeholder="Something else you offer" aria-label="Add your own perk"><button type="button" class="outline" id="add-perk">Add</button></div>`;
+  if (id === 'reply') return `<div data-slot="reply">${replyInner(d)}</div>`;
+  return `<div class="sty-photos" data-slot="photos">${photosInner(d)}</div>`;
+}
+
+/** The read-only summary of a filled-in section. */
+function summaryHtml(id, s) {
+  const chips = list => `<div class="st-chips">${list.map(item => `<span class="st-chip vibe">${escape(item)}</span>`).join('')}</div>`;
+  if (id === 'headline') return `${s.tagline ? `<p class="sty-sum-lead">${escape(s.tagline)}</p>` : ''}${s.about ? `<p>${escape(s.about)}</p>` : ''}${s.vibes.length ? chips(s.vibes) : ''}`;
+  if (id === 'owner') return `${s.ownerName ? `<p class="sty-sum-lead">${escape(s.ownerName)}${s.ownerRole ? `, ${escape(s.ownerRole)}` : ''}</p>` : ''}<p>“${escape(s.ownerNote)}”</p>`;
+  if (id === 'work') return `${s.workLike ? `<p>${escape(s.workLike)}</p>` : ''}${s.perks.length ? `<div class="st-chips">${s.perks.map(perk => `<span class="st-chip">✓ ${escape(perk)}</span>`).join('')}</div>` : ''}`;
+  if (id === 'reply') return `<p class="sty-sum-lead">${escape(replySentence(s.reply))}</p>`;
+  return `<div class="sty-photos">${s.photos.map((photo, index) => `<div class="sty-photo"><img src="${escape(photo)}" alt="Photo ${index + 1}"></div>`).join('')}</div>`;
+}
+
+const sectionOf = id => storySections(state.story).find(section => section.id === id);
+const editing = id => state.edit.has(id);
+
+function cardInner(id) {
+  const section = sectionOf(id);
+  const flash = state.flash === id;
+  if (editing(id)) {
+    return `<div class="sty-card-head"><div><h3>${escape(section.title)}</h3><p class="sty-ask">${escape(section.ask)}</p></div></div><p class="muted-note">${escape(section.hint)}</p>
+      ${formHtml(id, state.edit.get(id))}
+      ${state.errors[id] ? `<p class="sty-error" role="alert">${escape(state.errors[id])}</p>` : ''}
+      <div class="sty-card-actions"><button type="button" class="outline" data-cancel="${id}">Cancel</button><button type="button" class="primary" data-save="${id}"${state.saving === id ? ' disabled' : ''}>${state.saving === id ? 'Saving…' : 'Save changes'}</button></div>`;
+  }
+  const badge = flash ? '<span class="sty-badge ok" role="status">✓ Saved</span>' : section.done && state.pending ? '<span class="sty-badge">Suggested</span>' : '';
+  const pencil = `<button type="button" class="sty-pencil" data-edit="${id}" aria-label="${section.done ? 'Edit' : 'Add'} ${escape(section.title)}"><span aria-hidden="true">✎</span> ${section.done ? 'Edit' : 'Add'}</button>`;
+  return `<div class="sty-card-head"><div><h3>${escape(section.title)}</h3>${section.done ? '' : `<p class="sty-ask">${escape(section.ask)}</p>`}</div><div class="sty-card-tools">${badge}${pencil}</div></div>
+    ${section.done ? `<div class="sty-summary">${summaryHtml(id, state.story)}</div>` : `<p class="muted-note">${escape(section.hint)}</p>`}`;
+}
+const cardHtml = id => `<section class="job-card sty-card${editing(id) ? ' editing' : ''}" data-card="${id}" aria-label="${escape(sectionOf(id).title)}">${cardInner(id)}</section>`;
+function drawCard(id, focus) {
+  const card = state.root.querySelector(`[data-card="${id}"]`);
+  card.className = `job-card sty-card${editing(id) ? ' editing' : ''}`;
+  card.innerHTML = cardInner(id);
+  if (focus) card.querySelector(focus)?.focus({ preventScroll: true });
+  drawProgress();
+  refreshPreview();
+}
+
+/** What job seekers will see: the saved story plus whatever is being edited right now. */
+function mergedStory() {
+  const merged = { ...state.story };
+  for (const draft of state.edit.values()) Object.assign(merged, draft);
+  return merged;
+}
 function previewHtml() {
+  const story = mergedStory();
   const employer = { businessName: state.ctx.account.profile.businessName, location: state.ctx.account.profile.location, industry: state.ctx.account.profile.industry, website: state.ctx.account.profile.website };
-  const ctx = { photoSrc: index => state.story.photos[index], pageHref: '#story', jobs: [], preview: true };
-  const empty = !hasStory(state.story);
-  return `<h3>How job seekers see it</h3>${empty ? '<p class="st-empty">Start writing and your page appears here.</p>' : `<h4 class="st-empty">On a job</h4>${storyCard({ ...state.story, photoCount: state.story.photos.length }, employer, ctx)}<h4 class="st-empty">Your page</h4>${storyPage({ ...state.story, photoCount: state.story.photos.length }, employer, ctx)}`}`;
+  const ctx = { photoSrc: index => story.photos[index], pageHref: '#story', jobs: [], preview: true };
+  const shown = { ...story, photoCount: story.photos.length };
+  return `<h3>How job seekers see it${state.edit.size || state.pending ? ' <span class="sty-badge">not saved yet</span>' : ''}</h3>${hasStory(story) ? `<h4 class="st-empty">On a job</h4>${storyCard(shown, employer, ctx)}<h4 class="st-empty">Your page</h4>${storyPage(shown, employer, ctx)}` : '<p class="st-empty">Add a section and your page appears here.</p>'}`;
+}
+function refreshPreview() {
+  const preview = $('#preview');
+  if (!preview) return;
+  const top = preview.scrollTop;
+  preview.innerHTML = previewHtml();
+  preview.scrollTop = top;
+}
+
+/** The one thing to do next, and how far along the story is. */
+function progressHtml() {
+  const sections = storySections(state.story);
+  const done = sections.filter(section => section.done).length;
+  const next = sections.find(section => !section.done);
+  const bar = `<div class="sty-segments" role="img" aria-label="${done} of ${sections.length} sections added">${sections.map(section => `<i class="${section.done ? 'on' : ''}"></i>`).join('')}</div>`;
+  if (state.pending) return `<div class="sty-status pending"><div><b>✨ Your draft is ready. It is not live yet.</b><p>Look through each section below and change anything with its pencil. When it feels right, save it so job seekers can see it.${state.note?.found?.length ? ` <small>The draft only uses what you told us (${escape(state.note.found.join(', '))}).</small>` : ''}${state.note?.siteNote ? ` <small>${escape(state.note.siteNote)}</small>` : ''}</p></div><div class="sty-status-actions"><button type="button" class="primary" data-publish>Save my story →</button><button type="button" class="text-button" data-discard>Discard draft</button></div></div>`;
+  if (!hasStory(state.story)) return `<div class="sty-status"><div><b>Nothing is live yet.</b><p>Add your first section and save it. It goes live as soon as you save.</p>${bar}</div><div class="sty-status-actions"><button type="button" class="primary" data-edit="${next.id}">✎ ${escape(next.ask)}</button></div></div>`;
+  if (!next) return `<div class="sty-status complete"><div><b>✓ Your story is complete and live.</b><p>Job seekers see it on every job you post and on your page. Edit any section with its pencil, any time.</p>${bar}</div><div class="sty-status-actions"><button type="button" class="outline sty-view-link" data-show="preview">See what job seekers see</button></div></div>`;
+  return `<div class="sty-status live"><div><b>✓ Your story is live. ${done} of ${sections.length} sections added.</b><p>Next: <b>${escape(next.title)}</b>. ${escape(next.ask)}</p>${bar}</div><div class="sty-status-actions"><button type="button" class="primary" data-edit="${next.id}">✎ Add ${escape(next.title.toLowerCase())}</button></div></div>`;
+}
+function drawProgress() {
+  const box = $('[data-slot="status"]');
+  if (box) box.innerHTML = progressHtml();
 }
 
 function editHtml() {
-  const { story, note, view } = state;
-  const steps = storySteps(story);
-  const done = steps.filter(step => step.done).length;
-  const noteHtml = note ? `<div class="sty-draft-note"><span aria-hidden="true">✨</span><div><b>${note.ai ? 'Your draft, written with AI.' : 'Here is your draft.'}</b><small>It only uses what you told us${note.found?.length ? ` (${escape(note.found.join(', '))})` : ''}. Change anything, add a photo, then save.${note.siteNote ? ` ${escape(note.siteNote)}` : ''}</small></div></div>` : '';
   return `${head('Our <em>story.</em>', 'What job seekers read before they apply. Small places win people with a personal touch.')}
-    <div class="sty-view chip-row" role="group" aria-label="Edit or preview"><button type="button" class="chip${view === 'edit' ? ' on' : ''}" data-show="edit" aria-pressed="${view === 'edit'}">Edit</button><button type="button" class="chip${view === 'preview' ? ' on' : ''}" data-show="preview" aria-pressed="${view === 'preview'}">Preview</button></div>
-    <div class="sty-layout" data-view="${view}"><div class="sty-form">${noteHtml}
-      <div class="job-card"><div class="content-heading compact"><div><div class="eyebrow muted" data-slot="done">${done} OF ${steps.length} DONE</div><h2>Your story</h2></div><button type="button" class="outline" id="rewrite">✨ Write it for me</button></div><div class="sty-progress" data-slot="progress">${progressInner(story)}</div></div>
-      <div class="job-card"><h3>The headline and the place</h3>
-        ${field('tagline', 'One-line headline', { max: LIMITS.tagline, placeholder: 'Family-run bagel shop, serving the neighborhood since 1987' })}
-        ${field('about', 'About us', { rows: 5, max: LIMITS.about, placeholder: 'Who you are, what you make or sell, and who comes in.' })}
-        <b class="field-name">The feel (pick up to ${LIMITS.vibes})</b>${chipPicker('vibes', VIBES, story.vibes, LIMITS.vibes)}</div>
-      <div class="job-card"><h3>A note from you</h3><p class="muted-note">In a small place, the owner is the draw. A few honest lines beat a polished paragraph.</p>
-        <div class="form-grid">${field('ownerName', 'Your name', { max: LIMITS.ownerName, placeholder: 'Dana' })}${field('ownerRole', 'Your role', { max: LIMITS.ownerRole, placeholder: 'Owner' })}</div>
-        ${field('ownerNote', 'Your note to job seekers', { rows: 4, max: LIMITS.ownerNote, placeholder: 'I started this place to… If you show up and care about people, you will fit right in.' })}</div>
-      <div class="job-card"><h3>Working here</h3>
-        ${field('workLike', 'What it is like to work here', { rows: 4, max: LIMITS.workLike, placeholder: 'A typical shift, who they will work with, what the busy hour feels like.' })}
-        <b class="field-name">What you offer (pick up to ${LIMITS.perks}, or add your own)</b>${chipPicker('perks', PERKS, story.perks, LIMITS.perks)}
-        <div class="sty-row"><input id="own-perk" class="own-input" maxlength="${LIMITS.perk}" placeholder="Something else you offer" aria-label="Add your own perk"><button type="button" class="outline" id="add-perk">Add</button></div>
-        <b class="field-name">Our promise: nobody gets ghosted</b><div class="chip-row" role="group" aria-label="How fast you reply" data-slot="reply">${replyInner(story)}</div></div>
-      <div class="job-card"><h3>Photos <span class="muted-note">(up to ${LIMITS.photos})</span></h3><p class="muted-note">Your storefront, your team, your counter. Real photos beat stock ones.</p>
-        <div class="sty-photos" data-slot="photos">${photosInner(story)}</div></div>
-      <div class="sty-bar"><span id="save-state" aria-live="polite">${dirty() ? 'You have unsaved changes' : hasStory(state.saved) ? '✓ Saved. Job seekers can see it.' : 'Not saved yet'}</span><button type="button" class="primary" id="save">Save my story →</button></div></div>
+    <div class="sty-view chip-row" role="group" aria-label="Edit or preview"><button type="button" class="chip${state.view === 'edit' ? ' on' : ''}" data-show="edit" aria-pressed="${state.view === 'edit'}">Edit</button><button type="button" class="chip${state.view === 'preview' ? ' on' : ''}" data-show="preview" aria-pressed="${state.view === 'preview'}">Preview</button></div>
+    <div class="sty-layout" data-view="${state.view}"><div class="sty-form">
+      <div data-slot="status" aria-live="polite">${progressHtml()}</div>
+      ${SECTIONS.map(section => cardHtml(section.id)).join('')}
+      <p class="sty-again"><button type="button" class="text-button" id="rewrite">✨ Write my story again from a few lines</button></p></div>
       <aside class="sty-preview" id="preview" aria-label="Preview">${previewHtml()}</aside></div>`;
 }
 
 function bindEdit() {
   const { root } = state;
-  root.querySelectorAll('[data-key]').forEach(input => input.addEventListener('input', () => {
-    state.story[input.dataset.key] = input.value;
-    const count = root.querySelector(`[data-count="${input.dataset.key}"]`);
-    if (count) count.textContent = `${input.value.length}/${input.maxLength}`;
-    refresh();
-  }));
-  root.querySelectorAll('[data-show]').forEach(button => button.addEventListener('click', () => { state.view = button.dataset.show; paint(); window.scrollTo(0, 0); }));
-  // Taps change only the small group they belong to. The page is never redrawn, so scroll, focus and typing are kept.
-  root.onclick = event => {
-    const pick = event.target.closest('[data-pick]');
-    if (pick) {
+  root.onclick = async event => {
+    const target = event.target;
+    const open = target.closest('[data-edit]');
+    if (open) { openSection(open.dataset.edit); return; }
+    const cancel = target.closest('[data-cancel]');
+    if (cancel) { closeSection(cancel.dataset.cancel, true); return; }
+    const save = target.closest('[data-save]');
+    if (save) { await saveSection(save.dataset.save); return; }
+    if (target.closest('[data-publish]')) { await publish(); return; }
+    if (target.closest('[data-discard]')) { state.story = structuredClone(state.saved); state.pending = false; state.note = null; state.edit.clear(); paint(); return; }
+    const show = target.closest('[data-show]');
+    if (show) { state.view = show.dataset.show; root.querySelector('.sty-layout').dataset.view = state.view; root.querySelectorAll('.sty-view [data-show]').forEach(button => { const on = button.dataset.show === state.view; button.classList.toggle('on', on); button.setAttribute('aria-pressed', String(on)); }); if (state.view === 'preview') $('#preview').scrollIntoView({ block: 'start' }); return; }
+    const card = target.closest('[data-card]');
+    const draft = card && state.edit.get(card.dataset.card);
+    const pick = target.closest('[data-pick]');
+    if (pick && draft) {
       const name = pick.dataset.pick, value = pick.dataset.value, max = LIMITS[name];
-      const list = state.story[name];
+      const list = draft[name];
       if (!list.includes(value) && list.length >= max) return;
-      state.story[name] = list.includes(value) ? list.filter(item => item !== value) : [...list, value];
-      redraw(name, () => chipsInner(name, ALL[name], state.story[name], max), `[data-pick="${name}"][data-value="${CSS.escape(value)}"]`);
+      draft[name] = list.includes(value) ? list.filter(item => item !== value) : [...list, value];
+      redraw(name, () => chipsInner(name, ALL[name], draft[name], max), `[data-pick="${name}"][data-value="${CSS.escape(value)}"]`);
       return;
     }
-    const reply = event.target.closest('[data-reply]');
-    if (reply) { state.story.reply = reply.dataset.reply; redraw('reply', () => replyInner(state.story), `[data-reply="${reply.dataset.reply}"]`); return; }
-    const remove = event.target.closest('[data-remove-photo]');
-    if (remove) { state.story.photos = state.story.photos.filter((_, index) => index !== Number(remove.dataset.removePhoto)); redraw('photos', () => photosInner(state.story), '.sty-add, .sty-photo button'); }
+    const reply = target.closest('[data-reply]');
+    if (reply && draft) { draft.reply = reply.dataset.reply; redraw('reply', () => replyInner(draft), `[data-reply="${reply.dataset.reply}"]`); return; }
+    const remove = target.closest('[data-remove-photo]');
+    if (remove && draft) { draft.photos = draft.photos.filter((_, index) => index !== Number(remove.dataset.removePhoto)); redraw('photos', () => photosInner(draft), '.sty-add, .sty-photo button'); return; }
+    if (target.closest('#add-perk') && draft) addPerk(draft);
+    if (target.closest('#rewrite')) { state.mode = 'start'; state.error = ''; paint(); window.scrollTo(0, 0); }
   };
-  const addPerk = () => {
-    const input = $('#own-perk');
-    const value = input.value.trim().replace(/\s+/g, ' ');
-    if (!value) { input.focus(); return; }
-    if (state.story.perks.length >= LIMITS.perks) { toast(`You can pick up to ${LIMITS.perks}. Remove one to add another.`); return; }
-    if (!state.story.perks.includes(value)) state.story.perks = [...state.story.perks, value];
-    input.value = '';
-    redraw('perks', () => chipsInner('perks', PERKS, state.story.perks, LIMITS.perks));
-    input.focus();
+  // Typing only updates the working copy and the preview. Nothing is redrawn, so the cursor never moves.
+  root.oninput = event => {
+    const input = event.target.closest('[data-key]');
+    const draft = input && state.edit.get(input.closest('[data-card]').dataset.card);
+    if (!draft) return;
+    draft[input.dataset.key] = input.value;
+    const count = root.querySelector(`[data-card="${input.closest('[data-card]').dataset.card}"] [data-count="${input.dataset.key}"]`);
+    if (count) count.textContent = `${input.value.length}/${input.maxLength}`;
+    refreshPreview();
   };
-  $('#add-perk').addEventListener('click', addPerk);
-  $('#own-perk').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); addPerk(); } });
+  root.onkeydown = event => {
+    if (event.key === 'Enter' && event.target.id === 'own-perk') { event.preventDefault(); addPerk(state.edit.get('work')); }
+    if (event.key === 'Escape' && event.target.closest('.sty-card.editing')) closeSection(event.target.closest('[data-card]').dataset.card, true);
+  };
   root.onchange = async event => {
     if (event.target.id !== 'photo') return;
-    for (const file of [...event.target.files].slice(0, LIMITS.photos - state.story.photos.length)) {
-      try { state.story.photos = [...state.story.photos, await shrink(file)]; } catch { toast('That photo could not be used. Try a JPG or PNG.'); }
+    const draft = state.edit.get('photos');
+    for (const file of [...event.target.files].slice(0, LIMITS.photos - draft.photos.length)) {
+      try { draft.photos = [...draft.photos, await shrink(file)]; } catch { toast('That photo could not be used. Try a JPG or PNG.'); }
     }
-    redraw('photos', () => photosInner(state.story));
+    redraw('photos', () => photosInner(draft));
   };
-  $('#rewrite').addEventListener('click', () => { state.mode = 'start'; state.error = ''; paint(); window.scrollTo(0, 0); });
-  $('#save').addEventListener('click', save);
 }
 
-// Keeps the preview and the save line current while typing, without redrawing the form (which would lose the cursor).
-function refresh() {
-  const preview = $('#preview');
-  const top = preview.scrollTop;
-  preview.innerHTML = previewHtml();
-  preview.scrollTop = top;
-  $('#save-state').textContent = dirty() ? 'You have unsaved changes' : hasStory(state.saved) ? '✓ Saved. Job seekers can see it.' : 'Not saved yet';
-  const progress = $('[data-slot=progress]');
-  if (progress) { progress.innerHTML = progressInner(state.story); $('[data-slot=done]').textContent = `${doneCount(state.story)} OF ${storySteps().length} DONE`; }
+function openSection(id) {
+  if (editing(id)) return;
+  const draft = {};
+  for (const key of SECTIONS.find(section => section.id === id).keys) draft[key] = Array.isArray(state.story[key]) ? [...state.story[key]] : state.story[key];
+  state.edit.set(id, draft);
+  state.errors[id] = '';
+  if (state.view === 'preview') { state.view = 'edit'; paint(); }
+  drawCard(id, 'input, textarea, .chip');
+  const card = state.root.querySelector(`[data-card="${id}"]`);
+  card.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+}
+
+function closeSection(id, restoreFocus) {
+  state.edit.delete(id);
+  state.errors[id] = '';
+  drawCard(id, restoreFocus ? '.sty-pencil' : null);
+}
+
+async function saveSection(id) {
+  const draft = state.edit.get(id);
+  const next = { ...state.story, ...draft };
+  state.errors[id] = '';
+  if (state.pending) {
+    // A draft that is not live yet: the section is updated here, and "Save my story" publishes everything.
+    state.story = next;
+    flashSaved(id, false);
+    return;
+  }
+  state.saving = id;
+  drawCard(id);
+  try {
+    const { story } = await api('PUT', '/api/story', { story: next });
+    state.story = story;
+    state.saved = structuredClone(story);
+    state.ctx.onChange?.(story);
+    state.saving = null;
+    flashSaved(id, true);
+  } catch (error) {
+    state.saving = null;
+    state.errors[id] = error.message;
+    drawCard(id);
+  }
+}
+
+// The card closes back to its saved summary and says so, and the page confirms it too.
+function flashSaved(id, live) {
+  state.edit.delete(id);
+  state.flash = id;
+  drawCard(id, '.sty-pencil');
+  toast(live ? 'Saved. Job seekers can see it now.' : 'Updated. Press Save my story to make it live.');
+  setTimeout(() => { if (state?.flash === id) { state.flash = null; if (state.root.isConnected && !editing(id)) drawCard(id); } }, 4000);
+}
+
+async function publish() {
+  const button = $('[data-publish]');
+  button.disabled = true;
+  button.textContent = 'Saving…';
+  try {
+    const { story } = await api('PUT', '/api/story', { story: state.story });
+    state.story = story;
+    state.saved = structuredClone(story);
+    state.pending = false;
+    state.note = null;
+    state.ctx.onChange?.(story);
+    state.root.querySelectorAll('[data-card]').forEach(card => drawCard(card.dataset.card));
+    toast('Your story is live. Job seekers can see it now.');
+  } catch (error) { toast(error.message); button.disabled = false; button.textContent = 'Save my story →'; }
+}
+
+function addPerk(draft) {
+  const input = $('#own-perk');
+  const value = input.value.trim().replace(/\s+/g, ' ');
+  if (!value) { input.focus(); return; }
+  if (draft.perks.length >= LIMITS.perks) { toast(`You can pick up to ${LIMITS.perks}. Remove one to add another.`); return; }
+  if (!draft.perks.includes(value)) draft.perks = [...draft.perks, value];
+  input.value = '';
+  redraw('perks', () => chipsInner('perks', PERKS, draft.perks, LIMITS.perks));
+  input.focus();
 }
 
 // Redraws one small group (the perk chips, the photos...) and keeps keyboard focus on the same control.
@@ -220,22 +368,7 @@ function redraw(slot, html, focus) {
   const box = state.root.querySelector(`[data-slot="${slot}"]`);
   box.innerHTML = html();
   if (focus) box.querySelector(focus)?.focus({ preventScroll: true });
-  refresh();
-}
-
-async function save() {
-  const button = $('#save');
-  button.disabled = true;
-  try {
-    const { story } = await api('PUT', '/api/story', { story: state.story });
-    state.story = state.saved = story;
-    state.note = null;
-    $('.sty-draft-note')?.remove();
-    state.ctx.onChange?.(story);
-    toast('Story saved. Job seekers can see it now.');
-  } catch (error) { toast(error.message); }
-  button.disabled = false;
-  refresh();
+  refreshPreview();
 }
 
 /** Shrinks a photo in the browser to a JPEG that fits the server's limit, so phones can upload straight from the camera. */

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIMITS, draftStory, emptyStory, hasStory, storySteps, validateStory } from '../story.js';
+import { LIMITS, draftStory, replyLabel, replySentence, emptyStory, hasStory, storySections, validateStory } from '../story.js';
 
 const business = { businessName: 'Main Street Bagels', industry: 'Restaurants and cafes', location: 'Downtown San Jose, CA', contactName: 'Dana Lee' };
 const NOTES = "We're a family-run bagel shop. My parents opened it in 1987 and I took over. It's busy in the mornings, with a small team and friendly regulars. We give free staff meals and flexible shifts, and we train you.";
@@ -47,10 +47,10 @@ test('validateStory trims, limits and drops unknown things', () => {
 
 test('story steps and hasStory', () => {
   assert.equal(hasStory(emptyStory()), false);
-  assert.equal(storySteps().every(step => !step.done), true);
+  assert.equal(storySections().every(section => !section.done), true);
   const story = { ...emptyStory(), tagline: 'Hi', perks: ['Tips'], photoCount: 2 };
   assert.equal(hasStory(story), true);
-  assert.deepEqual(storySteps(story).filter(step => step.done).map(step => step.key), ['tagline', 'perks', 'photos']);
+  assert.deepEqual(storySections(story).filter(section => section.done).map(section => section.id), ['headline', 'work', 'photos']);
 });
 
 test('the about text never says the same thing twice', () => {
@@ -60,4 +60,13 @@ test('the about text never says the same thing twice', () => {
     assert.equal(new Set(sentences).size, sentences.length, input);
     assert.equal(draftStory(input, business).about.split(/family-run bagel shop/i).length <= 2, true, `intro repeated for: ${input}`);
   }
+});
+
+test('the reply promise reads as a commitment, and the old Same day choice becomes Within 1 day', () => {
+  assert.equal(replySentence('one-day'), 'We reply to every applicant within 1 day.');
+  assert.equal(replySentence('week'), 'We reply to every applicant within a week.');
+  assert.equal(replySentence(''), '');
+  assert.equal(replyLabel('same-day'), 'Within 1 day');
+  assert.equal(validateStory({ reply: 'same-day' }).story.reply, 'one-day');
+  assert.equal(validateStory({ reply: 'whenever' }).story.reply, '');
 });
