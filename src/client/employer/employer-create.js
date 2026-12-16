@@ -29,6 +29,7 @@ export function mountCreate(element, context) {
     S.reopen = !!ctx.reopen;
     S.d = { id: l.id, title: l.title, location: l.location, details: l.details, contact: l.contact, url: l.url || '', openings: l.openings, hiring: structuredClone(l.hiring) };
     S.source = S.editing === 'draft' ? 'your careers page' : 'your listing';
+    if (S.editing === 'edit') S.base = JSON.stringify(S.d); // Save changes stays off until something differs from this
   }
   if (!root.dataset.bound) { root.dataset.bound = '1'; bind(); }
   draw();
@@ -137,7 +138,7 @@ function review() {
     <div class="page-heading"><div class="eyebrow"><span class="sun" aria-hidden="true"></span>${reopening ? 'REOPEN LISTING' : editing ? 'EDIT LISTING' : 'REVIEW AND POST'}</div><h1>${reopening ? 'Review, then <em>reopen.</em>' : editing ? 'Edit your <em>listing.</em>' : 'Review, then <em>post.</em>'}</h1><p>${reopening ? `${ctx.filled ? 'Every opening was filled, so we added one. ' : ''}Check the details and openings. Nothing goes live until you press Reopen.` : `Prefilled from ${escape(S.source)}. Open a section only if you want to change it.`}</p></div>${editing && ctx.offBoard && !reopening ? '<div class="banner"><span>🔒</span><div><b>This listing is closed</b><small>Job seekers cannot see it. Save your changes, or reopen it to put it back on the job board.</small></div></div>' : ''}
     <div class="create-layout"><div>${SECTIONS.map((name, i) => `<details class="card acc" data-section="${i}" ${S.open.has(i) ? 'open' : ''}><summary><span class="num">${i + 1}</span><span><b>${name}</b><small id="sum-${i}">${escape(sums[i])}</small></span></summary><div class="acc-body">${sectionBody[i](d)}</div></details>`).join('')}</div>
     <aside><div id="preview">${preview(d)}</div></aside></div>
-    <div class="post-bar"><div class="post-bar-inner"><div><b>⏱ <span id="timer">0:00</span></b><small>since you started</small></div><div class="post-actions">${S.editing ? '' : '<button class="outline" data-act="draft">Save as draft</button>'}<button class="outline" data-act="cancel">Cancel</button>${reopening ? '' : `<button class="${editing && ctx.offBoard ? 'outline' : 'primary'}" data-act="post" ${S.saving ? 'disabled' : ''}>${editing ? 'Save changes' : 'Post listing →'}</button>`}${editing && ctx.offBoard ? `<button class="primary" data-act="reopen" ${S.saving ? 'disabled' : ''}>Reopen listing →</button>` : ''}</div></div></div>`;
+    <div class="post-bar"><div class="post-bar-inner">${S.editing === 'edit' ? '<div></div>' : '<div><b>⏱ <span id="timer">0:00</span></b><small>since you started</small></div>'}<div class="post-actions">${S.editing ? '' : '<button class="outline" data-act="draft">Save as draft</button>'}<button class="outline" data-act="cancel">Cancel</button>${reopening ? '' : `<button class="${editing && ctx.offBoard ? 'outline' : 'primary'}" data-act="post" ${S.saving ? 'disabled' : ''}>${editing ? 'Save changes' : 'Post listing →'}</button>`}${editing && ctx.offBoard ? `<button class="primary" data-act="reopen" ${S.saving ? 'disabled' : ''}>Reopen listing →</button>` : ''}</div></div></div>`;
 }
 
 /** A selector that finds the same control again after the page is redrawn. */
@@ -152,6 +153,12 @@ function selectorFor(element) {
 }
 // Every tap redraws the page. The scroll position, the focused control and half-typed text are put back so
 // nothing jumps, loses the keyboard or empties a box the employer is typing in.
+// Editing a live or closed listing: Save changes is off until something changed, and Cancel asks before throwing changes away.
+const dirty = () => S.base !== undefined && JSON.stringify(S.d) !== S.base;
+function syncSave() {
+  const button = root.querySelector('[data-act=post]');
+  if (button && S.editing === 'edit') button.disabled = S.saving || !dirty();
+}
 function draw() {
   const y = window.scrollY;
   const focus = selectorFor(document.activeElement);
@@ -163,6 +170,7 @@ function draw() {
   window.scrollTo(0, y);
   const again = focus && root.querySelector(focus);
   if (again) { again.focus({ preventScroll: true }); if (caret && 'setSelectionRange' in again) try { again.setSelectionRange(...caret); } catch { /* not a text box */ } }
+  syncSave();
   tick();
 }
 function tick() {
@@ -242,7 +250,7 @@ function bind() {
   root.addEventListener('input', event => {
     const field = event.target.dataset.field;
     if (field && S.d) {
-      S.d[field] = event.target.value; refreshSummaries();
+      S.d[field] = event.target.value; refreshSummaries(); syncSave();
       if (S.error?.field === field) { S.error = null; event.target.removeAttribute('aria-invalid'); event.target.classList.remove('invalid'); event.target.parentElement.querySelector('.field-error')?.remove(); }
     }
     if (event.target.id === 'desc') S.text = event.target.value;
@@ -281,7 +289,7 @@ function bind() {
       toast(`Removed "${removed.map(q => q.text).join('", "')}" because the listing already says it.`);
     };
     switch (act) {
-      case 'cancel': ctx.onCancel(); return;
+      case 'cancel': if (dirty() && !confirm('Discard your changes?')) return; ctx.onCancel(); return;
       case 'template': start(TEMPLATES.find(t => t.id === id)); return;
       case 'blank':
         start(TEMPLATES[0], { title: '', details: '', source: 'a blank listing' });
