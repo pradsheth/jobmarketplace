@@ -2,8 +2,9 @@
 // then one card per topic. Every card shows its answers and has a small Edit button that opens just that
 // card for editing, with Save and Cancel. Job profile answers are saved with PUT /api/auth/job-profile,
 // account details (name, phone, home area) with PUT /api/auth/profile.
-import { AGES, AVAILABILITY_NOTES, BLOCKS, CERTS, DAYS, EDUCATION, FAR_IF, FAR_MAX, FAR_MIN, HOURS, LEVELS, NEAR_MAX, NEAR_MIN, OTHER_EXPERIENCE, PAY_FLOORS, PAY_MAX, PAY_MIN, PERKS, REFERENCE_KINDS, ROLES, SKILLS, TRANSPORT, availabilityText, emptyJobProfile, validateJobProfile } from '../../shared/job-profile.js';
-import { addOwn, isCustomPay, payText, startOptions, suggestedBadges, todayIso, validPay } from '../../shared/profile-suggestions.js';
+import { AGES, AVAILABILITY_NOTES, BLOCKS, CERTS, DAYS, EDUCATION, FAR_IF, FAR_MAX, FAR_MIN, HOURS, LEVELS, NEAR_MAX, NEAR_MIN, OTHER_EXPERIENCE, PAY_MAX, PAY_MIN, PERKS, REFERENCE_KINDS, ROLES, SKILLS, TRANSPORT, availabilityText, emptyJobProfile, validateJobProfile } from '../../shared/job-profile.js';
+import { formatRate, minimumWage } from '../../shared/minimum-wage.js';
+import { addOwn, isCustomPay, payChoices, payText, startOptions, suggestedBadges, todayIso, validPay } from '../../shared/profile-suggestions.js';
 import { chips, noneChip, ownAnswers } from './profile-fields.js';
 import { PROFILE_CARDS, availabilityHeadline, initials, nextCardAfter, plainLabel, profileCompleteness, profileHeadline } from '../../shared/profile-summary.js';
 import { profileInputs, readProfile, saveProfile } from '../shared/account.js';
@@ -33,6 +34,8 @@ let payOpen = false;
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const accountProfile = () => account?.profile || {};
+/** The minimum wage where the job seeker lives: the lowest pay they can ask for. */
+const wage = () => minimumWage(accountProfile().location);
 const withDefaults = jobProfile => ({ ...emptyJobProfile(), ...(jobProfile || {}) });
 const clone = value => JSON.parse(JSON.stringify(value));
 const OWN_LISTS = ['customRoles', 'customSkills', 'customCerts', 'otherExperience', 'availabilityNotes'];
@@ -93,7 +96,7 @@ const views = {
   skills: p => `${p.certs.length || p.customCerts.length ? `<h3 class="pp-mini">Certifications</h3>${tags(CERTS, p.certs, p.customCerts)}` : p.certsNone ? '<p class="pp-note">No certifications yet. You can add them any time.</p>' : ''}${p.skills.length || p.customSkills.length ? `<h3 class="pp-mini">Skills</h3>${tags(SKILLS, p.skills, p.customSkills)}` : ''}<dl class="pp-facts">${fact('Getting to work', p.transport === 'other' && p.transportOther ? p.transportOther : labelFor(TRANSPORT, p.transport))}</dl>`,
   preferences: p => {
     const far = p.farOn ? (p.anyDistance ? 'Any distance' : `Up to ${p.maxMiles} mi`) : 'Not open to farther jobs';
-    return `<dl class="pp-facts">${fact('Everyday distance', p.near == null ? '' : `${p.near} mi`)}${factHtml('Farther trips', `${escape(far)}${p.farOn && p.farIf.length ? tags(FAR_IF, p.farIf) : ''}`)}${fact('Earliest start', formatDate(p.startDate))}${fact('Lowest pay', payText(p.payFloor))}</dl>`;
+    return `<dl class="pp-facts">${fact('Everyday distance', p.near == null ? '' : `${p.near} mi`)}${factHtml('Farther trips', `${escape(far)}${p.farOn && p.farIf.length ? tags(FAR_IF, p.farIf) : ''}`)}${fact('Earliest start', formatDate(p.startDate))}${fact('Lowest pay', payText(p.payFloor, wage()))}</dl>`;
   },
   eligibility: p => `<dl class="pp-facts">${fact('Age', labelFor(AGES, p.age))}${fact('In school', labelFor(EDUCATION, p.education))}${fact('Allowed to work in the U.S.', { yes: 'Yes', no: 'No', unsure: 'Not sure yet' }[p.workAuth])}</dl>`,
   reference: p => `<dl class="pp-facts">${p.referenceNone ? fact('Past manager or reference', 'None yet. You can add one any time.') : fact('Past manager or reference', p.reference)}</dl><p class="pp-note">Shared with an employer only after you apply.</p>`
@@ -110,9 +113,12 @@ const startChips = p => `<div class="pp-opts" role="radiogroup" aria-label="Earl
 }).join('')}</div>`;
 
 const payChips = p => {
-  const custom = isCustomPay(p.payFloor);
+  const min = wage();
+  const choices = payChoices(min);
+  const custom = isCustomPay(p.payFloor, choices);
   const open = payOpen || custom;
-  return `${chips(PAY_FLOORS, p.payFloor, 'payFloor')}<div class="pp-opts pp-more"><button type="button" class="pp-opt${open ? ' on' : ''}" data-pay-other data-key="pay-other" aria-pressed="${open}">＋ Other amount</button></div>${open ? `<label class="pp-label" for="pp-pay">Your lowest hourly pay</label><span class="pp-money"><b aria-hidden="true">$</b><input id="pp-pay" class="pp-input" type="number" inputmode="numeric" min="${PAY_MIN}" max="${PAY_MAX}" step="1" data-pay-input value="${custom ? escape(p.payFloor) : ''}" placeholder="e.g. 18"><span>an hour</span></span>` : ''}`;
+  const note = min.known ? `<p class="pp-hint plain" data-pay-floor>Minimum wage in ${escape(min.place)} is ${formatRate(min.rate)}/hr. You cannot ask for less.</p>` : '';
+  return `${note}${chips(choices, p.payFloor, 'payFloor')}<div class="pp-opts pp-more"><button type="button" class="pp-opt${open ? ' on' : ''}" data-pay-other data-key="pay-other" aria-pressed="${open}">＋ Other amount</button></div>${open ? `<label class="pp-label" for="pp-pay">Your lowest hourly pay</label><span class="pp-money"><b aria-hidden="true">$</b><input id="pp-pay" class="pp-input" type="number" inputmode="numeric" min="${min.rate}" max="${PAY_MAX}" step="0.01" data-pay-input value="${custom ? escape(p.payFloor) : ''}" placeholder="e.g. ${Math.ceil(min.rate) + 1}"><span>an hour</span></span>` : ''}`;
 };
 
 function skillsEditor(p) {
@@ -284,9 +290,12 @@ function stopEdit(id) {
 
 async function saveJobProfile(advance = false) {
   flushPending();
+  const min = wage();
   const typedPay = root.querySelector('[data-pay-input]')?.value;
-  if (typedPay && !validPay(typedPay)) { toast(`Enter your lowest pay as a whole dollar amount from $${PAY_MIN} to $${PAY_MAX}.`); root.querySelector('[data-pay-input]').focus(); return; }
-  const { jobProfile, error } = validateJobProfile(draft);
+  if (typedPay && !validPay(typedPay, min.rate)) { toast(`Enter your lowest pay as a dollar amount from ${formatRate(Math.max(PAY_MIN, min.rate))}${min.known ? ` (minimum wage in ${min.place})` : ''} to $${PAY_MAX}.`); root.querySelector('[data-pay-input]').focus(); return; }
+  // A saved amount that is now under the minimum wage (the rate went up) is lifted to it, as the page already shows.
+  if (min.known && draft.payFloor && draft.payFloor !== 'flexible' && Number.parseFloat(draft.payFloor) < min.rate) draft.payFloor = String(min.rate);
+  const { jobProfile, error } = validateJobProfile(draft, { location: accountProfile().location });
   if (error) { toast(error); draw(); return; }
   const before = profileCompleteness(saved, accountProfile());
   busy = true; draw();
@@ -373,7 +382,7 @@ function bind() {
     } else if (dataset.start) {
       draft.startDate = draft.startDate === dataset.start ? '' : dataset.start;
     } else if (dataset.payOther != null) {
-      payOpen = !(payOpen || isCustomPay(draft.payFloor));
+      payOpen = !(payOpen || isCustomPay(draft.payFloor, payChoices(wage())));
       draft.payFloor = '';
     } else if (dataset.refKind) {
       const kinds = REFERENCE_KINDS.map(kind => `${kind}: `);
@@ -411,7 +420,7 @@ function bind() {
       bubble.textContent = `${value} mi`;
       draft[field] = value;
     } else if (input.dataset.ownInput) pending[input.dataset.ownInput] = input.value;
-    else if (input.dataset.payInput != null) draft.payFloor = validPay(input.value) ? String(Number(input.value)) : '';
+    else if (input.dataset.payInput != null) draft.payFloor = validPay(input.value, wage().rate) ? String(Number(input.value)) : '';
     else if (input.dataset.input) draft[input.dataset.input] = input.value;
   });
   root.addEventListener('change', event => {

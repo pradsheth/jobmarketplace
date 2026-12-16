@@ -50,7 +50,7 @@ export function buildDemo(now = new Date()) {
         listing('a4', 'Delivery driver', 'east', '$21-27/hour plus tips', 2, 'live', { shifts: ['weekday-evenings', 'weekends'], radius: 15, questions: [['drivers-license', true], ['transport', true]] }),
         listing('a5', 'Weekend line cook', 'downtown', '$24-27/hour', 1, 'live', { shifts: ['weekends'], experience: 'experienced', questions: [['food-card', true], ['lift', true], ['rush', false]] }, { slots: open(3) }),
         listing('a6', 'Closing host', 'roundrock', '$19-21/hour', 2, 'live', { shifts: ['weekday-evenings'], radius: 25, travelers: true, questions: [['evenings', true]] }),
-        listing('a7', 'Dishwasher', 'downtown', '$18-20/hour', 2, 'closed', { shifts: ['weekday-evenings', 'weekends'], experience: 'fresh', highSchool: true, questions: [['stand', true]] }),
+        listing('a7', 'Dishwasher', 'downtown', '$19-21/hour', 2, 'closed', { shifts: ['weekday-evenings', 'weekends'], experience: 'fresh', highSchool: true, questions: [['stand', true]] }),
         listing('a8', 'Catering server', 'congress', '$21-25/hour', 4, 'closed', { shifts: ['weekends'], questions: [['weekends', true], ['lift', false]] }),
         listing('a9', 'Morning barista (filled)', 'congress', '$20-22/hour', 1, 'closed', { shifts: ['weekday-mornings'], highSchool: true, questions: [['rush', false]] }),
         listing('a10', 'Holiday crew (closed)', 'lamar', '$19-21/hour', 5, 'closed', { shifts: ['open'], experience: 'fresh', highSchool: true, questions: [['evenings', false]] })
@@ -83,12 +83,12 @@ export function buildDemo(now = new Date()) {
     {
       key: 'grad', username: 'test-grad', email: `grad${TEST_DOMAIN}`, place: PLACES.campus, label: 'College grad',
       profile: { fullName: 'Maya Chen', phone: '(555) 010-0301', location: 'San Jose, CA 95125', availability: 'Evenings and weekends', experience: 'Two summers as a cafe barista; recent college graduate.' },
-      jobProfile: { availability: [...grid(WEEKDAYS, ['evening']), ...grid(WEEKEND, ['morning', 'afternoon'])], hoursPerWeek: '15-29', near: 10, farOn: false, maxMiles: 40, anyDistance: false, farIf: [], age: '18-plus', education: 'college', workAuth: 'yes', roles: ['food', 'cashier'], level: 'under-1', startDate: startSoon, payFloor: '17', certs: ['food-handler'], transport: 'transit', reference: 'Pat Lee, cafe manager, 555-0111' }
+      jobProfile: { availability: [...grid(WEEKDAYS, ['evening']), ...grid(WEEKEND, ['morning', 'afternoon'])], hoursPerWeek: '15-29', near: 10, farOn: false, maxMiles: 40, anyDistance: false, farIf: [], age: '18-plus', education: 'college', workAuth: 'yes', roles: ['food', 'cashier'], level: 'under-1', startDate: startSoon, payFloor: '19', certs: ['food-handler'], transport: 'transit', reference: 'Pat Lee, cafe manager, 555-0111' }
     },
     {
       key: 'hs', username: 'test-highschool', email: `highschool${TEST_DOMAIN}`, place: { text: 'Berryessa, San Jose, CA', lat: 37.3680, lon: -121.8680 }, label: 'High school student (16-17)',
       profile: { fullName: 'Jordan Rivera', phone: '(555) 010-0302', location: 'Berryessa, San Jose, CA', availability: 'After school and weekends', experience: 'No paid jobs yet. Babysitting and school clubs.' },
-      jobProfile: { availability: [...grid(['Mon', 'Tue', 'Wed', 'Thu'], ['evening']), ...grid(WEEKEND, ['morning', 'afternoon'])], hoursPerWeek: 'under-15', near: 8, farOn: false, maxMiles: 40, anyDistance: false, farIf: [], age: '16-17', education: 'high-school', workAuth: 'yes', roles: ['food', 'cashier', 'stocking'], level: 'first-job', startDate: startSoon, payFloor: '15', certs: [], transport: 'transit', reference: '' }
+      jobProfile: { availability: [...grid(['Mon', 'Tue', 'Wed', 'Thu'], ['evening']), ...grid(WEEKEND, ['morning', 'afternoon'])], hoursPerWeek: 'under-15', near: 8, farOn: false, maxMiles: 40, anyDistance: false, farIf: [], age: '16-17', education: 'high-school', workAuth: 'yes', roles: ['food', 'cashier', 'stocking'], level: 'first-job', startDate: startSoon, payFloor: '19', certs: [], transport: 'transit', reference: '' }
     },
     {
       key: 'pro', username: 'test-experienced', email: `experienced${TEST_DOMAIN}`, place: PLACES.north, label: 'Experienced worker',
