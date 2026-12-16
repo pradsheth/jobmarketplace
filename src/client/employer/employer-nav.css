@@ -1,17 +1,8 @@
-/* Employer-only pieces of the app shell: the Post a listing button and the dashboard attention list.
+/* Employer-only pieces of the app shell: the dashboard attention list. The Post a listing button lives in the shared header.
    The floating nav itself is shared (shared/app-nav.css). */
-.post-cta{display:flex;align-items:center;justify-content:center;gap:var(--sp-2);margin:22px 0 18px;padding:var(--sp-3) 14px;border-radius:var(--radius-lg);background:var(--accent);color:var(--on-accent);font-weight:var(--fw-bold);font-size:var(--fs-md);box-shadow:var(--shadow-sm)}
-.post-cta:hover{background:var(--accent-strong);color:var(--on-primary)}
-.post-cta>span:first-child{font-size:var(--fs-lg);line-height:1}
 .mini-summary{margin-top:var(--sp-2);display:flex;gap:10px;flex-wrap:wrap;font-size:var(--fs-base);color:var(--text-muted)}
 .mini-summary a{color:inherit;font-weight:var(--fw-semibold);border:1px solid var(--border);border-radius:var(--radius-pill);padding:var(--sp-2) var(--sp-3);background:var(--surface)}
 .mini-summary a:hover{border-color:var(--accent)}.mini-summary b{color:var(--text)}
-@media(max-width:900px) and (min-width:701px){.employer-app .post-cta .nav-label{display:none}.employer-app .post-cta{padding:var(--sp-3) 0}}
-/* The Post a listing button rides above the tab bar so it is always one tap away. */
-@media(max-width:700px){
-.employer-app .post-cta{position:fixed;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));margin:0;border-radius:var(--radius-pill);padding:var(--sp-3) 18px;z-index:21;width:auto;box-shadow:var(--shadow-md)}
-.employer-app .post-cta .nav-label{display:inline;font-size:var(--fs-base)}
-}
 /* Job listings: one compact row per listing */
 .lst-table{padding:0;overflow:visible}
 .lst-head,.lst-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.9fr) minmax(0,.9fr) minmax(0,1.7fr) auto;gap:var(--sp-4);align-items:center;padding:var(--sp-3) var(--sp-4)}
@@ -59,7 +50,6 @@
 
 /* While a listing is being written, the floating Post a listing button would sit on top of the real Post button, and the tab bar on top of the action bar. */
 @media(max-width:700px){
-.employer-app.is-creating .post-cta{display:none}
 .employer-app.is-creating .post-bar{bottom:calc(82px + env(safe-area-inset-bottom))}
 .employer-app.is-creating .create-layout{padding-bottom:170px}
 }

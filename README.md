@@ -15,7 +15,7 @@ src/
     employer/        Employer app: Our story editor (employer-story.js), nav extras (employer-nav.css), attention dashboard, Job listings lifecycle views (drafts, live, closed, hired), create listing, candidate pipeline, matching candidates
     landing/         Public home page for job seekers: a plain-language hero and four real steps (profile, matches, one-tap apply, in-app interview booking, in-app messages and status tracking) (landing.html, landing.css) with real WebP photos of smiling hourly workers in `images/` (credits in docs/photo-credits.md); its CTAs go to /signup and /login
     auth/            Sign-in and sign-up pages
-    shared/          Used by more than one app: story-view.js and story.css (how a story looks), voice.js (tap and talk), ui, account, styles, app-nav.css (floating nav), hiring.css (also the getting-started checklist), dark.css, logo
+    shared/          Used by more than one app: app-header.js and app-header.css (the one header on every page: logo, audience links and Sign in when signed out; page name, Post a listing for employers and the account menu with role and Sign out when signed in; site-header.js fills it on the landing, sign in and sign up pages), story-view.js and story.css (how a story looks), voice.js (tap and talk), ui, account, styles, app-nav.css (floating nav under the header), hiring.css (also the getting-started checklist), dark.css, logo
   shared/            Logic used by both browser and server (core, story, job-profile, profile-suggestions, profile-summary, hiring, job-match, activity, onboarding), served as /shared/...
   server/            Node server
     main.js          Entry point (npm start)

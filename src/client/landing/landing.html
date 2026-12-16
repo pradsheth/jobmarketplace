@@ -9,17 +9,12 @@
   <link rel="icon" href="/client/shared/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/client/shared/tokens.css">
   <link rel="stylesheet" href="/client/shared/styles.css">
+  <link rel="stylesheet" href="/client/shared/app-header.css">
   <link rel="stylesheet" href="/client/landing/landing.css">
   <link rel="stylesheet" href="/client/shared/dark.css" media="(prefers-color-scheme: dark)">
 </head>
 <body class="landing">
-  <header class="lp-header">
-    <a class="brand" href="/" aria-label="NextHour home"><img class="brand-logo" src="/client/shared/logo.svg" alt=""><span>Next<span class="brand-hour">Hour</span></span></a>
-    <nav class="lp-nav" aria-label="Account">
-      <a class="lp-link" href="/login" data-cta="login">Sign in</a>
-      <a class="lp-btn lp-btn-primary" href="/signup" data-cta="signup-nav">Create your profile</a>
-    </nav>
-  </header>
+  <header id="site-header" class="app-header signed-out" data-active="worker"></header>
 
   <main>
     <section class="lp-hero" aria-labelledby="hero-title">
@@ -108,5 +103,6 @@
   </main>
 
   <footer class="lp-footer"><span>NextHour — hourly work, close to home.</span><a href="/signup">Hiring? Post a listing</a></footer>
+  <script type="module" src="/client/shared/site-header.js"></script>
 </body>
 </html>

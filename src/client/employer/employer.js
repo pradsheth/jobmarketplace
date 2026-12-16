@@ -1,4 +1,5 @@
 import { ageText, daysAgo, MAX_SAVED_AGE_DAYS } from '../../shared/core.js';
+import { mountAppHeader, setHeaderUser } from '../shared/app-header.js';
 import { displayName, loadAccount, readProfile, renderAccountPage, saveProfile, signOut } from '../shared/account.js';
 import { $, escape, showPage, toast, today } from '../shared/ui.js';
 import { api, attempt, slotText } from './employer-kit.js';
@@ -10,6 +11,7 @@ import { hasStory } from '../../shared/story.js';
 
 // The employer app: hiring dashboard, the business's listings, the ranked pipeline for each, messages and the profile.
 // Workers have their own app (worker.js); the server never serves this page to them.
+mountAppHeader($('#app-header'), 'employer');
 let account = await loadAccount('employer');
 const PAGES = { dashboard: 'Dashboard', listings: 'Job listings', messages: 'Messages', story: 'Our story', profile: 'Business profile', new: 'Post a listing', listing: 'Applicants', matches: 'Matching candidates' };
 // Live listings within this many days of being hidden are flagged on the dashboard.
@@ -196,8 +198,7 @@ function renderMessages() {
 function renderAccount() {
   if (!account) return;
   const name = displayName(account) || account.username || account.email;
-  $('#avatar').textContent = name.slice(0, 1).toUpperCase();
-  $('#avatar').title = `${name} (employer)`;
+  setHeaderUser('employer', { name, email: account.email });
   $('#profile').innerHTML = renderAccountPage(account, { editing: profileEditing });
   if (profileEditing) { const form = $('#profile-form'); profileBaseline = JSON.stringify(readProfile(form)); form.querySelector('input, textarea')?.focus(); }
 }
