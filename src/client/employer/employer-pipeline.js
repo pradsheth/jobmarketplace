@@ -1,8 +1,8 @@
 // One listing's hiring pipeline: counts, ranked candidates, interview times, messaging, hire or decline,
 // and closing or reopening the listing. Ranking comes from the server (see hiring.js); this file only draws it.
-import { WEIGHTS, EXPERIENCE, MINOR_HOURS_NOTE, shiftSummary } from '../../shared/hiring.js';
+import { WEIGHTS, MINOR_HOURS_NOTE, shiftSummary } from '../../shared/hiring.js';
 import { LEVELS, EDUCATION } from '../../shared/job-profile.js';
-import { api, attempt, escape, nowSlot, seg, setRow, sheet, slotText, toast, toggle } from './employer-kit.js';
+import { api, attempt, escape, nowSlot, setRow, sheet, slotText, toast, toggle } from './employer-kit.js';
 
 let root = null;
 let ctx = null;
@@ -83,18 +83,6 @@ function slotsCard() {
     <div class="row-actions"><input type="datetime-local" id="new-slot" min="${nowSlot()}"><button class="outline" data-act="addSlot">Add time</button></div></div>`;
 }
 
-function prefsCard() {
-  const h = listing.hiring;
-  return `<div class="card"><h3>Who you want to see first</h3><p>Change a preference and the list re-orders, best fit on top.</p>
-    <label class="field-label">Experience</label>${seg('pref', 'experience', EXPERIENCE, h.experience)}
-    ${setRow('High school students', '', toggle('prefflip', 'highSchool', h.highSchool, 'High school students'))}
-    ${h.highSchool ? `<p class="hint">${escape(MINOR_HOURS_NOTE)}</p>` : ''}
-    ${setRow('College students and grads', '', toggle('prefflip', 'college', h.college, 'College students and grads'))}
-    ${setRow('Include travelers', `Beyond ${h.radius} mi if they said yes`, toggle('prefflip', 'travelers', h.travelers, 'Include travelers'))}
-    <p class="small-note"><b>Must have:</b> ${escape(h.questions.filter(q => q.must).map(q => q.text.replace(/\?$/, '')).join(', ') || 'none')}</p>
-    <p class="small-note"><button class="text-button" data-act="edit">Change questions and shifts →</button></p></div>`;
-}
-
 function draw() {
   const l = listing;
   const lis = lists();
@@ -118,9 +106,10 @@ function draw() {
     <div class="pipe-actions">${l.status === 'live' ? '<button class="outline" data-act="close">Close</button>' : '<a class="small-primary" href="#edit/${escape(l.id)}/reopen">Reopen</a>'}<button class="outline" data-act="edit">Edit</button></div></div>
     ${l.status === 'closed' ? '<div class="banner">🔒 Closed. This listing is off the job board and stays here for your records. You can still message candidates.</div>' : ''}
     ${open && matchCount ? `<div class="banner accent"><span>🔎</span><div><b>${matchCount} job seeker${matchCount === 1 ? '' : 's'} fit${matchCount === 1 ? 's' : ''} this listing</b><small>They have not applied yet. Invite the ones you like.</small></div><a class="small-primary" href="#matches/${escape(l.id)}">View and invite</a></div>` : ''}
-    <div class="pipe-layout"><aside>${open ? prefsCard() + slotsCard() : ''}</aside>
+    <div class="pipe-layout"><aside>${open ? slotsCard() : ''}</aside>
     <div><div class="card"><div class="stage-tabs" role="tablist" aria-label="Candidates by stage">${STAGES.map(stageTab).join('')}</div><p class="stage-hint">${STAGE_HINT[current]}</p>
     ${data ? (rows.map(candidateRow).join('') || `<div class="empty-state compact-empty">${empty}</div>`) : '<div class="empty-state compact-empty"><h3>Loading…</h3></div>'}
+    ${data && current === 'new' && rows.length > 1 ? '<p class="stage-foot">Best fit first. To change who you are looking for, tap <button class="text-button" data-act="edit">Edit</button>.</p>' : ''}
     ${data && current === 'new' && waiting ? `<p class="stage-foot">${waiting} job seeker${waiting === 1 ? ' is' : 's are'} waiting to hear back from you.</p>` : ''}</div>
     ${misses.length && current === 'new' ? `<div class="card"><button class="misses-toggle" data-act="misses"><b>Missing a must-have (${misses.length})</b><small>${showMisses ? 'Hide' : 'Show'}</small></button>${showMisses ? misses.map(c => `<div class="cand dim" data-act="open" data-id="${escape(c.id)}" tabindex="0" role="button"><div class="ring" style="--s:${c.score}"><span>${c.score}</span></div><div class="cand-main"><b>${escape(c.name)}</b><small>${escape(c.failed.join(', '))}</small></div></div>`).join('') : ''}</div>` : ''}</div></div>`;
 }
@@ -272,12 +261,6 @@ async function handle(event) {
     case 'removeSlot':
       if (await attempt(() => api('PUT', `/api/listings/${listing.id}`, { slots: (listing.slots || []).filter(item => item !== slot) }))) { await ctx.reload(); listing = ctx.listing(); draw(); }
       break;
-    case 'pref':
-    case 'prefflip': {
-      const hiring = { ...listing.hiring, [name]: act === 'pref' ? value : !listing.hiring[name] };
-      if (await attempt(() => api('PUT', `/api/listings/${listing.id}`, { hiring }))) { await ctx.reload(); listing = ctx.listing(); await refresh(); ctx.refreshSummary(); }
-      break;
-    }
     case 'close': closeSheet(); break;
     case 'closeNotify': {
       const on = button.classList.toggle('on');
