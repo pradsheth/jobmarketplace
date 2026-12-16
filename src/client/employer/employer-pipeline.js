@@ -8,14 +8,16 @@ let root = null;
 let ctx = null;
 let listing = null;
 let data = null;
-let tab = 'best';
+let tab = null;
 let showMisses = false;
-let filters = { fresher: false, experienced: false, students: false };
 
 const LEVEL_NAME = Object.fromEntries(LEVELS.map(([id, label]) => [id, label.replace(/^\p{Extended_Pictographic}\s*/u, '')]));
 const EDU_NAME = Object.fromEntries(EDUCATION.map(([id, label]) => [id, label.replace(/^\p{Extended_Pictographic}\s*/u, '')]));
 const PART_NAMES = { shifts: 'Shifts', distance: 'Distance', questions: 'Your questions', experience: 'Experience', readiness: 'Profile readiness' };
-const STAGE_TAG = { interested: ['Interested', 'gray'], invited: ['Invited', 'gray'], applied: ['Applied', 'violet'], interview: ['Interview set', 'violet'], hired: ['Hired', ''], declined: ['Declined', 'gray'] };
+const STAGE_TAG = { interested: ['Showed interest', 'gray'], invited: ['Invite sent', 'gray'], applied: ['Applied', 'violet'], interview: ['Interview', 'violet'], hired: ['Hired', ''], declined: ['Declined', 'gray'] };
+// Three stages an owner understands at a glance. Each has one obvious next step per person.
+const STAGES = [['new', 'New'], ['interviewing', 'Interviewing'], ['hired', 'Hired']];
+const STAGE_HINT = { new: 'Read their answers, then invite them or set up an interview.', interviewing: 'Met them? Hire or decline so nobody is left waiting.', hired: 'Your team for this role.' };
 const ACTIVE = ['interested', 'invited', 'applied', 'interview'];
 
 /** Opens a listing's pipeline. ctx: { listing(), account, reload(), refreshSummary(), edit(listing) } */
@@ -23,9 +25,8 @@ export async function mountPipeline(element, context) {
   root = element;
   ctx = context;
   listing = ctx.listing();
-  tab = 'best';
+  tab = null;
   showMisses = false;
-  filters = { fresher: false, experienced: false, students: false };
   if (!root.dataset.bound) { root.dataset.bound = '1'; bind(); }
   if (!listing) { root.innerHTML = '<div class="empty-state"><h3>Listing not found</h3><p>It may have been deleted.</p><a class="outline button-link" href="#listings/live">Back to listings</a></div>'; return; }
   data = null;
@@ -44,10 +45,10 @@ async function refresh() {
 const fit = () => (data?.candidates || []).filter(c => c.fit);
 const lists = () => {
   const c = fit();
-  const active = c.filter(x => ACTIVE.includes(x.stage));
   return {
-    best: active, interested: c.filter(x => ['interested', 'invited'].includes(x.stage)), applied: c.filter(x => ['applied', 'interview'].includes(x.stage)),
-    ready: active.filter(x => x.ready), interviews: c.filter(x => x.stage === 'interview'), hired: (data?.candidates || []).filter(x => x.stage === 'hired')
+    new: c.filter(x => ['interested', 'invited', 'applied'].includes(x.stage)),
+    interviewing: c.filter(x => x.stage === 'interview'),
+    hired: (data?.candidates || []).filter(x => x.stage === 'hired')
   };
 };
 
@@ -56,14 +57,22 @@ function reasonChips(c) {
     .map(r => `<span class="why ${r.ok === true ? 'y' : r.ok === false ? 'n' : 'm'}">${r.ok === true ? '✓' : r.ok === false ? '✕' : '~'} ${escape(r.text)}</span>`).join('');
 }
 
+/** The one thing to do next for this person, by stage. */
+function nextAction(c) {
+  if (c.stage === 'interested') return `<button class="small-primary" data-act="invite" data-id="${escape(c.id)}">Invite to apply</button>`;
+  if (c.stage === 'interview') return `<button class="small-primary" data-act="decide" data-id="${escape(c.id)}" data-action="hire">Hire</button>`;
+  if (['invited', 'applied'].includes(c.stage)) return `<button class="small-primary" data-act="open" data-id="${escape(c.id)}" data-focus="schedule">Set up interview</button>`;
+  return '';
+}
+
 function candidateRow(c) {
   const [label, tone] = STAGE_TAG[c.stage];
   const done = ['hired', 'declined'].includes(c.stage);
-  const schooling = c.profile.education && c.profile.education !== 'other' ? `<span class="tag gray">${EDU_NAME[c.profile.education]}${c.profile.age === '16-17' ? ' · 16-17' : ''}</span>` : '';
+  const when = c.stage === 'interview' && c.interview?.slot ? `: ${slotText(c.interview.slot)}` : '';
   return `<div class="cand" data-act="open" data-id="${escape(c.id)}" tabindex="0" role="button" aria-label="Open ${escape(c.name)}"><div class="ring" style="--s:${c.score}"><span>${c.score}</span></div>
     <div class="cand-main"><b>${escape(c.name)}</b>${c.unread ? '<span class="tag orange">New message</span>' : ''}<small>${c.profile.level === 'first-job' ? 'First job' : `${escape(LEVEL_NAME[c.profile.level] || 'Experience not set')} experience`}${c.miles != null ? ` · ${c.miles} mi` : ''}</small>
-    <div><span class="tag ${tone}">${label}</span>${c.ready ? '<span class="tag">Ready now</span>' : ''}${c.profile.level === 'first-job' ? '<span class="tag orange">Fresher</span>' : ''}${schooling}${c.travels ? '<span class="tag orange">✈ Will travel</span>' : ''}</div><div class="whys">${reasonChips(c)}</div></div>
-    <div class="cand-actions" data-stop>${done ? '' : `<button class="outline" data-act="open" data-id="${escape(c.id)}" data-focus="message">Message</button>${c.stage === 'interested' ? `<button class="small-primary" data-act="invite" data-id="${escape(c.id)}">Invite</button>` : `<button class="small-primary" data-act="decide" data-id="${escape(c.id)}" data-action="hire">Hire</button>`}`}</div></div>`;
+    <div><span class="tag ${tone}">${label}${escape(when)}</span>${c.ready ? '<span class="tag">Ready now</span>' : ''}${c.travels ? '<span class="tag orange">✈ Will travel</span>' : ''}</div><div class="whys">${reasonChips(c)}</div></div>
+    <div class="cand-actions" data-stop>${done ? '' : `${nextAction(c)}<button class="outline" data-act="open" data-id="${escape(c.id)}" data-focus="message">Message</button>`}</div></div>`;
 }
 
 function slotsCard() {
@@ -88,32 +97,32 @@ function prefsCard() {
 
 function draw() {
   const l = listing;
-  const counts = data?.counts || { interested: 0, applied: 0, ready: 0, interviews: 0, hired: 0, doesNotFit: 0, waiting: 0 };
   const lis = lists();
-  let rows = lis[tab] || lis.best;
-  if (filters.fresher) rows = rows.filter(c => c.profile.level === 'first-job');
-  if (filters.experienced) rows = rows.filter(c => c.profile.level !== 'first-job');
-  if (filters.students) rows = rows.filter(c => ['high-school', 'college'].includes(c.profile.education));
+  if (data && !tab) tab = lis.new.length ? 'new' : lis.interviewing.length ? 'interviewing' : lis.hired.length ? 'hired' : 'new';
+  const current = tab || 'new';
+  const rows = lis[current];
   const misses = (data?.candidates || []).filter(c => !c.fit && ACTIVE.includes(c.stage));
-  const hiredCount = (data?.candidates || []).filter(c => c.stage === 'hired').length;
-  const uninvited = lis.interested.filter(c => c.stage === 'interested').slice(0, 5);
-  const heard = (data?.candidates || []).filter(c => ['applied', 'interview', 'hired', 'declined'].includes(c.stage) || (c.stage === 'invited'));
-  const answered = heard.filter(c => ['interview', 'hired', 'declined'].includes(c.stage)).length;
-  const tile = (id, count, label, hot) => `<button class="funnel-tile${tab === id ? ' on' : ''}${hot ? ' hot' : ''}" data-act="tab" data-id="${id}"><b>${count}</b><small>${label}</small></button>`;
-  const titles = { best: 'Best matches', interested: 'Interested', applied: 'Applied', ready: 'Ready to start now', interviews: 'Interviews', hired: 'Hired' };
+  const hiredCount = lis.hired.length;
+  const waiting = lis.new.filter(c => ['invited', 'applied'].includes(c.stage)).length;
+  const counts = { new: lis.new.length, interviewing: lis.interviewing.length, hired: `${hiredCount}/${l.openings}` };
+  const stageTab = ([id, label]) => `<button class="stage-tab${current === id ? ' on' : ''}" role="tab" aria-selected="${current === id}" data-act="tab" data-id="${id}"><span>${label}</span><b>${data ? counts[id] : '–'}</b></button>`;
   const open = ctx.isLive ? ctx.isLive() : l.status === 'live';
   const matchCount = ctx.matchCount?.() || 0;
+  const empty = {
+    new: `<h3>No new job seekers yet</h3><p>${l.status === 'live' ? 'Job seekers who tap Interested or Apply show up here as soon as they do.' : 'Reopen the listing to get new candidates.'}</p>`,
+    interviewing: '<h3>No interviews yet</h3><p>Open someone under New and choose Set up interview.</p>',
+    hired: `<h3>Nobody hired yet</h3><p>${l.openings - hiredCount} opening${l.openings - hiredCount === 1 ? '' : 's'} still to fill.</p>`
+  }[current];
   root.innerHTML = `<div class="back-row"><a class="text-button" href="#listings/live">← Listings</a></div>
     <div class="pipe-head"><div><span class="source-tag ${l.status === 'live' ? 'posted' : 'saved'}">${{ live: 'Live', closed: 'Closed', draft: 'Draft' }[l.status]}</span><h1>${escape(l.title)}</h1><p>${escape(l.details || 'No pay listed')} · ${l.openings} opening${l.openings === 1 ? '' : 's'} · hired ${hiredCount} of ${l.openings}</p></div>
     <div class="pipe-actions">${l.status === 'live' ? '<button class="outline" data-act="close">Close</button>' : '<a class="small-primary" href="#edit/${escape(l.id)}/reopen">Reopen</a>'}<button class="outline" data-act="edit">Edit</button></div></div>
     ${l.status === 'closed' ? '<div class="banner">🔒 Closed. This listing is off the job board and stays here for your records. You can still message candidates.</div>' : ''}
-    ${open ? `<div class="banner accent"><span>🔎</span><div><b>Matching candidates</b><small>See job seekers who fit this listing, even if they have not applied.</small></div><a class="small-primary" href="#matches/${escape(l.id)}">${matchCount ? `View ${matchCount} to invite` : 'View matches'}</a></div>` : ''}
-    ${uninvited.length && open ? `<div class="banner accent"><span>⚡</span><div><b>${uninvited.length} strong match${uninvited.length === 1 ? '' : 'es'} haven't applied</b><small>Invite them to apply with one tap.</small></div><button class="small-primary" data-act="inviteTop">Invite top ${uninvited.length}</button></div>` : ''}
-    <div class="funnel">${tile('interested', counts.interested, 'Interested')}${tile('applied', counts.applied, 'Applied')}${tile('ready', counts.ready, 'Ready to start now', true)}${tile('interviews', counts.interviews, 'Interviews')}${tile('hired', `${hiredCount}/${l.openings}`, 'Hired')}</div>
-    <div class="pipe-layout"><aside>${open ? prefsCard() + slotsCard() : ''}<div class="card"><h3>Everyone gets an answer</h3><p>${heard.length ? `${answered} of ${heard.length} job seekers have heard back from you.` : 'Reply to or decline each applicant so nobody is left waiting.'}</p><div class="progress"><i style="width:${heard.length ? Math.round(answered / heard.length * 100) : 0}%"></i></div></div></aside>
-    <div><div class="card"><div class="list-head"><h3>${titles[tab]}</h3><div class="chip-row">${[['fresher', 'Fresher'], ['experienced', 'Experienced'], ['students', 'Students']].map(([id, label]) => `<button class="chip${filters[id] ? ' on' : ''}" data-act="filter" data-id="${id}" aria-pressed="${filters[id]}">${label}</button>`).join('')}${tab !== 'best' ? '<button class="chip" data-act="tab" data-id="best">All</button>' : ''}</div></div>
-    ${data ? (rows.map(candidateRow).join('') || `<div class="empty-state compact-empty"><h3>Nobody here yet</h3><p>${l.status === 'live' ? 'Job seekers who like this listing show up here as soon as they tap Interested or Apply.' : 'Reopen the listing to get new candidates.'}</p></div>`) : '<div class="empty-state compact-empty"><h3>Loading…</h3></div>'}</div>
-    ${misses.length && tab === 'best' ? `<div class="card"><button class="misses-toggle" data-act="misses"><b>Doesn't meet a must-have (${misses.length})</b><small>${showMisses ? 'Hide' : 'Show'}</small></button>${showMisses ? misses.map(c => `<div class="cand dim" data-act="open" data-id="${escape(c.id)}" tabindex="0" role="button"><div class="ring" style="--s:${c.score}"><span>${c.score}</span></div><div class="cand-main"><b>${escape(c.name)}</b><small>${escape(c.failed.join(', '))}</small></div></div>`).join('') : ''}</div>` : ''}</div></div>`;
+    ${open && matchCount ? `<div class="banner accent"><span>🔎</span><div><b>${matchCount} job seeker${matchCount === 1 ? '' : 's'} fit${matchCount === 1 ? 's' : ''} this listing</b><small>They have not applied yet. Invite the ones you like.</small></div><a class="small-primary" href="#matches/${escape(l.id)}">View and invite</a></div>` : ''}
+    <div class="pipe-layout"><aside>${open ? prefsCard() + slotsCard() : ''}</aside>
+    <div><div class="card"><div class="stage-tabs" role="tablist" aria-label="Candidates by stage">${STAGES.map(stageTab).join('')}</div><p class="stage-hint">${STAGE_HINT[current]}</p>
+    ${data ? (rows.map(candidateRow).join('') || `<div class="empty-state compact-empty">${empty}</div>`) : '<div class="empty-state compact-empty"><h3>Loading…</h3></div>'}
+    ${data && current === 'new' && waiting ? `<p class="stage-foot">${waiting} job seeker${waiting === 1 ? ' is' : 's are'} waiting to hear back from you.</p>` : ''}</div>
+    ${misses.length && current === 'new' ? `<div class="card"><button class="misses-toggle" data-act="misses"><b>Missing a must-have (${misses.length})</b><small>${showMisses ? 'Hide' : 'Show'}</small></button>${showMisses ? misses.map(c => `<div class="cand dim" data-act="open" data-id="${escape(c.id)}" tabindex="0" role="button"><div class="ring" style="--s:${c.score}"><span>${c.score}</span></div><div class="cand-main"><b>${escape(c.name)}</b><small>${escape(c.failed.join(', '))}</small></div></div>`).join('') : ''}</div>` : ''}</div></div>`;
 }
 
 /* ---------- candidate sheet ---------- */
@@ -138,9 +147,10 @@ export async function openCandidate(id, focus) {
       <div class="chip-row"><button class="chip" data-act="quick" data-text="Are you still interested in this role?">Still interested?</button><button class="chip" data-act="quick" data-text="What day could you start?">When can you start?</button><button class="chip" data-act="quick" data-text="The role pays ${escape(listing.details || 'a fair hourly wage')}. Does that work for you?">Pay check</button></div>
       <div class="row-actions"><button class="small-primary" data-act="send" data-id="${escape(c.id)}">Send</button></div></div>
     ${done ? `<p class="tag ${c.stage === 'hired' ? '' : 'gray'}">${c.stage === 'hired' ? 'Hired' : 'Declined'}</p>` : `
-      ${['invited', 'applied', 'interview'].includes(c.stage) ? `<div class="card flat"><h3>${c.interview ? `Interview: ${escape(slotText(c.interview.slot))}` : 'Schedule an interview'}</h3>${times.length ? `<div class="chip-row">${times.map(slot => `<button class="chip" data-act="schedule" data-id="${escape(c.id)}" data-slot="${escape(slot)}">${escape(slotText(slot))}</button>`).join('')}</div>` : '<p class="reminder">No open times. Add some on the listing, then come back.</p>'}</div>` : ''}
+      ${['invited', 'applied', 'interview'].includes(c.stage) ? `<div class="card flat" id="schedule"><h3>${c.interview ? `Interview: ${escape(slotText(c.interview.slot))}` : 'Schedule an interview'}</h3>${times.length ? `<div class="chip-row">${times.map(slot => `<button class="chip" data-act="schedule" data-id="${escape(c.id)}" data-slot="${escape(slot)}">${escape(slotText(slot))}</button>`).join('')}</div>` : '<p class="reminder">No open times. Add some on the listing, then come back.</p>'}</div>` : ''}
       <div class="sheet-actions">${c.stage === 'interested' ? `<button class="small-primary" data-act="invite" data-id="${escape(c.id)}">Invite to apply</button>` : `<button class="small-primary" data-act="decide" data-id="${escape(c.id)}" data-action="hire">Hire</button>`}<button class="outline danger" data-act="decide" data-id="${escape(c.id)}" data-action="decline">Decline</button></div>`}`);
   if (focus === 'message') document.querySelector('#reply')?.focus();
+  if (focus === 'schedule') document.querySelector('#schedule')?.scrollIntoView({ block: 'center' });
   ctx.refreshSummary();
 }
 
@@ -225,7 +235,6 @@ async function handle(event) {
   event.stopPropagation();
   switch (act) {
     case 'tab': tab = id; draw(); break;
-    case 'filter': filters[id] = !filters[id]; draw(); break;
     case 'misses': showMisses = !showMisses; draw(); break;
     case 'open': await openCandidate(id, button.dataset.focus); break;
     case 'closeSheet': sheet.close(); break;
@@ -233,14 +242,6 @@ async function handle(event) {
     case 'invite': {
       const result = await attempt(() => api('PUT', `/api/applications/${id}`, { action: 'invite' }));
       if (result) { toast('Invite sent.'); if (sheet.isOpen) await openCandidate(id); await refresh(); ctx.refreshSummary(); }
-      break;
-    }
-    case 'inviteTop': {
-      const targets = lists().interested.filter(c => c.stage === 'interested').slice(0, 5);
-      let sent = 0;
-      for (const c of targets) if (await attempt(() => api('PUT', `/api/applications/${c.id}`, { action: 'invite' }))) sent++;
-      toast(`Invites sent to ${sent} candidate${sent === 1 ? '' : 's'}.`);
-      await refresh();
       break;
     }
     case 'quick': { const box = document.querySelector('#reply'); box.value = text; box.focus(); break; }
