@@ -9,7 +9,7 @@ const css = read('landing.css');
 
 test('every call to action leads into the existing sign-up or login page', () => {
   const ctas = [...html.matchAll(/<a [^>]*data-cta="[^"]+"[^>]*>/g)].map(m => m[0]);
-  assert.ok(ctas.length >= 5);
+  assert.ok(ctas.length >= 4);
   for (const tag of ctas) assert.match(tag, /href="\/(signup|login)"/);
 });
 

@@ -5,6 +5,11 @@ import { apiAccess, routePage } from '../pages.js';
 const worker = { role: 'worker' };
 const employer = { role: 'employer' };
 
+test('the public For employers page is open to signed-out visitors and sends signed-in people to their dashboard', () => {
+  assert.deepEqual(routePage('/employers', null), { file: 'client/landing/employers.html' });
+  assert.ok(routePage('/employers', { role: 'employer' }).redirect);
+});
+
 test('each role opens only its own app page', () => {
   assert.deepEqual(routePage('/worker', worker), { file: 'client/worker/worker.html' });
   assert.deepEqual(routePage('/employer', employer), { file: 'client/employer/employer.html' });

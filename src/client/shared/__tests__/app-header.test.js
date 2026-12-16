@@ -9,7 +9,7 @@ const read = path => readFileSync(fileURLToPath(new URL(path, import.meta.url)),
 test('signed out, the header offers both audiences, Sign in and Create account', () => {
   const html = signedOutHeader('worker', 'landing');
   for (const text of ['For job seekers', 'For employers', 'Sign in', 'Create account']) assert.ok(html.includes(text), text);
-  assert.match(html, /href="\/signup\?role=employer"/);
+  assert.match(html, /href="\/employers"/);
   assert.match(html, /aria-current="page">For job seekers/);
 });
 
