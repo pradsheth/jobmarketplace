@@ -201,7 +201,7 @@ for (const [name, viewport] of [['desktop', { width: 1360, height: 860 }], ['pho
     assert.match(await status(page), /complete and live/);
     assert.match(await card(page, 'owner').innerText(), /Come say hi\./);
     assert.equal(await page.locator('[data-card=photos] .sty-photo').count(), 1);
-    if (name === 'phone') {
+    {
       await page.click('.sty-view-link');
       assert.equal(await page.locator('.sty-layout').getAttribute('data-view'), 'preview');
       assert.match(await page.locator('#preview').innerText(), /Our promise to you/);
