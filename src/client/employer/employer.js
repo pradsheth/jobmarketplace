@@ -1,5 +1,5 @@
 import { ageText, daysAgo, MAX_SAVED_AGE_DAYS } from '../../shared/core.js';
-import { displayName, loadAccount, renderAccountPage, saveProfile, signOut } from '../shared/account.js';
+import { displayName, loadAccount, readProfile, renderAccountPage, saveProfile, signOut } from '../shared/account.js';
 import { $, escape, showPage, toast, today } from '../shared/ui.js';
 import { api, attempt, slotText } from './employer-kit.js';
 import { mountCreate, unmountCreate } from './employer-create.js';
@@ -198,8 +198,15 @@ function renderAccount() {
   const name = displayName(account) || account.username || account.email;
   $('#avatar').textContent = name.slice(0, 1).toUpperCase();
   $('#avatar').title = `${name} (employer)`;
-  $('#profile').innerHTML = renderAccountPage(account);
+  $('#profile').innerHTML = renderAccountPage(account, { editing: profileEditing });
+  if (profileEditing) { const form = $('#profile-form'); profileBaseline = JSON.stringify(readProfile(form)); form.querySelector('input, textarea')?.focus(); }
 }
+
+// Business details are read-only until Edit is pressed; Save changes turns on only once something changed.
+let profileEditing = false;
+let profileBaseline = '';
+const profileDirty = () => profileEditing && JSON.stringify(readProfile($('#profile-form'))) !== profileBaseline;
+function stopProfileEdit() { profileEditing = false; renderAccount(); }
 
 function render() {
   renderDashboard();
@@ -278,6 +285,8 @@ function createContext(source, reopen = false) {
 /* ---------- events ---------- */
 document.addEventListener('click', async event => {
   if (event.target.closest('#sign-out, #top-sign-out')) { signOut(); return; }
+  if (event.target.closest('[data-profile-edit]')) { profileEditing = true; renderAccount(); return; }
+  if (event.target.closest('[data-profile-cancel]')) { if (profileDirty() && !confirm('Discard your changes?')) return; stopProfileEdit(); return; }
   const button = event.target.closest('[data-action]');
   if (!button) return;
   const { action, id } = button.dataset;
@@ -292,17 +301,26 @@ document.addEventListener('click', async event => {
   toast(action === 'post-delete' ? 'Listing deleted.' : 'Thanks. The listing shows for another 30 days.');
 });
 
+document.addEventListener('input', event => {
+  if (event.target.closest('#profile-form')) $('#profile-save').disabled = !profileDirty();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && profileEditing && $('#profile-form')?.contains(document.activeElement)) { if (profileDirty() && !confirm('Discard your changes?')) return; stopProfileEdit(); }
+});
+
 document.addEventListener('submit', async event => {
   if (event.target.id !== 'profile-form') return;
   event.preventDefault();
   const form = event.target;
   if (!form.reportValidity()) return;
   try {
+    const saveButton = $('#profile-save'); saveButton.disabled = true; saveButton.textContent = 'Saving…';
     account = { ...account, ...(await saveProfile(form)) };
+    profileEditing = false;
     renderAccount();
     renderDashboard();
     toast('Profile saved.');
-  } catch (error) { toast(error.message); }
+  } catch (error) { toast(error.message); const saveButton = $('#profile-save'); if (saveButton) { saveButton.disabled = false; saveButton.textContent = 'Save changes'; } }
 });
 
 window.addEventListener('hashchange', route);
