@@ -32,7 +32,7 @@ const cardHtml = (entry, ctx) => {
 
 /** The stack for the top of the queue. `onChange` redraws the page after a skip. */
 export function quickHtml(queue, ctx) {
-  if (!queue.length) return `<div class="qm-done"><div class="empty-icon" aria-hidden="true">🎯</div><h3>You are all caught up</h3><p>No more matches to look at right now. New jobs show up here as employers post them. ${ctx.skipped ? 'Changed your mind about a skip?' : ''}</p>${ctx.skipped ? '<button type="button" class="outline" data-quick="reset">Show skipped jobs again</button>' : ''} <button type="button" class="outline" data-mode="list">See all matches</button></div>`;
+  if (!queue.length) return `<div class="qm-done"><div class="empty-icon" aria-hidden="true">🎯</div><h3>You are all caught up</h3><p>No more matches to look at right now. New jobs show up here as employers post them.${ctx.tooYoung ? ` ${ctx.tooYoung} job${ctx.tooYoung === 1 ? ' is' : 's are'} for older ages, so we skipped ${ctx.tooYoung === 1 ? 'it' : 'them'}. Tap See all matches to read why.` : ''} ${ctx.skipped ? 'Changed your mind about a skip?' : ''}</p>${ctx.skipped ? '<button type="button" class="outline" data-quick="reset">Show skipped jobs again</button>' : ''} <button type="button" class="outline" data-mode="list">See all matches</button></div>`;
   return `<div class="qm-stack"><div class="qm-peek two" aria-hidden="true"></div><div class="qm-peek one" aria-hidden="true"></div>${cardHtml(queue[0], ctx)}</div>
     <p class="qm-hint">${queue.length} ${queue.length === 1 ? 'match' : 'matches'} to go. Drag the card right to save and left to skip, or use the buttons.</p>`;
 }

@@ -21,7 +21,7 @@ export function matchFor(job, user, today) {
   if (!profile || !job?.hiring || !readyToApply(profile, user.profile || {})) return null;
   const ranking = rank({ jobProfile: profile, hiring: job.hiring, miles: job.distanceMiles ?? null, readiness: score(profile, user.profile || {}), today });
   const tier = tierFor(ranking);
-  return { score: ranking.score, tier, label: TIER_LABELS[tier], reasons: ranking.reasons, failed: ranking.failed };
+  return { score: ranking.score, tier, label: TIER_LABELS[tier], reasons: ranking.reasons, failed: ranking.failed, tooYoung: ranking.tooYoung, minAge: ranking.minAge };
 }
 
 /** The best fits first: only jobs that meet every must-have and score above the match cut-off, highest score first. */

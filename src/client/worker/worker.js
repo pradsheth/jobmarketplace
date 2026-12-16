@@ -117,7 +117,7 @@ function renderJobs() {
   $('#jobs-split').hidden = quick;
   $('#sort-field').hidden = $('#sort-field').hidden || quick;
   $('#top-matches').innerHTML = jobFilter === 'all' && !quick ? topMatchesRow(topMatches(entries)) : '';
-  if (quick) $('#quick-match').innerHTML = quickHtml(quickQueue(entries, account, hasApplication), { formatMiles, skipped: skippedIds(account).size > 0, taglineOf: job => storyOf(job)?.tagline });
+  if (quick) $('#quick-match').innerHTML = quickHtml(quickQueue(entries, account, hasApplication), { formatMiles, skipped: skippedIds(account).size > 0, tooYoung: entries.filter(entry => entry.match?.tooYoung).length, taglineOf: job => storyOf(job)?.tagline });
   if (!picked || !entries.some(entry => entry.id === selectedId)) { picked = false; selectedId = wide.matches && entries.length ? entries[0].id : null; }
   const [icon, heading, text] = EMPTY[jobFilter] || ['⌕', 'No jobs here yet', location ? 'Try another location or a larger distance.' : 'Employers post new jobs here every day. Enter your location to see the ones near you.'];
   $('#jobs-split').classList.toggle('is-empty', !entries.length);

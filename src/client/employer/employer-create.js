@@ -5,6 +5,7 @@ import { BLOCKS, DAYS } from '../../shared/job-profile.js';
 import { EXPERIENCE, EXPERIENCE_HINTS, MAX_QUESTIONS, QUESTION_GROUPS, SOFT_CUSTOM_LIMIT, SOFT_QUESTION_LIMIT, coveredReason, offerableQuestions, suggestedQuestions, MINOR_HOURS_NOTE, QUESTION_BANK, RADII, dedupeQuestions, SHIFT_PRESETS, SHIFT_PRESET_LABELS, TEMPLATES, defaultHiring, guessTemplate, hiringFromTemplate, parseDescription, parseSpoken, questionFor, shiftSummary } from '../../shared/hiring.js';
 import { api, attempt, escape, seg, setRow, toast, toggle } from './employer-kit.js';
 import { safeUrl } from '../../shared/core.js';
+import { MIN_AGES, minAgeLabel, suggestMinAge, whyMinAge } from '../../shared/age-rules.js';
 import { floorMessage, formatRate, liftToFloor, minimumWage, payBelowFloor } from '../../shared/minimum-wage.js';
 
 let root = null;
@@ -89,13 +90,20 @@ const sectionBody = {
     <p class="hint-line">Tap a group to add or remove it, or tap single boxes below.</p>
     <div class="shift-grid"><span></span>${BLOCKS.map(([block]) => `<span class="gh">${BLOCK_LABELS[block]}</span>`).join('')}${DAYS.map(day => `<span class="gd">${day}</span>${BLOCKS.map(([block]) => `<button type="button" class="cell${chosen.has(`${day}.${block}`) ? ' on' : ''}" data-act="cell" data-value="${day}.${block}" aria-pressed="${chosen.has(`${day}.${block}`)}" aria-label="${day} ${BLOCK_LABELS[block]}"></button>`).join('')}`).join('')}</div>`;
   },
-  2: d => `<label class="field-label">Experience</label>${seg('set', 'experience', EXPERIENCE, d.hiring.experience)}<p class="hint-line">${escape(EXPERIENCE_HINTS[d.hiring.experience])}</p>
+  2: d => {
+    const suggested = suggestMinAge(d.title);
+    const current = d.hiring.minAge || 0;
+    return `<label class="field-label">Minimum age</label>${seg('set', 'minAge', MIN_AGES, current)}
+    <p class="hint-line" id="min-age-why">${escape(whyMinAge(d.title, current))}</p>
+    ${current !== suggested ? `<p class="reminder" id="min-age-suggest">Most ${escape((d.title || 'jobs like this').toLowerCase())} listings use ${minAgeLabel(suggested)}. <button type="button" class="text-button" data-act="set" data-name="minAge" data-value="${suggested}">Use ${minAgeLabel(suggested)}</button></p>` : ''}
+    <label class="field-label">Experience</label>${seg('set', 'experience', EXPERIENCE, d.hiring.experience)}<p class="hint-line">${escape(EXPERIENCE_HINTS[d.hiring.experience])}</p>
     <label class="field-label">Students</label>
     ${setRow('High school students', 'Ages 16-17 and school-year schedules', toggle('flip', 'highSchool', d.hiring.highSchool, 'High school students'))}
     ${d.hiring.highSchool ? `<p class="hint">${escape(MINOR_HOURS_NOTE)}</p>` : ''}
     ${setRow('College students and grads', 'Flexible around class schedules', toggle('flip', 'college', d.hiring.college, 'College students and grads'))}
     <label class="field-label">Distance</label>${seg('set', 'radius', RADII.map(r => [r, `${r} mi`]), d.hiring.radius)}
-    ${setRow('Include people who will travel farther', 'Counts job seekers whose maximum travel reaches you, with their conditions shown', toggle('flip', 'travelers', d.hiring.travelers, 'Include travelers'))}`,
+    ${setRow('Include people who will travel farther', 'Counts job seekers whose maximum travel reaches you, with their conditions shown', toggle('flip', 'travelers', d.hiring.travelers, 'Include travelers'))}`;
+  },
   3: d => {
     const hiring = d.hiring;
     const custom = hiring.questions.filter(q => q.kind === 'custom').length;
@@ -120,14 +128,14 @@ const sectionBody = {
 const summaries = d => [
   `${d.title || 'Add a title'} · ${d.details || 'add pay'} · ${d.location || 'add a location'} · ${d.openings} opening${d.openings === 1 ? '' : 's'}`,
   shiftSummary(d.hiring.shifts).replace(/^./, letter => letter.toUpperCase()),
-  `${EXPERIENCE.find(([id]) => id === d.hiring.experience)[1]} · ${[d.hiring.highSchool && 'high school', d.hiring.college && 'college'].filter(Boolean).join(' + ') || 'no students'} · ${d.hiring.radius} mi${d.hiring.travelers ? ' + travelers' : ''}`,
+  `${EXPERIENCE.find(([id]) => id === d.hiring.experience)[1]} · ${[d.hiring.highSchool && 'high school', d.hiring.college && 'college'].filter(Boolean).join(' + ') || 'no students'} · ${d.hiring.minAge ? 'ages ' + minAgeLabel(d.hiring.minAge) + ' · ' : ''}${d.hiring.radius} mi${d.hiring.travelers ? ' + travelers' : ''}`,
   d.hiring.questions.length ? `${d.hiring.questions.length} question${d.hiring.questions.length === 1 ? '' : 's'} · ${d.hiring.questions.filter(q => q.kind === 'custom').length} to tap on apply · ${d.hiring.questions.filter(q => q.must).length} must have` : 'No questions'
 ];
 
 function preview(d) {
   const custom = d.hiring.questions.filter(q => q.kind === 'custom').length;
   return `<div class="card preview"><h3>What job seekers see</h3><div class="preview-job"><b>${escape(d.title || 'Job title')}</b><small>${escape(profile().businessName || '')} · ${escape(d.location || 'Add a location')}</small>
-    <div>${d.details ? `<span class="tag">${escape(d.details)}</span>` : ''}<span class="tag gray">${escape(shiftSummary(d.hiring.shifts).split(' · ')[0])}</span>${d.hiring.experience === 'fresh' ? '<span class="tag violet">Fresher welcome</span>' : d.hiring.experience === 'experienced' ? '<span class="tag gray">Experience needed</span>' : ''}${d.hiring.highSchool ? '<span class="tag violet">High school ok</span>' : ''}${d.hiring.college ? '<span class="tag violet">College ok</span>' : ''}</div>
+    <div>${d.details ? `<span class="tag">${escape(d.details)}</span>` : ''}<span class="tag gray">${escape(shiftSummary(d.hiring.shifts).split(' · ')[0])}</span>${d.hiring.minAge ? `<span class="tag gray">Ages ${minAgeLabel(d.hiring.minAge)}</span>` : ''}${d.hiring.experience === 'fresh' ? '<span class="tag violet">Fresher welcome</span>' : d.hiring.experience === 'experienced' ? '<span class="tag gray">Experience needed</span>' : ''}${d.hiring.highSchool ? '<span class="tag violet">High school ok</span>' : ''}${d.hiring.college ? '<span class="tag violet">College ok</span>' : ''}</div>
     <p>${d.hiring.questions.length ? `${custom} one-tap question${custom === 1 ? '' : 's'} when they apply. The rest come from their profile.` : 'No questions to answer. Applying is one tap.'}</p></div></div>`;
 }
 
@@ -368,7 +376,7 @@ function bind() {
         dropRepeated(); break;
       }
       case 'cell': h.shifts = h.shifts.includes(value) ? h.shifts.filter(key => key !== value) : [...h.shifts, value]; dropRepeated(); break;
-      case 'set': h[name] = name === 'radius' ? Number(value) : value; if (name === 'experience') dropRepeated(); break;
+      case 'set': h[name] = name === 'radius' || name === 'minAge' ? Number(value) : value; if (name === 'experience') dropRepeated(); break;
       case 'flip': h[name] = !h[name]; break;
       case 'must': h.questions[Number(name)].must = value === '1'; break;
       case 'removeq': h.questions.splice(Number(name), 1); break;

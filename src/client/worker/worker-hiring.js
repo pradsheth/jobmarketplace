@@ -3,6 +3,7 @@
 // (see server/applications), unlike the saved-jobs board on this device.
 import { $, escape, toast } from '../shared/ui.js';
 import { canApply } from '../../shared/job-profile.js';
+import { meetsMinAge, tooYoungMessage } from '../../shared/age-rules.js';
 import { appliedApplications, savedJobs } from '../../shared/hiring.js';
 
 let account = null;
@@ -56,6 +57,7 @@ export async function load() {
 export function cardActions(listing) {
   const app = byListing(listing.id);
   const id = escape(listing.id);
+  if (!app && !meetsMinAge(account?.jobProfile?.age, listing.hiring?.minAge)) return `<span class="status-tag">Ages ${listing.hiring.minAge}+ only</span>`;
   if (!app) return `<button class="outline" data-hire="interest" data-id="${id}">♡ Save</button> <button class="small-primary" data-hire="apply" data-id="${id}">Apply →</button>`;
   if (['interested', 'invited'].includes(app.stage)) return `${app.stage === 'interested' ? `<button class="outline saved-toggle" data-hire="unsave" data-id="${id}" aria-pressed="true" title="Remove from Saved">♥ Saved</button>` : '<span class="status-tag">Invited</span>'} <button class="small-primary" data-hire="apply" data-id="${id}">Apply →</button>`;
   return `<span class="status-tag">${escape(STAGE[app.stage][0])}</span> <button class="small-primary" data-hire="open" data-app="${escape(app.id)}">View${app.unread ? ` (${app.unread} new)` : ''} →</button>`;
@@ -90,6 +92,10 @@ function dialog(html) {
 export function applySheet(listing) {
   if (!canApply(account)) {
     dialog(`<div class="dialog-heading"><div><div class="eyebrow muted">ONE QUICK THING</div><h2>Finish your profile first</h2></div><button type="button" class="close" data-hire="close" aria-label="Close">×</button></div><p class="form-intro">Applying takes one tap once your profile has the basics: name, phone, distance, availability, eligibility, roles and experience. You fill it in once and every employer reads the same answers.</p><div class="dialog-actions"><a class="primary button-link" href="#profile" data-hire="close">Finish my profile →</a></div>`);
+    return;
+  }
+  if (!meetsMinAge(account?.jobProfile?.age, listing.hiring?.minAge)) {
+    dialog(`<div class="dialog-heading"><div><div class="eyebrow muted">NOT QUITE YET</div><h2>${escape(listing.title)} is for ${listing.hiring.minAge}+</h2></div><button type="button" class="close" data-hire="close" aria-label="Close">×</button></div><p class="form-intro">${escape(tooYoungMessage(listing.hiring.minAge))}</p><div class="dialog-actions"><button type="button" class="primary" data-hire="close">Back to jobs</button></div>`);
     return;
   }
   const questions = (listing.hiring?.questions || []).filter(question => question.kind === 'custom');

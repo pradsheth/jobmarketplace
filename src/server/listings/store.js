@@ -4,6 +4,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
+import { suggestMinAge } from '../../shared/age-rules.js';
 
 export class ListingStore {
   constructor(dataDir, { now = () => new Date() } = {}) {
@@ -22,6 +23,8 @@ export class ListingStore {
       if (error.code !== 'ENOENT') throw error;
       this.data = { listings: [] };
     }
+    // Listings posted before minimum ages existed get the usual age for their role, so they are safe from day one.
+    for (const listing of this.data.listings) if (listing.hiring && listing.hiring.minAge === undefined) listing.hiring.minAge = suggestMinAge(listing.title);
     return this.data;
   }
 

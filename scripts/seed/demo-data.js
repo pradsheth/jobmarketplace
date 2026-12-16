@@ -91,6 +91,11 @@ export function buildDemo(now = new Date()) {
       jobProfile: { availability: [...grid(['Mon', 'Tue', 'Wed', 'Thu'], ['evening']), ...grid(WEEKEND, ['morning', 'afternoon'])], hoursPerWeek: 'under-15', near: 8, farOn: false, maxMiles: 40, anyDistance: false, farIf: [], age: '16-17', education: 'high-school', workAuth: 'yes', roles: ['food', 'cashier', 'stocking'], level: 'first-job', startDate: startSoon, payFloor: '19', certs: [], transport: 'transit', reference: '' }
     },
     {
+      key: 'freshman', username: 'test-freshman', email: `freshman${TEST_DOMAIN}`, place: { text: 'Berryessa, San Jose, CA', lat: 37.3680, lon: -121.8680 }, label: 'High school freshman (under 16)',
+      profile: { fullName: 'Alex Morales', phone: '(555) 010-0306', location: 'Berryessa, San Jose, CA', availability: 'After school and weekends', experience: 'No paid jobs yet. Helps at the family shop.' },
+      jobProfile: { availability: [...grid(['Mon', 'Tue', 'Wed', 'Thu'], ['evening']), ...grid(WEEKEND, ['morning', 'afternoon'])], hoursPerWeek: 'under-15', near: 8, farOn: false, maxMiles: 40, anyDistance: false, farIf: [], age: 'under-16', education: 'high-school', workAuth: 'yes', roles: ['food', 'cashier'], level: 'first-job', startDate: startSoon, payFloor: '15', certs: [], transport: 'bike-walk', reference: '' }
+    },
+    {
       key: 'pro', username: 'test-experienced', email: `experienced${TEST_DOMAIN}`, place: PLACES.north, label: 'Experienced worker',
       profile: { fullName: 'Sam Okafor', phone: '(555) 010-0303', location: 'Santa Clara, CA', availability: 'Open, any shift', experience: 'Five years in warehouses, forklift certified, clean driving record.' },
       jobProfile: { availability: [...grid(WEEKDAYS, ['morning', 'afternoon', 'evening']), ...grid(WEEKEND, ['morning', 'afternoon']), ...grid(['Sun', 'Mon', 'Tue'], ['overnight'])], hoursPerWeek: '30-plus', near: 15, farOn: false, maxMiles: 40, anyDistance: false, farIf: [], age: '18-plus', education: 'other', workAuth: 'yes', roles: ['warehouse', 'delivery', 'stocking'], level: '3-plus', startDate: startSoon, payFloor: '21-plus', certs: ['forklift', 'drivers-license', 'cpr'], transport: 'car', reference: 'Terri Wu, shift lead, 555-0112' }
