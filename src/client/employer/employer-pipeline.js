@@ -2,7 +2,8 @@
 // and closing or reopening the listing. Ranking comes from the server (see hiring.js); this file only draws it.
 import { WEIGHTS, MINOR_HOURS_NOTE, shiftSummary } from '../../shared/hiring.js';
 import { LEVELS, EDUCATION } from '../../shared/job-profile.js';
-import { api, attempt, escape, nowSlot, setRow, sheet, slotText, toast, toggle } from './employer-kit.js';
+import { combine, futureSlots, slotsSheet, slotsSummary } from './employer-slots.js';
+import { api, attempt, escape, setRow, sheet, slotText, toast, toggle } from './employer-kit.js';
 
 let root = null;
 let ctx = null;
@@ -10,6 +11,7 @@ let listing = null;
 let data = null;
 let tab = null;
 let showMisses = false;
+let slotDraft = { days: [], hours: [] };
 
 const LEVEL_NAME = Object.fromEntries(LEVELS.map(([id, label]) => [id, label.replace(/^\p{Extended_Pictographic}\s*/u, '')]));
 const EDU_NAME = Object.fromEntries(EDUCATION.map(([id, label]) => [id, label.replace(/^\p{Extended_Pictographic}\s*/u, '')]));
@@ -75,14 +77,6 @@ function candidateRow(c) {
     <div class="cand-actions" data-stop>${done ? '' : `${nextAction(c)}<button class="outline" data-act="open" data-id="${escape(c.id)}" data-focus="message">Message</button>`}</div></div>`;
 }
 
-function slotsCard() {
-  const slots = listing.slots || [];
-  const booked = new Set(data?.bookedSlots || []);
-  return `<div class="card"><h3>Interview times</h3><p>Add times you can talk. Job seekers pick one, or you schedule it for them.</p>
-    ${slots.length ? `<ul class="slot-list">${slots.map(slot => `<li class="${slot < nowSlot() ? 'past' : ''}"><span>${escape(slotText(slot))}</span>${booked.has(slot) ? '<span class="tag violet">Booked</span>' : `<button class="x" data-act="removeSlot" data-slot="${escape(slot)}" aria-label="Remove ${escape(slotText(slot))}">×</button>`}</li>`).join('')}</ul>` : '<p class="reminder">No times yet. Add a few so candidates can book without back-and-forth.</p>'}
-    <div class="row-actions"><input type="datetime-local" id="new-slot" min="${nowSlot()}"><button class="outline" data-act="addSlot">Add time</button></div></div>`;
-}
-
 function draw() {
   const l = listing;
   const lis = lists();
@@ -106,8 +100,8 @@ function draw() {
     <div class="pipe-actions">${l.status === 'live' ? '<button class="outline" data-act="close">Close</button>' : '<a class="small-primary" href="#edit/${escape(l.id)}/reopen">Reopen</a>'}<button class="outline" data-act="edit">Edit</button></div></div>
     ${l.status === 'closed' ? '<div class="banner">🔒 Closed. This listing is off the job board and stays here for your records. You can still message candidates.</div>' : ''}
     ${open && matchCount ? `<div class="banner accent"><span>🔎</span><div><b>${matchCount} job seeker${matchCount === 1 ? '' : 's'} fit${matchCount === 1 ? 's' : ''} this listing</b><small>They have not applied yet. Invite the ones you like.</small></div><a class="small-primary" href="#matches/${escape(l.id)}">View and invite</a></div>` : ''}
-    <div class="pipe-layout"><aside>${open ? slotsCard() : ''}</aside>
-    <div><div class="card"><div class="stage-tabs" role="tablist" aria-label="Candidates by stage">${STAGES.map(stageTab).join('')}</div><p class="stage-hint">${STAGE_HINT[current]}</p>
+    ${open ? slotsSummary(l.slots || [], new Set(data?.bookedSlots || [])) : ''}
+    <div class="pipe-layout"><div><div class="card"><div class="stage-tabs" role="tablist" aria-label="Candidates by stage">${STAGES.map(stageTab).join('')}</div><p class="stage-hint">${STAGE_HINT[current]}</p>
     ${data ? (rows.map(candidateRow).join('') || `<div class="empty-state compact-empty">${empty}</div>`) : '<div class="empty-state compact-empty"><h3>Loading…</h3></div>'}
     ${data && current === 'new' && rows.length > 1 ? '<p class="stage-foot">Best fit first. To change who you are looking for, tap <button class="text-button" data-act="edit">Edit</button>.</p>' : ''}
     ${data && current === 'new' && waiting ? `<p class="stage-foot">${waiting} job seeker${waiting === 1 ? ' is' : 's are'} waiting to hear back from you.</p>` : ''}</div>
@@ -136,7 +130,7 @@ export async function openCandidate(id, focus) {
       <div class="chip-row"><button class="chip" data-act="quick" data-text="Are you still interested in this role?">Still interested?</button><button class="chip" data-act="quick" data-text="What day could you start?">When can you start?</button><button class="chip" data-act="quick" data-text="The role pays ${escape(listing.details || 'a fair hourly wage')}. Does that work for you?">Pay check</button></div>
       <div class="row-actions"><button class="small-primary" data-act="send" data-id="${escape(c.id)}">Send</button></div></div>
     ${done ? `<p class="tag ${c.stage === 'hired' ? '' : 'gray'}">${c.stage === 'hired' ? 'Hired' : 'Declined'}</p>` : `
-      ${['invited', 'applied', 'interview'].includes(c.stage) ? `<div class="card flat" id="schedule"><h3>${c.interview ? `Interview: ${escape(slotText(c.interview.slot))}` : 'Schedule an interview'}</h3>${times.length ? `<div class="chip-row">${times.map(slot => `<button class="chip" data-act="schedule" data-id="${escape(c.id)}" data-slot="${escape(slot)}">${escape(slotText(slot))}</button>`).join('')}</div>` : '<p class="reminder">No open times. Add some on the listing, then come back.</p>'}</div>` : ''}
+      ${['invited', 'applied', 'interview'].includes(c.stage) ? `<div class="card flat" id="schedule"><h3>${c.interview ? `Interview: ${escape(slotText(c.interview.slot))}` : 'Schedule an interview'}</h3>${times.length ? `<div class="chip-row">${times.map(slot => `<button class="chip" data-act="schedule" data-id="${escape(c.id)}" data-slot="${escape(slot)}">${escape(slotText(slot))}</button>`).join('')}</div>` : '<p class="reminder">No open times to offer. <button class="text-button" data-act="slotsOpen">Add interview times</button></p>'}</div>` : ''}
       <div class="sheet-actions">${c.stage === 'interested' ? `<button class="small-primary" data-act="invite" data-id="${escape(c.id)}">Invite to apply</button>` : `<button class="small-primary" data-act="decide" data-id="${escape(c.id)}" data-action="hire">Hire</button>`}<button class="outline danger" data-act="decide" data-id="${escape(c.id)}" data-action="decline">Decline</button></div>`}`);
   if (focus === 'message') document.querySelector('#reply')?.focus();
   if (focus === 'schedule') document.querySelector('#schedule')?.scrollIntoView({ block: 'center' });
@@ -204,6 +198,19 @@ async function setStatus(status) {
   return true;
 }
 
+const toggleIn = (list, item) => { const i = list.indexOf(item); if (i < 0) list.push(item); else list.splice(i, 1); list.sort(); };
+const showSlots = () => sheet.open(slotsSheet(listing.slots || [], new Set(data?.bookedSlots || []), slotDraft));
+
+/** Saves the interview times, then redraws the sheet and the listing. Past times are dropped on the way. */
+async function saveSlots(slots) {
+  if (!await attempt(() => api('PUT', `/api/listings/${listing.id}`, { slots }))) return false;
+  await ctx.reload();
+  listing = ctx.listing();
+  draw();
+  showSlots();
+  return true;
+}
+
 function bind() {
   root.addEventListener('keydown', event => {
     if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.cand[role=button]')) { event.preventDefault(); event.target.click(); }
@@ -252,15 +259,19 @@ async function handle(event) {
       break;
     }
     case 'confirm': await confirmDecision(id, action); break;
-    case 'addSlot': {
-      const input = document.querySelector('#new-slot');
-      if (!input.value) { toast('Pick a date and time first.'); break; }
-      if (await attempt(() => api('PUT', `/api/listings/${listing.id}`, { slots: [...(listing.slots || []), input.value] }))) { await ctx.reload(); listing = ctx.listing(); draw(); }
+    case 'slotsOpen': slotDraft = { days: [], hours: [] }; showSlots(); break;
+    case 'pickDay': toggleIn(slotDraft.days, value); showSlots(); break;
+    case 'pickTime': toggleIn(slotDraft.hours, Number(value)); showSlots(); break;
+    case 'addSlots': {
+      const add = combine(slotDraft.days, slotDraft.hours, futureSlots(listing.slots));
+      if (!add.length) { toast(slotDraft.days.length ? (slotDraft.hours.length ? 'Those times are already added or have passed.' : 'Pick the times you can talk.') : 'Pick at least one day first.'); break; }
+      const picked = slotDraft;
+      slotDraft = { days: [], hours: [] };
+      if (await saveSlots([...futureSlots(listing.slots), ...add])) toast(`Added ${add.length} interview time${add.length === 1 ? '' : 's'}.`);
+      else slotDraft = picked;
       break;
     }
-    case 'removeSlot':
-      if (await attempt(() => api('PUT', `/api/listings/${listing.id}`, { slots: (listing.slots || []).filter(item => item !== slot) }))) { await ctx.reload(); listing = ctx.listing(); draw(); }
-      break;
+    case 'removeSlot': await saveSlots(futureSlots(listing.slots).filter(item => item !== slot)); break;
     case 'close': closeSheet(); break;
     case 'closeNotify': {
       const on = button.classList.toggle('on');
