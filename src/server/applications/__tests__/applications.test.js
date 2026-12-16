@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { createAuth } from '../../auth/index.js';
 import { createListings } from '../../listings/index.js';
 import { createApplications } from '../index.js';
-import { SHIFT_PRESETS, defaultHiring } from '../../../shared/hiring.js';
+import { SHIFT_PRESETS, TEMPLATES, defaultHiring, hiringFromTemplate } from '../../../shared/hiring.js';
 
 async function startServer(t) {
   const dataDir = await mkdtemp(join(tmpdir(), 'nexthour-applications-'));
@@ -307,4 +307,39 @@ test('workers at or below the 50% cut-off stay out of the main list but can stil
   assert.ok(!found.matches.some(item => item.name === 'Weak T.'));
   assert.equal((await joes('POST', `/api/listings/${listing.id}/invite`, { candidateId: low.candidateId })).status, 200);
   assert.equal((await weak('GET', '/api/applications')).body.applications[0].stage, 'invited');
+});
+
+test('minimum age: an under-16 job seeker cannot save or apply to a barista job, is not matched to it, and a 16 year old can', async t => {
+  const app = await startServer(t);
+  const joes = await app.employer('Joes');
+  const kid = await app.worker('Kid', { profile: { age: 'under-16', education: 'high-school' } });
+  const teen = await app.worker('Teen', { profile: { age: '16-17', education: 'high-school' } });
+  const barista = hiringFromTemplate(TEMPLATES.find(template => template.id === 'barista'));
+  assert.equal(barista.minAge, 16);
+  const { body: { listing } } = await post(joes, { title: 'Barista', hiring: { ...barista, shifts: SHIFT_PRESETS['weekday-evenings'] } });
+  assert.equal(listing.hiring.minAge, 16);
+
+  const apply = await kid('POST', `/api/listings/${listing.id}/apply`, { answers: { rush: true } });
+  assert.equal(apply.status, 403);
+  assert.match(apply.body.error, /16 or older/);
+  assert.equal((await kid('POST', `/api/listings/${listing.id}/interest`)).status, 403);
+  assert.equal((await kid('GET', '/api/applications')).body.applications.length, 0);
+
+  const found = (await joes('GET', `/api/listings/${listing.id}/matches`)).body;
+  const names = [...found.matches, ...found.lower].map(item => item.name);
+  assert.ok(names.includes('Teen T.'));
+  assert.ok(!names.includes('Kid T.'));
+  assert.equal((await teen('POST', `/api/listings/${listing.id}/interest`)).status, 200);
+});
+
+test('minimum age: listings without one get the usual age for their role, and 18+ turns away 16 and 17 year olds', async t => {
+  const app = await startServer(t);
+  const joes = await app.employer('Joes');
+  const teen = await app.worker('Teen', { profile: { age: '16-17', education: 'high-school' } });
+  const { hiring: { minAge, ...rest } } = { hiring: defaultHiring() };
+  const { body: { listing } } = await post(joes, { title: 'Delivery driver', hiring: rest });
+  assert.equal(listing.hiring.minAge, 18);
+  assert.equal((await teen('POST', `/api/listings/${listing.id}/apply`, { answers: {} })).status, 403);
+  const edited = await joes('PUT', `/api/listings/${listing.id}`, { hiring: { ...rest, minAge: 16 } });
+  assert.equal(edited.body.listing.hiring.minAge, 16);
 });

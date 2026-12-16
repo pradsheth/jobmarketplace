@@ -11,6 +11,7 @@
 // A listing's age is its last update: employers confirm a listing is still open to keep it
 // visible, and listings not updated for 30 days are no longer shown to workers. Only live listings
 // are shown: closed and draft ones stay on the employer's dashboard and off the job board.
+import { suggestMinAge } from '../../shared/age-rules.js';
 import { HttpError } from '../auth/index.js';
 import { MAX_OPENINGS, MAX_SLOTS, STATUSES, defaultHiring, validateHiring } from '../../shared/hiring.js';
 import { findPositions as readCareersPage, refuseUrl } from '../careers-import.js';
@@ -59,6 +60,8 @@ export function validateListing(input = {}, { partial = false } = {}) {
   if ('hiring' in input || !partial) {
     const { hiring, error } = validateHiring(input.hiring ?? defaultHiring());
     if (error) return { error };
+    // A listing that does not say a minimum age gets the usual one for its role, so it can never silently be open to everyone.
+    if (input.hiring?.minAge === undefined && fields.title) hiring.minAge = suggestMinAge(fields.title);
     fields.hiring = hiring;
   }
   if ('slots' in input) {

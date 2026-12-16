@@ -22,6 +22,7 @@
 // profile answers that matter for hiring. Messages stay in the app.
 import { HttpError } from '../auth/index.js';
 import { distanceMiles } from '../../shared/core.js';
+import { meetsMinAge, tooYoungMessage } from '../../shared/age-rules.js';
 import { MAX_MESSAGE_LENGTH, canInvite, firstNameAndInitial, funnel, publicProfile, rank } from '../../shared/hiring.js';
 import { emptyJobProfile, readyToApply, score } from '../../shared/job-profile.js';
 import { createMatcher } from '../matching/index.js';
@@ -127,6 +128,7 @@ export function createApplications({ dataDir, auth, listings, geocode = null, lo
     const user = await asRole(req, 'worker');
     const listing = await listingById(id);
     if (!listing || !isVisible(listing)) throw new HttpError(404, 'This listing is not open anymore.');
+    if (!meetsMinAge(user.jobProfile?.age, listing.hiring?.minAge)) throw new HttpError(403, tooYoungMessage(listing.hiring.minAge));
     let answers;
     if (apply) {
       if (!readyToApply(user.jobProfile || emptyJobProfile(), user.profile)) throw new HttpError(400, 'Finish the required parts of your profile to apply in one tap.');

@@ -2,6 +2,7 @@
 // worker's profile and answers are ranked against it, and how the pipeline is counted.
 // Everything an employer can tune later (weights, what "ready now" means, templates) lives at the top.
 import { BLOCKS, DAYS, reach } from './job-profile.js';
+import { meetsMinAge, minAgeLabel, suggestMinAge, validMinAge } from './age-rules.js';
 
 // How a candidate's score is made (adds up to 100). Change these numbers to re-balance the ranking.
 export const WEIGHTS = { shifts: 35, distance: 20, questions: 25, experience: 10, readiness: 10 };
@@ -122,7 +123,7 @@ export const questionFor = (key, must = false) => ({ key, text: QUESTION_BANK[ke
 export function hiringFromTemplate(template) {
   const shiftKeys = [...new Set(template.shifts.flatMap(id => SHIFT_PRESETS[id]))];
   return {
-    shifts: shiftKeys, experience: template.experience, highSchool: template.highSchool, college: template.college,
+    shifts: shiftKeys, experience: template.experience, highSchool: template.highSchool, college: template.college, minAge: suggestMinAge(template.title),
     radius: 10, travelers: true, questions: dedupeQuestions(template.questions.map(([key, must]) => questionFor(key, must)), { shifts: shiftKeys, experience: template.experience }).questions
   };
 }
@@ -133,6 +134,7 @@ export function validateHiring(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'Send the hiring settings.' };
   if (!Array.isArray(input.shifts) || input.shifts.some(key => !SHIFT_KEYS.has(key))) return { error: 'Choose valid shifts.' };
   if (!EXPERIENCE.some(([id]) => id === input.experience)) return { error: 'Choose the experience you want.' };
+  if (!validMinAge(input.minAge)) return { error: 'Choose a valid minimum age.' };
   if (!RADII.includes(input.radius)) return { error: 'Choose a valid distance.' };
   if (!Array.isArray(input.questions) || input.questions.length > MAX_QUESTIONS) return { error: `Ask ${MAX_QUESTIONS} questions at most.` };
   const seen = new Set();
@@ -146,7 +148,7 @@ export function validateHiring(input) {
     seen.add(key);
     questions.push({ key, text, kind: known ? known.kind : 'custom', must: question.must === true });
   }
-  return { hiring: { shifts: [...new Set(input.shifts)], experience: input.experience, highSchool: input.highSchool === true, college: input.college === true, radius: input.radius, travelers: input.travelers === true, questions } };
+  return { hiring: { shifts: [...new Set(input.shifts)], experience: input.experience, highSchool: input.highSchool === true, college: input.college === true, minAge: input.minAge ?? 0, radius: input.radius, travelers: input.travelers === true, questions } };
 }
 
 export const addDaysIso = (day, days) => new Date(Date.parse(`${day}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
@@ -205,6 +207,8 @@ export function rank({ jobProfile, hiring, miles = null, answers = {}, readiness
   else if (hiring.experience === 'fresh') { parts.experience = fresher ? WEIGHTS.experience : WEIGHTS.experience * .6; reasons.push({ ok: true, text: fresher ? 'Fresher welcome' : 'Experienced' }); }
   else { parts.experience = WEIGHTS.experience; reasons.push({ ok: true, text: fresher ? 'First job' : 'Experienced' }); }
 
+  const tooYoung = !meetsMinAge(p.age, hiring.minAge);
+  if (tooYoung) failed.push(`Must be ${minAgeLabel(hiring.minAge)}`);
   if (p.education === 'high-school' && !hiring.highSchool) failed.push('High school students not accepted');
   if (p.education === 'college' && !hiring.college) failed.push('College students not accepted');
 
@@ -220,7 +224,7 @@ export function rank({ jobProfile, hiring, miles = null, answers = {}, readiness
   parts.readiness = WEIGHTS.readiness * readiness / 100;
 
   const total = Object.values(parts).reduce((sum, value) => sum + value, 0);
-  return { score: Math.max(0, Math.min(100, Math.round(total))), parts, reasons, failed, fit: failed.length === 0, ready: readyNow(p, today), travels };
+  return { score: Math.max(0, Math.min(100, Math.round(total))), parts, reasons, failed, fit: failed.length === 0, ready: readyNow(p, today), travels, tooYoung, minAge: hiring.minAge || 0 };
 }
 
 const ACTIVE = new Set(['interested', 'invited', 'applied', 'interview']);
@@ -271,6 +275,11 @@ const TEMPLATE_WORDS = [['crew', /crew|cook|kitchen|dish|prep|team member|server
 /** The built-in template that best fits an imported position title (the first one when nothing fits). */
 export const guessTemplate = title => TEMPLATES.find(template => template.id === (TEMPLATE_WORDS.find(([, pattern]) => pattern.test(title)) || [TEMPLATES[0].id])[0]);
 
+/** A minimum age the text says out loud ("must be 18", "16+", "21 or older"), or null. Anything over 18 counts as 18, the highest age a profile can confirm. */
+const statedMinAge = text => {
+  const found = /(?:must be|at least|ages?:?)\s*(?:at least\s*)?(21|18|16)\b|\b(21|18|16)\s*(?:\+|or older|or over|years)/i.exec(text);
+  return found ? Math.min(18, Number(found[1] || found[2])) : null;
+};
 const MUST = /\b(required|must|need to|needs to|mandatory)\b/i;
 const LINE_QUESTIONS = [
   [/lift(?:ing)?\s*(?:up to\s*)?\d+\s*(?:lbs?|pounds)/i, 'lift'], [/food handler|servsafe/i, 'food-card'], [/driver'?s? licen[cs]e/i, 'drivers-license'],
@@ -298,8 +307,9 @@ export function parseDescription(text) {
   const adultsOnly = /must be (?:at least )?18|18\+|18 or older|18 years/i.test(raw);
   const highSchool = !adultsOnly && /high school students?|ages? 16|16 or older|16\+/i.test(raw);
   const base = hiringFromTemplate(TEMPLATES[0]);
+  const minAge = statedMinAge(raw) ?? suggestMinAge(title);
   const hiring = {
-    ...base, shifts: shiftIds.length ? [...new Set(shiftIds.flatMap(id => SHIFT_PRESETS[id]))] : base.shifts, experience, highSchool, college: true,
+    ...base, minAge, shifts: shiftIds.length ? [...new Set(shiftIds.flatMap(id => SHIFT_PRESETS[id]))] : base.shifts, experience, highSchool, college: true,
     questions: []
   };
   hiring.questions = dedupeQuestions(questions.map(([key, must]) => questionFor(key, must)), hiring).questions.slice(0, MAX_QUESTIONS);
@@ -331,7 +341,7 @@ export function parseSpoken(text) {
   const experience = /no experience|entry[- ]level|first job|will train|fresher|beginner/i.test(raw) ? 'fresh' : /experienced|\d\+?\s*years?/i.test(raw) ? 'experienced' : base.experience;
   const asked = read.hiring.questions;
   const hiring = {
-    ...base, experience, shifts: shiftsFound ? read.hiring.shifts : base.shifts,
+    ...base, minAge: statedMinAge(raw) ?? base.minAge, experience, shifts: shiftsFound ? read.hiring.shifts : base.shifts,
     questions: dedupeQuestions([...asked, ...base.questions.filter(question => !asked.some(item => item.key === question.key))], { shifts: shiftsFound ? read.hiring.shifts : base.shifts, experience }).questions.slice(0, MAX_QUESTIONS)
   };
   const found = [title && 'role', match && openings > 1 && 'openings', pay && 'pay', shiftsFound && 'shifts', asked.length && `${asked.length} requirement${asked.length === 1 ? '' : 's'}`].filter(Boolean);

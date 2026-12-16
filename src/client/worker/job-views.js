@@ -3,6 +3,7 @@
 // closed (so there is no board listing), and `match` comes from shared/job-match.js (null until the profile is ready).
 import { escape } from '../shared/ui.js';
 import { safeUrl } from '../../shared/core.js';
+import { minAgeLabel, tooYoungMessage } from '../../shared/age-rules.js';
 
 const initial = name => escape(String(name || '?').slice(0, 1).toUpperCase());
 const ICON = { true: '✓', null: '•', false: '✕' };
@@ -33,13 +34,15 @@ export function jobDetail(entry, ctx) {
       <div class="jd-actions"><button class="small-primary" data-hire="open" data-app="${escape(app.id)}">View${app.unread ? ` (${app.unread} new)` : ''} →</button></div></div>`;
   }
   const url = safeUrl(job.url);
-  const why = match
+  const why = match?.tooYoung
+    ? `<div class="jd-why nudge" role="note"><b>This one is for ${escape(minAgeLabel(match.minAge))}</b><p>${escape(tooYoungMessage(match.minAge))}</p></div>`
+    : match
     ? `<div class="jd-why"><div class="jd-why-head">${matchPill(match, false)}<div class="progress" role="img" aria-label="Match ${match.score} out of 100"><i style="width:${match.score}%"></i></div></div>
         <ul>${match.reasons.map(reason => `<li class="r-${reason.ok}"><span aria-hidden="true">${ICON[reason.ok]}</span> ${escape(reason.text)}</li>`).join('')}</ul>
         ${match.failed.length ? `<p class="jd-note">Employer must-haves you miss: ${escape(match.failed.join(', '))}.</p>` : ''}</div>`
     : '<div class="jd-why nudge"><b>See how well you match</b><p>Finish your profile and every job here shows a match score and why.</p><a class="outline button-link" href="#profile">Finish my profile →</a></div>';
   return `<div class="jd"><div class="jd-head"><span class="jr-logo lg" aria-hidden="true">${initial(job.employer)}</span><div><div class="company-name">${escape(job.employer)} <span>•</span> Posted on NextHour</div><h2>${escape(job.title)}</h2></div></div>
-    <div class="jd-tags"><span>⌖ ${escape(job.location)}</span>${job.distanceMiles != null ? `<span>◎ ${escape(ctx.formatMiles(job.distanceMiles))} away</span>` : ''}${job.details ? `<span>◷ ${escape(job.details)}</span>` : ''}${ctx.stretchBadge(job)}</div>
+    <div class="jd-tags"><span>⌖ ${escape(job.location)}</span>${job.distanceMiles != null ? `<span>◎ ${escape(ctx.formatMiles(job.distanceMiles))} away</span>` : ''}${job.details ? `<span>◷ ${escape(job.details)}</span>` : ''}${job.hiring?.minAge ? `<span>Ages ${escape(minAgeLabel(job.hiring.minAge))}</span>` : ''}${ctx.stretchBadge(job)}</div>
     ${why}
     ${ctx.storyCard ? ctx.storyCard(job) : ''}
     <div class="jd-actions">${url ? `<a class="text-link" href="${escape(url)}" target="_blank" rel="noopener noreferrer">Job link ↗</a>` : ''}${ctx.cardActions(job)}</div></div>`;
