@@ -44,6 +44,7 @@ async function refresh() {
   draw();
 }
 
+const isOpen = () => (ctx.isLive ? ctx.isLive() : listing.status === 'live');
 const fit = () => (data?.candidates || []).filter(c => c.fit);
 const lists = () => {
   const c = fit();
@@ -61,6 +62,7 @@ function reasonChips(c) {
 
 /** The one thing to do next for this person, by stage. */
 function nextAction(c) {
+  if (!isOpen()) return ''; // A closed listing is read-only: you can still message and decline, but not invite, schedule or hire.
   if (c.stage === 'interested') return `<button class="small-primary" data-act="invite" data-id="${escape(c.id)}">Invite to apply</button>`;
   if (c.stage === 'interview') return `<button class="small-primary" data-act="decide" data-id="${escape(c.id)}" data-action="hire">Hire</button>`;
   if (['invited', 'applied'].includes(c.stage)) return `<button class="small-primary" data-act="open" data-id="${escape(c.id)}" data-focus="schedule">Set up interview</button>`;
@@ -111,7 +113,7 @@ function draw() {
 /* ---------- candidate sheet ---------- */
 export async function openCandidate(id, focus) {
   const result = await attempt(() => api('GET', `/api/applications/${id}`));
-  if (!result) return;
+  if (!result) { await refresh(); return; } // They may have withdrawn: reload the list so it matches.
   const c = result.application;
   const done = ['hired', 'declined'].includes(c.stage);
   const p = c.profile;
@@ -130,8 +132,8 @@ export async function openCandidate(id, focus) {
       <div class="chip-row"><button class="chip" data-act="quick" data-text="Are you still interested in this role?">Still interested?</button><button class="chip" data-act="quick" data-text="What day could you start?">When can you start?</button><button class="chip" data-act="quick" data-text="The role pays ${escape(listing.details || 'a fair hourly wage')}. Does that work for you?">Pay check</button></div>
       <div class="row-actions"><button class="small-primary" data-act="send" data-id="${escape(c.id)}">Send</button></div></div>
     ${done ? `<p class="tag ${c.stage === 'hired' ? '' : 'gray'}">${c.stage === 'hired' ? 'Hired' : 'Declined'}</p>` : `
-      ${['invited', 'applied', 'interview'].includes(c.stage) ? `<div class="card flat" id="schedule"><h3>${c.interview ? `Interview: ${escape(slotText(c.interview.slot))}` : 'Schedule an interview'}</h3>${times.length ? `<div class="chip-row">${times.map(slot => `<button class="chip" data-act="schedule" data-id="${escape(c.id)}" data-slot="${escape(slot)}">${escape(slotText(slot))}</button>`).join('')}</div>` : '<p class="reminder">No open times to offer. <button class="text-button" data-act="slotsOpen">Add interview times</button></p>'}</div>` : ''}
-      <div class="sheet-actions">${c.stage === 'interested' ? `<button class="small-primary" data-act="invite" data-id="${escape(c.id)}">Invite to apply</button>` : `<button class="small-primary" data-act="decide" data-id="${escape(c.id)}" data-action="hire">Hire</button>`}<button class="outline danger" data-act="decide" data-id="${escape(c.id)}" data-action="decline">Decline</button></div>`}`);
+      ${['invited', 'applied', 'interview'].includes(c.stage) && isOpen() ? `<div class="card flat" id="schedule"><h3>${c.interview ? `Interview: ${escape(slotText(c.interview.slot))}` : 'Schedule an interview'}</h3>${times.length ? `${c.interview ? '<p class="hint">Need a different time? Pick another:</p>' : ''}<div class="chip-row">${times.map(slot => `<button class="chip" data-act="schedule" data-id="${escape(c.id)}" data-slot="${escape(slot)}">${escape(slotText(slot))}</button>`).join('')}</div>` : '<p class="reminder">No open times to offer. <button class="text-button" data-act="slotsOpen">Add interview times</button></p>'}</div>` : ''}
+      <div class="sheet-actions">${!isOpen() ? '' : c.stage === 'interested' ? `<button class="small-primary" data-act="invite" data-id="${escape(c.id)}">Invite to apply</button>` : `<button class="small-primary" data-act="decide" data-id="${escape(c.id)}" data-action="hire">Hire</button>`}<button class="outline danger" data-act="decide" data-id="${escape(c.id)}" data-action="decline">Decline</button></div>`}`);
   if (focus === 'message') document.querySelector('#reply')?.focus();
   if (focus === 'schedule') document.querySelector('#schedule')?.scrollIntoView({ block: 'center' });
   ctx.refreshSummary();
@@ -175,18 +177,21 @@ async function confirmDecision(id, action) {
 
 function waitingSheet(afterFilled) {
   const waiting = (data.candidates || []).filter(c => ['invited', 'applied', 'interview'].includes(c.stage));
-  if (!waiting.length && afterFilled) return;
+  if (!waiting.length) return;
   const text = `Thanks for applying to ${listing.title}. We have filled the role, but we really appreciate your interest. Keep your profile up to date and we will reach out about future openings.`;
-  sheet.open(`<div class="sheet-head"><div><h2>${afterFilled ? 'Position filled. Listing closed.' : 'Tell everyone still waiting?'}</h2><p>${afterFilled ? 'It is off the job board and stays on your dashboard.' : ''} ${waiting.length} candidate${waiting.length === 1 ? ' is' : 's are'} still waiting: ${escape(waiting.map(c => c.name.split(' ')[0]).join(', ') || 'no one')}.</p></div><button class="close" data-act="closeSheet" aria-label="Close">×</button></div>
+  sheet.open(`<div class="sheet-head"><div><h2>${afterFilled ? 'Position filled. Listing closed.' : 'Tell the job seekers still waiting?'}</h2><p>${afterFilled ? 'It is off the job board and stays on your dashboard.' : ''} ${waiting.length} job seeker${waiting.length === 1 ? ' is' : 's are'} still waiting: ${escape(waiting.map(c => c.name.split(' ')[0]).join(', '))}.</p></div><button class="close" data-act="closeSheet" aria-label="Close">×</button></div>
     <label class="field-label" for="notify-text">Thank-you message</label><textarea id="notify-text" rows="4" maxlength="1000">${escape(text)}</textarea>
-    <div class="sheet-actions"><button class="outline" data-act="closeSheet">Skip</button><button class="small-primary" data-act="notify" ${waiting.length ? '' : 'disabled'}>Send thank-you</button></div>`);
+    <div class="sheet-actions"><button class="outline" data-act="closeSheet">Skip</button><button class="small-primary" data-act="notify">Send thank-you</button></div>`);
 }
 
 function closeSheet() {
   const waiting = (data?.candidates || []).filter(c => ['invited', 'applied', 'interview'].includes(c.stage));
-  sheet.open(`<div class="sheet-head"><div><h2>Close this listing?</h2><p>It comes off the job board and stays on your dashboard. You decide what happens to people still waiting.</p></div><button class="close" data-act="closeSheet" aria-label="Close">×</button></div>
-    ${setRow(`Send a thank-you to ${waiting.length} waiting candidate${waiting.length === 1 ? '' : 's'}`, waiting.map(c => c.name.split(' ')[0]).join(', ') || 'No one is waiting', toggle('closeNotify', 'notify', waiting.length > 0, 'Notify waiting candidates'))}
-    <textarea id="notify-text" rows="4" maxlength="1000" ${waiting.length ? '' : 'hidden'}>Thanks for applying to ${escape(listing.title)}. We are no longer hiring for this role, but we really appreciate your interest. Keep your profile up to date and we will reach out about future openings.</textarea>
+  const n = waiting.length;
+  // Only offer a thank-you when someone is actually waiting. With nobody waiting there is nothing to decide.
+  const notify = n ? `${setRow(`Send a thank-you to ${n} waiting job seeker${n === 1 ? '' : 's'}`, waiting.map(c => c.name.split(' ')[0]).join(', '), toggle('closeNotify', 'notify', true, 'Notify waiting job seekers'))}
+    <textarea id="notify-text" rows="4" maxlength="1000">Thanks for applying to ${escape(listing.title)}. We are no longer hiring for this role, but we really appreciate your interest. Keep your profile up to date and we will reach out about future openings.</textarea>` : '';
+  sheet.open(`<div class="sheet-head"><div><h2>Close this listing?</h2><p>It comes off the job board and stays on your dashboard.${n ? ' You decide what happens to people still waiting.' : ' No one is waiting on you.'}</p></div><button class="close" data-act="closeSheet" aria-label="Close">×</button></div>
+    ${notify}
     <div class="sheet-actions"><button class="outline" data-act="closeSheet">Cancel</button><button class="primary danger-fill" data-act="confirmClose">Close listing</button></div>`);
 }
 
@@ -287,7 +292,7 @@ async function handle(event) {
       let count = 0;
       if (notify) count = (await attempt(() => api('POST', `/api/listings/${listing.id}/notify-waiting`, { message })))?.notified || 0;
       sheet.close();
-      toast(count ? `Closed. ${count} candidate${count === 1 ? '' : 's'} told.` : 'Listing closed.');
+      toast(count ? `Closed. ${count} job seeker${count === 1 ? '' : 's'} told.` : 'Listing closed.');
       await refresh();
       ctx.refreshSummary();
       break;
@@ -295,7 +300,7 @@ async function handle(event) {
     case 'notify': {
       const count = (await attempt(() => api('POST', `/api/listings/${listing.id}/notify-waiting`, { message: document.querySelector('#notify-text').value })))?.notified || 0;
       sheet.close();
-      toast(`${count} candidate${count === 1 ? '' : 's'} told.`);
+      toast(`${count} job seeker${count === 1 ? '' : 's'} told.`);
       await refresh();
       ctx.refreshSummary();
       break;
