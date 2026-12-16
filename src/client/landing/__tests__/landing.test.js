@@ -34,3 +34,22 @@ test('it follows the typography and color system: tokens only, dark theme loaded
   assert.match(html, /tokens\.css/);
   assert.match(html, /dark\.css" media="\(prefers-color-scheme: dark\)"/);
 });
+
+test('every photo has alt text, a small file on disk, a credit row, and only the hero loads eagerly', async () => {
+  const { existsSync, statSync, readFileSync: rf } = await import('node:fs');
+  const credits = rf(fileURLToPath(new URL('../../../../docs/photo-credits.md', import.meta.url)), 'utf8');
+  const imgs = [...html.matchAll(/<img class="lp-photo"[^>]*>|<img [^>]*hero-cafe-team[^>]*>/g)].map(m => m[0]);
+  assert.equal(imgs.length, 6);
+  for (const tag of imgs) {
+    assert.match(tag, /alt="[^"]{15,}"/);
+    assert.match(tag, /width="\d+" height="\d+"/);
+    for (const [, file] of tag.matchAll(/\/client\/landing\/images\/([\w-]+\.webp)/g)) {
+      const path = fileURLToPath(new URL(`../images/${file}`, import.meta.url));
+      assert.ok(existsSync(path), file);
+      assert.ok(statSync(path).size < 80_000, `${file} should stay small`);
+    }
+    const prefix = tag.match(/images\/([\w-]+?)-\d+\.webp/)[1];
+    assert.ok(credits.includes(`\`${prefix}\``), `${prefix} needs a credit row`);
+    assert.equal(/loading="lazy"/.test(tag), !prefix.startsWith('hero'));
+  }
+});

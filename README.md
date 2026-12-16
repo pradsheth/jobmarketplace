@@ -13,7 +13,7 @@ src/
   client/            Browser code, served to the browser as /client/...
     worker/          Job seeker app: page, scripts, profile page (profile-page.js, profile-fields.js, profile.css), applications inbox, first sign-in onboarding (worker-onboarding.js, onboarding.css). quick-match.js (card stack with swipe, save, skip and one-tap apply; choice between Quick match and See all matches is remembered) and an activity feed. job-views.js and jobs.css draw the Jobs page: sticky filter bar, Top matches row, and a split list and detail view with a match score per job. Left menu, same on desktop, tablet and phone: Jobs, Saved, Applications, My profile (one place per thing; see below); floating nav from shared/app-nav.css
     employer/        Employer app: Our story editor (employer-story.js), nav extras (employer-nav.css), attention dashboard, Job listings lifecycle views (drafts, live, closed, hired), create listing, candidate pipeline, matching candidates
-    landing/         Public home page for job seekers: a plain-language hero and four real steps (profile, matches, one-tap apply, in-app interview booking, in-app messages and status tracking) (landing.html, landing.css); its CTAs go to /signup and /login
+    landing/         Public home page for job seekers: a plain-language hero and four real steps (profile, matches, one-tap apply, in-app interview booking, in-app messages and status tracking) (landing.html, landing.css) with real WebP photos of smiling hourly workers in `images/` (credits in docs/photo-credits.md); its CTAs go to /signup and /login
     auth/            Sign-in and sign-up pages
     shared/          Used by more than one app: story-view.js and story.css (how a story looks), voice.js (tap and talk), ui, account, styles, app-nav.css (floating nav), hiring.css (also the getting-started checklist), dark.css, logo
   shared/            Logic used by both browser and server (core, story, job-profile, profile-suggestions, profile-summary, hiring, job-match, activity, onboarding), served as /shared/...
@@ -26,7 +26,7 @@ src/
     matching/        Finds job seekers who fit a listing (used by applications/)
 scripts/             Developer tooling outside src/
   seed/              Demo data for local testing (npm run seed)
-docs/                Product requirements and other docs
+docs/                Product requirements, design notes and photo credits
 ```
 
 Each folder's tests live in its `__tests__/` folder and run with `npm test`. Page URLs stay `/worker`, `/employer`, `/login` and `/signup`. `/` is the public landing page for signed-out visitors; signed-in people go straight to their dashboard.
