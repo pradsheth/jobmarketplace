@@ -231,6 +231,7 @@ async function route() {
     const item = byId(first);
     if (!item) { location.hash = '#listings/live'; return; }
     showPage(PAGES, 'new', 'listings');
+    $('#breadcrumb').textContent = second === 'reopen' ? 'Reopen listing' : 'Edit listing';
     mountCreate($('#new'), createContext(item, second === 'reopen'));
   } else if (name === 'matches') {
     const item = byId(first);
