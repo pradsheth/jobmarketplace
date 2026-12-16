@@ -172,7 +172,7 @@ export function createAuth({ dataDir, env = process.env, fetchImpl = fetch, log 
       if (!user) throw new HttpError(401, 'Not signed in.');
       if (user.role !== 'worker') throw new HttpError(403, 'Job profiles are for job seeker accounts.');
       const body = await readJson(req);
-      const { jobProfile, error } = validateJobProfile(body.jobProfile);
+      const { jobProfile, error } = validateJobProfile(body.jobProfile, { location: user.profile?.location });
       if (error) throw new HttpError(400, error);
       json(res, 200, { user: publicUser(await store.updateJobProfile(user.id, jobProfile)) });
     },

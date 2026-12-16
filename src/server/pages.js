@@ -4,6 +4,7 @@
 import { landingFor } from './auth/index.js';
 
 const LANDING = 'client/landing/landing.html';
+const EMPLOYERS = 'client/landing/employers.html';
 
 export const PAGES = {
   '/worker': { file: 'client/worker/worker.html', role: 'worker' },
@@ -16,6 +17,8 @@ export const PAGES = {
 export function routePage(pathname, user) {
   // The home page is the public landing page; signed-in people go straight to their dashboard.
   if (pathname === '/' || pathname === '/index.html') return user ? { redirect: landingFor(user) } : { file: LANDING };
+  // The public "For employers" page; signed-in people go to their own dashboard.
+  if (pathname.replace(/\/$/, '') === '/employers') return user ? { redirect: landingFor(user) } : { file: EMPLOYERS };
   const page = PAGES[pathname.replace(/\/$/, '')] || PAGES[pathname];
   if (!page) return null;
   // The sign-in pages send signed-in people to their own dashboard.

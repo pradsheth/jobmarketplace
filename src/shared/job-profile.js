@@ -5,6 +5,8 @@
 // also takes a few short answers of the job seeker's own (the custom lists, notes and a custom pay), so nobody has to
 // stop and come back later. Those extras are shown to employers as they are but never decide a match.
 
+import { FEDERAL_MINIMUM, formatRate, minimumWage } from './minimum-wage.js';
+
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const BLOCKS = [['morning', 'AM'], ['afternoon', 'PM'], ['evening', 'Eve'], ['overnight', 'Night']];
 export const HOURS = [['under-15', 'Under 15'], ['15-29', '15-29'], ['30-plus', '30+'], ['flexible', 'Flexible']];
@@ -25,7 +27,7 @@ export const FAR_MAX = 100;
 export const MAX_REFERENCE_LENGTH = 160;
 export const MAX_CUSTOM_ITEMS = 8;
 export const MAX_CUSTOM_LENGTH = 40;
-export const PAY_MIN = 8;
+export const PAY_MIN = FEDERAL_MINIMUM;
 export const PAY_MAX = 99;
 /** Short things to tap when the experience list is not enough; the job seeker can type their own as well. */
 export const OTHER_EXPERIENCE = ['Volunteering', 'Family business', 'School job', 'Gig or freelance', 'Helping at home', 'Military'];
@@ -64,20 +66,25 @@ const ownList = (value, label) => {
   }
   return list.length > MAX_CUSTOM_ITEMS ? { error: `Add up to ${MAX_CUSTOM_ITEMS} answers for ${label.toLowerCase()}.` } : { value: list };
 };
-/** A pay floor is one of the ready-made choices or the job seeker's own whole dollar amount. */
-const payChoice = value => {
+/** A pay floor is one of the ready-made choices or the job seeker's own amount in dollars and cents. It cannot be under
+ *  the minimum wage where they live (`wage`, from minimumWage in minimum-wage.js). */
+const payChoice = (value, wage) => {
   if (value === '' || value == null) return { value: '' };
-  if (ids(PAY_FLOORS).includes(value)) return { value };
-  const number = typeof value === 'string' && /^\d{1,2}$/.test(value) ? Number(value) : value;
-  return Number.isInteger(number) && number >= PAY_MIN && number <= PAY_MAX ? { value: String(number) } : { error: `Pay must be a choice or a whole dollar amount from $${PAY_MIN} to $${PAY_MAX}.` };
+  const tooLow = { error: `Lowest pay cannot be under the minimum wage in ${wage.place}, ${formatRate(wage.rate)}/hr.` };
+  if (ids(PAY_FLOORS).includes(value)) return Number.parseFloat(value) < wage.rate ? tooLow : { value };
+  const text = typeof value === 'number' ? String(value) : value;
+  const number = typeof text === 'string' && /^\d{1,2}(\.\d{1,2})?$/.test(text) ? Number(text) : NaN;
+  if (!(number >= PAY_MIN && number <= PAY_MAX)) return { error: `Pay must be a choice or a dollar amount from ${formatRate(PAY_MIN)} to $${PAY_MAX}.` };
+  return number < wage.rate ? tooLow : { value: String(number) };
 };
 const whole = (value, min, max, label) => {
   const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
   return Number.isInteger(number) && number >= min && number <= max ? { value: number } : { error: `${label} must be a whole number from ${min} to ${max}.` };
 };
 
-/** Checks the input and returns { jobProfile } with only known fields, or { error }. */
-export function validateJobProfile(input = {}) {
+/** Checks the input and returns { jobProfile } with only known fields, or { error }. `location` is the job seeker's
+ *  home area: their lowest pay cannot be under the minimum wage there. */
+export function validateJobProfile(input = {}, { location = '', date = new Date() } = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'Send your profile answers.' };
   const profile = emptyJobProfile();
   const take = (key, result) => { if (result.error) return result.error; profile[key] = result.value; return null; };
@@ -93,7 +100,7 @@ export function validateJobProfile(input = {}) {
     take('workAuth', oneOf(input.workAuth, [['yes', ''], ['no', ''], ['unsure', '']], 'work eligibility answer')),
     take('roles', manyOf(input.roles, ROLES, 'roles')),
     take('level', oneOf(input.level, LEVELS, 'experience level')),
-    take('payFloor', payChoice(input.payFloor)),
+    take('payFloor', payChoice(input.payFloor, minimumWage(location, date))),
     take('certs', manyOf(input.certs, CERTS, 'certifications')),
     take('transport', oneOf(input.transport, TRANSPORT, 'transportation')),
     take('farIf', manyOf(input.farIf, FAR_IF, 'travel conditions')),

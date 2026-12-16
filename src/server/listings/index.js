@@ -13,6 +13,7 @@
 // are shown: closed and draft ones stay on the employer's dashboard and off the job board.
 import { suggestMinAge } from '../../shared/age-rules.js';
 import { HttpError } from '../auth/index.js';
+import { payBelowFloor } from '../../shared/minimum-wage.js';
 import { MAX_OPENINGS, MAX_SLOTS, STATUSES, defaultHiring, validateHiring } from '../../shared/hiring.js';
 import { findPositions as readCareersPage, refuseUrl } from '../careers-import.js';
 import { ListingStore } from './store.js';
@@ -163,6 +164,8 @@ export function createListings({ dataDir, auth, geocode = null, log = () => {}, 
       const user = await employer(req);
       const { fields, error } = validateListing(await auth.readJson(req));
       if (error) throw new HttpError(400, error);
+      const payError = payBelowFloor(fields.details, fields.location);
+      if (payError) throw new HttpError(400, payError);
       const geo = await locate(fields.location);
       const status = fields.status === 'draft' ? 'draft' : 'live';
       const listing = await store.create(user.id, { ...fields, status, closed: false, employer: user.profile.businessName, geo });
@@ -181,6 +184,11 @@ export function createListings({ dataDir, auth, geocode = null, log = () => {}, 
     const body = await auth.readJson(req);
     const { fields, error } = validateListing(body, { partial: true });
     if (error) throw new HttpError(400, error);
+    if ('details' in fields || 'location' in fields) {
+      const [current] = await store.list(item => item.id === id && item.employerId === user.id);
+      const payError = payBelowFloor(fields.details ?? current?.details, fields.location ?? current?.location);
+      if (payError) throw new HttpError(400, payError);
+    }
     const change = { ...fields, employer: user.profile.businessName };
     if (typeof body.closed === 'boolean' && !('status' in body)) change.status = body.closed ? 'closed' : 'live';
     if (change.status) change.closed = change.status === 'closed';

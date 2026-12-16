@@ -112,6 +112,7 @@ async function openThread(id) {
   dialog(`<div class="dialog-heading"><div><div class="eyebrow muted">${escape(app.employer)}</div><h2>${escape(app.title)}</h2></div><button type="button" class="close" data-hire="close" aria-label="Close">×</button></div>
     <p class="form-intro"><span class="source-tag ${STAGE[app.stage][1]}" style="margin-left:0">${escape(STAGE[app.stage][0])}</span>${app.interview ? ` &nbsp; Interview ${escape(slotText(app.interview.slot))}` : ''}</p>
     <div class="thread">${app.messages.map(message => `<div class="msg ${message.from === 'worker' ? 'me' : ''}">${escape(message.text)}</div>`).join('') || '<p class="reminder">No messages yet. When the employer writes, it shows up here.</p>'}</div>
+    ${app.stage === 'applied' && !app.interview && !app.openSlots.length ? '<div class="apply-card"><h4>What happens next</h4><p class="form-intro">The employer reads your application. If they want to meet you, they send interview times here and you tap the one that suits you. You will see a new-message badge on Applications.</p></div>' : ''}
     ${app.openSlots.length ? `<div class="apply-card"><h4>${app.interview ? 'Change your interview time' : 'Pick an interview time'}</h4><div class="chip-row">${app.openSlots.map(slot => `<button type="button" class="chip${app.interview?.slot === slot ? ' on' : ''}" data-hire="book" data-app="${escape(app.id)}" data-slot="${escape(slot)}">${escape(slotText(slot))}</button>`).join('')}</div></div>` : ''}
     ${['interested', 'invited'].includes(app.stage) && app.listingStatus === 'live' ? `<div class="dialog-actions"><button class="primary" data-hire="apply" data-id="${escape(app.listingId)}">Apply →</button></div>` : ''}
     ${canWrite ? `<textarea id="hire-reply" rows="2" maxlength="1000" placeholder="Write a reply" style="width:100%;margin-top:12px"></textarea><div class="dialog-actions"><button class="primary" data-hire="send" data-app="${escape(app.id)}">Send</button></div>` : ''}`);
@@ -137,7 +138,7 @@ async function handleClick(event) {
       $('#hire-dialog').querySelector('[data-hire="submit"]').disabled = Object.keys(answers).length < needed;
       return;
     }
-    if (hire === 'submit') { await call('POST', `/api/listings/${id}/apply`, { answers }); $('#hire-dialog').close(); toast('Applied. The employer writes to you in Applications.'); await load(); return; }
+    if (hire === 'submit') { await call('POST', `/api/listings/${id}/apply`, { answers }); $('#hire-dialog').close(); toast('Applied. If they want to meet you, they send interview times to your Applications page.'); await load(); return; }
     if (hire === 'book') { await call('POST', `/api/applications/${app}/book`, { slot }); toast('Interview booked.'); await openThread(app); return; }
     if (hire === 'send') { const text = $('#hire-reply').value.trim(); if (!text) { toast('Write a message first.'); return; } await call('POST', `/api/applications/${app}/messages`, { message: text }); await openThread(app); }
   } catch (error) { toast(error.message); }
