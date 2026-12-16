@@ -15,11 +15,11 @@ export const ROLES = {
 };
 
 // active: 'worker' | 'employer' | null (which audience page this is). page: 'landing' | 'login' | 'signup'.
-// "For job seekers" is the home page; "For employers" opens sign-up with that choice made. The page you are on is never offered again.
+// "For job seekers" is the home page; "For employers" opens the employer page. The page you are on is never offered again.
 export function signedOutHeader(active = null, page = 'landing') {
   const link = (key, href, text) => `<a class="hdr-link${active === key ? ' current' : ''}" href="${href}"${active === key ? ' aria-current="page"' : ''}>${text}</a>`;
   return `<div class="hdr-inner">${BRAND('/')}
-    <nav class="hdr-audience" aria-label="Who NextHour is for">${link('worker', '/', 'For job seekers')}${link('employer', '/signup?role=employer', 'For employers')}</nav>
+    <nav class="hdr-audience" aria-label="Who NextHour is for">${link('worker', '/', 'For job seekers')}${link('employer', '/employers', 'For employers')}</nav>
     <div class="hdr-right"><a class="hdr-link hdr-signin${page === 'login' ? ' current' : ''}" href="/login" data-cta="login"${page === 'login' ? ' aria-current="page"' : ''}>Sign in</a>${page === 'signup' ? '' : '<a class="hdr-button" href="/signup" data-cta="signup-nav">Create account</a>'}</div></div>`;
 }
 
